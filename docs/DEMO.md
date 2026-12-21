@@ -56,7 +56,7 @@ The date above applies to every row. **Manual** links document the legacy workfl
 
 ### TSV rules and decisions still needed
 
-Source: [REGELN.md](REGELN.md), not DFBnet defaults. Confirm the current resolution before real use. Block only affected cases, but disclose excluded counts and amounts before approving any independent selection.
+Source: [RULES.md](RULES.md), not DFBnet defaults. Confirm the current resolution before real use. Block only affected cases, but disclose excluded counts and amounts before approving any independent selection.
 
 | TSV rule or constraint | Open question → impact on the design | Tests |
 |---|---|---|

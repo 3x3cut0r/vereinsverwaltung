@@ -6,7 +6,7 @@ Jedes ausgelieferte Verhalten erhält automatisierte Tests einschließlich Fehle
 
 Lokale und GitHub-Actions-Prüfungen mit identischen Befehlen über Make-Targets für Lint, Typprüfung, Migrationen, Unit-, PostgreSQL-Integrations- und Playwright-Tests sowie einen Gesamtcheck. pytest, pytest-django und Branch-Coverage mit Bericht fehlender Zweige. Ziel für Beitragsrechnung, Freigabe und XML sind 100 % Anweisungs- und Zweigabdeckung. Zusätzlich fachliche Assertions gegen unabhängige Erwartungswerte. Tests mit fester Uhr, isolierter Datenbank und synthetischen Daten. CI auf Push und Pull Requests einschließlich Dependabot ohne Produktionssecrets. Keine externen Zugriffe während der Fachtests.
 
-These are planned acceptance cases, not test results. See the [T00 reference analysis](DEMO.md) and [club rules](REGELN.md). Unconfirmed rules block affected releases. Messaging tests use synthetic recipients and a fake transport only.
+These are planned acceptance cases, not test results. See the [T00 reference analysis](DEMO.md) and [club rules](RULES.md). Unconfirmed rules block affected releases. Messaging tests use synthetic recipients and a fake transport only.
 
 | ID | Szenario | Erwartung |
 |---|---|---|
@@ -27,7 +27,7 @@ These are planned acceptance cases, not test results. See the [T00 reference ana
 | F03 | Family versus unrelated people sharing a payer or address; dated changes and switch to external payer | Preserve correct relationships and effective dates; no second fee or stale mandate |
 | F04 | Family with a child and a spouse, including a payer who is neither; import a relationship with an unknown role | Keep child and spouse roles distinct and payer assignment independent. Flag the unknown role as unresolved; do not infer it from age, address or payer |
 | F05 | At 2026-01-01 list a still-assigned family child born 2007-12-31 after a missed transition run, alongside a spouse; test child auto-transition off and on separately from timing | List the child aged 18 even after the missed run; exclude the spouse. Off leaves the assignment unchanged; on applies only an eligible confirmed transition according to its timing. For an active individual using the same payer, check mandate scope; block invalid payment and prevent a double fee |
-| B01 | Jeden Tarif am 30.06. und 01.07. anlegen | Beträge gemäß beiden Spalten in REGELN.md |
+| B01 | Jeden Tarif am 30.06. und 01.07. anlegen | Beträge gemäß beiden Spalten in RULES.md |
 | B02 | Annual run on 15 April; entrants from 16 April through 30 June and from 1 July | Annual run is on 15 April; entrants through 30 June owe the full rate, and entrants from 1 July owe half immediately. Collect both entrant fees on 1 December, with a configurable collection date or manual collection |
 | B03 | 18. und 65. Geburtstag, Schaltjahr, letztes Familienkind | unklare Übergänge zur Prüfung, bestätigte Regeln mit Vorher- und Nachherwert testen |
 | B04 | Erlass, Stundung, Ermäßigung und Ehrenstatus | korrekte Gültigkeit, keine Null-Lastschrift, kein Fortwirken nach Ablauf |
