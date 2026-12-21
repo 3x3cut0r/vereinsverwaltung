@@ -3,6 +3,8 @@
 Stand 21.12.2026 · Planungspaket. Keine Anwendung implementiert. Die IDs verweisen auf docs/TESTS.md. Jede Zeile umfasst ihre automatisierten Tests. Bei Teilfortschritt den Rest offen lassen.
 
 - [ ] **T00 · Referenzanalyse** – docs/DEMO.md vervollständigen. Jede Zeile hat Quelle, Zielfunktion und Test. Bei fehlendem Zugang Versuch protokollieren und unbestätigte Punkte offen lassen. T01 darf nach dem Versuch starten.
+  - **Partial:** [Public login and manual crosswalk](docs/DEMO.md) documented. Internal screens, actual field requirements, permissions and demo limits still need a controlled read-only session. No implementation started.
+  - **Additional acceptance coverage** ([test contract](docs/TESTS.md)): T02 A03 (also check at each protected action); T03 M04–M05; T04 F03; T05 B06; T06 I04; T07 P03–P04; T08/T09 X07. Planned only.
 - [ ] **T01 · Grundlage** – Leeres Django-Projekt, uv-Lockfile, PostgreSQL, Dockerfile, Compose, lokales Beispiel für Umgebungsvariablen ohne Secrets. CI und Dependabot abgleichen. Nach sauberem Checkout starten, migrieren und prüfen. A01.
 - [ ] **T02 · Zugang und UI** – Nach T01 Rollen, Anmeldung, Abmeldung, geschützte Navigation, responsive Grundansicht, Fehlerseiten. A02, U01.
 - [ ] **T03 · Mitglieder** – Nach T02 Liste, Suche, Detailansicht, Aufnahme, Korrektur, Austritt und Abteilungsverlauf. M01–M03, U01.
@@ -21,3 +23,4 @@ Pro Sitzung eine Zeile ergänzen. Fehlende Werkzeuge, spätere Entscheidungen un
 | Datum | Aufgabe | Ergebnis und Prüfbefehl | Offen | Weiter |
 |---|---|---|---|---|
 | 21.12.2026 | Vorbereitung | Demologin-Seite und Quellen geprüft | Innenansichten | T00 |
+| 21.12.2026 | T00 (partial) | `git status --short --branch` clean at entry; isolated Chrome `--headless --dump-dom` confirmed SV Beispiel 9.5.4 login only. Test references and `git diff --check` passed; no application tests. | No interactive browser tool for sign-in. Verify internal workflow and permissions; resolve collection dates, family/age transitions, surcharges, import keys/cutover and bank profile/corrections. | T01 allowed on separate request: clean startup and migration check (A01). Keep T00 live checks open. |
