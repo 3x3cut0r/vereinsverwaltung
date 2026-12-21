@@ -21,6 +21,55 @@ Quelle sind die [Beitrittsseite](https://www.tsv-aschach.de/mitglied-werden-neu/
 
 Source: the club representative's requirements and clarification on age changes and reporting dates. These are product requirements, not amendments to the fee schedule above. Acceptance cases: [TESTS.md](TESTS.md).
 
+### Accounts and lists (A02–A05)
+
+Source: club representative, 21.12.2026. Start with one administrator. Administrators can create password accounts and assign roles and departments. Only the exact `tsv-aschach.de` email domain qualifies for self-registration via a confirmation form. External accounts require an administrator. Verification confirms mailbox access, not membership or permission to view data. Require a role assignment before showing club data; never let a registrant select a role. Recheck changes of address and revoke access immediately when a role is removed.
+
+Proposed list defaults below. Treat viewing, editing, export (including PDF/Excel), bulk email and SEPA release as separate permissions. Scope rows **and fields** before filtering, searching or counting. Apply the same restrictions to direct links, reports and downloads.
+
+| Role | Visible lists | Restrictions |
+|---|---|---|
+| Administrator | All club lists, users, roles and review queues | Manages permissions and settings |
+| Membership administration | Members, families, departments, changes, birthdays and anniversaries | Edit member records; grant sensitive fields, reports, exports and sending separately |
+| Treasurer | Fees, vouchers, invoices, payment exceptions and SEPA runs | Only required identity and payment data; no general notes or user administration |
+| Board | Approved read-only summaries and explicitly released lists | No changes, financial details or exports by default |
+| Department head | Read-only roster of assigned departments | No other affiliations, sensitive fields, notes, family links, financial data, edits, exports or mailings |
+
+### Membership history and custom fields (M06, I05, R07)
+
+Assign sequential, unique member numbers to new admissions, preserving imported numbers and leading zeros. Keep configurable fields with the original labels `Allgemeine Notiz`, `Beitrags-Notiz` and `zwischenzeitlich ausgetreten`; restrict fee notes to authorised staff. Preserve original text on import. Interpret parenthesised dates as candidate re-entry dates, not instructions. Flag reversed, overlapping or unclear periods for review rather than silently fixing dates. Use confirmed membership intervals for calculations, never unverified notes.
+
+### Fee scheduling and payment (B02, B09, P03, X08, K01)
+
+Source: club representative, 21.12.2026. No admission or department surcharges. Direct debit is the normal payment method. Other methods may be configured but start disabled and never generate SEPA entries.
+
+| Case | Fee for the entry year | Collection plan |
+|---|---|---|
+| Existing member or entry through 15 April | Full | Annual run on 15 April |
+| Entry 16 April through 30 June | Full | Second run, default 1 December, or manual collection |
+| Entry from 1 July through the second run | Half, due immediately | Same configurable second run or manual collection |
+| Entry after the second run through year end | Half, due immediately | Show in the manual follow-up list, separate from next April's regular fee |
+
+The club confirmed 1 December as the configurable default, resolving the earlier T00 timing question. Keep the agreed tariff boundaries independent of the run date. A manual selection is available at any time for eligible fees and uses the same approval, mandate, date and duplicate checks as a scheduled run. A committed export locks the same fee and period out of subsequent runs, including December. Preview, invoice creation and a rolled-back export do not consume it. A failed debit is a review case, not an automatic retry.
+
+Track export, reported submission and payment separately. The treasurer can confirm a successful batch and mark individual exceptions without treating them as paid. Keep the actor, time and reason for corrections. No bank connection, general ledger or automatic collection of returned items.
+
+### Sports vouchers (V01–V02)
+
+Historical example only: the [DOSB ReStart review](https://www.dosb.de/aktuelles/news/detail/starke-impulse-fuer-vereinssport-in-deutschland) describes a €40 reimbursement to the club for each submitted Sportvereinsscheck. The [DOSB closing notice](https://www.dosb.de/aktuelles/news/detail/danke-fuer-150000-eingeloeste-sportvereinsschecks) reports all 150,000 redeemed by 15 November 2023. Do not offer this campaign as active. No current submission endpoint or successor programme has been verified.
+
+Proposed workflow: configure each programme separately with issuer, official instructions, submission channel, eligibility, value, expiry and filing deadline. Keep it inactive until verified. Link a unique voucher code within its programme to the member and fee period. Distinguish the approved member credit from the club's reimbursement. Show a deadline list for manual submission, record the submission reference, then track reimbursement or rejection. Do not automatically transmit data.
+
+For a confirmed €40 credit against a €70 fee, show €70 gross, €40 covered and €30 to collect. Never create a negative debit, pay out a surplus or charge an unapproved shortfall automatically. Hold ambiguous eligibility, excess credit and rejected claims for review. A reimbursement is not another discount or a second member payment.
+
+### Contribution invoices and delivery (D01–D03)
+
+Scope clarification, 21.12.2026: only invoices for club fees and their payment status are requested, not general invoicing or accounts receivable. Automatically issue a uniquely numbered invoice for each individual membership fee and period, even if never printed. A family fee produces **one** invoice to the payer listing the covered members, linked from each authorised profile. Four people on a €100 family fee mean one €100 invoice. A common payer alone never merges separate contracts.
+
+Issue on confirmation of a fee, not during preview or PDF download. Reprinting, retrying or re-downloading does not change the number or create another fee. Confirm invoice content, correction policy and handling of fully exempt memberships before production.
+
+Automatic invoice email is **off by default**, independent of age-change notices. Require explicit activation by an authorised administrator, preview recipient counts and sample output, then send individually to the verified billing contact. Use a rate-limited queue with per-invoice delivery tracking, duplicate protection and review for uncertain outcomes. Never expose a distribution list or another payer's PDF. Confirm provider limits before enabling a club-wide run. Azure nonprofit availability alone does not establish an Exchange Online mailbox or bulk delivery capability.
+
 ### Age changes (F04–F05, B03, B07–B08)
 
 - Record the family role (child, spouse/partner or parent) independently of who pays. A non-paying family tariff, a shared account or an age difference does not identify a child. Resolve missing or conflicting roles before automatic changes.
@@ -64,17 +113,24 @@ Per the [2027 FAQ, p. 5](https://www.blsv.de/wp-content/uploads/2026/11/FAQ_Best
 
 Include active and passive members and all applicable sports. Do not default missing mappings to `99` or infer sports from the fee. Confirm the cutoff, workbook headers and representation of multiple sports against the current basis import before release. Preview counts and issues, restrict downloads and omit unrelated data. No automatic upload.
 
-### Date-based lists (R03–R04)
+### Date-based lists (R03–R04, R07–R08)
 
 - Round birthdays: show qualifying members as of the selected date, with an Excel and/or PDF download matching the displayed selection. Confirm the milestone ages and whether to show the completed age or birthdays occurring within a period before fixing the filter.
-- Membership anniversaries: match **exact completed years on the selected date** against one or more configurable values, e.g. 10 alone or 10, 20, 30, 40 and 50. For entry on 15.06.2016, the 10-year filter matches 15.06.2026 through 14.06.2027 inclusive. It is not a minimum-years filter or an anniversary-day-only list. Confirm how interrupted membership counts.
+
+#### Membership anniversaries
+
+TSV decision, 21.12.2026: select the calendar year in which the member reaches a milestone, not the number of completed years on the day the report runs. Default to **25 years and every five years thereafter** (25, 30, 35, 40, …). Keep individual and multiple milestones configurable.
+
+- Include each milestone once if its anniversary falls between 1 January and 31 December of the selected year, inclusive. Show the actual date and whether it is upcoming or reached. For continuous membership starting 15.10.2002, the 25-year anniversary is 15.10.2027. It appears throughout the 2027 report, not again in early 2028.
+- Count confirmed earlier membership periods after re-entry, exclude gaps and never count overlapping time twice. Use calendar anniversaries, not a fixed number of days per year. Do not project through a confirmed exit before the milestone.
+- **BLSV comparison:** The [BLSV/BSJ honours rules, 22 June 2024](https://www.blsv.de/wp-content/uploads/2025/03/Ehrenordnung_2024_0712.pdf) specify personal awards every five years starting at five, including five-year steps beyond 50 (III, p. 2). Each level can be awarded only once (I.5, p. 1). The rules do not prescribe a calendar-year report or how to count gaps. The 25-year default and annual preview are TSV choices, not proof of eligibility for early presentation. A preview is not an award.
 
 ## Offene Entscheidungen vor betroffenen Läufen
 
-1. Wann werden Eintritte vom 16. April bis 30. Juni eingezogen? Vollbeitrag ist klar, Einzugstermin offen.
+1. Confirm invoice requirements, billing contacts, correction handling and the mail service before enabling automatic delivery. Check capacity and protected access on the proposed existing server; network exposure is not decided by a login requirement.
 2. How are mid-year family additions, birthday-mode adjustments and subsequent-year catch-up charges calculated? Confirm the treatment of leap-day birthdays and exceptional tariffs before applying affected changes.
-3. Welche Zusatzgebühren gibt es tatsächlich? Bis zur Klärung keine automatisch hinzufügen.
-4. Welche Bank, welches CORE-Lastschriftprofil, welche Annahmefristen und welches Vorgehen bei bereits exportierter fehlerhafter Datei gelten? Wie organisiert der Verein Vorabinformationen außerhalb des Exports?
-5. Welche Spalten und stabilen Schlüssel liefert ein anonymisiertes Exportmuster wirklich? Welcher Stichtag trennt Alt- und Neusystem?
+3. Check programme-specific voucher rules and submission instructions before activating a campaign.
+4. The club named VR-Bank Bad Kissingen. Confirm the applicable CORE profile, deadlines, advance notices and procedure for an erroneous file after export. A bank name alone does not select a schema.
+5. Verify the stability of `UID` and `Abweichender Zahler UID` across exports and the meaning of `BeitragBerechnetBis` before migration. Confirm the cutover date; block uncertain matches and periods rather than assuming a fee is unpaid.
 
 Offene Punkte nur für betroffene Datensätze sperren. Vor Freigabe ausgeschlossene Datensätze und Betrag transparent machen. Keine stille Teilmenge.

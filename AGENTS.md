@@ -6,6 +6,8 @@ Lies zu Beginn TASKS.md und die für die Aufgabe relevanten Dateien unter docs/.
 
 Eine selbst gehostete Webanwendung für einen Verein. Mitglieder, Abteilungen, Familien, Beitragslogik, dateibasierter Umzug und SEPA-XML zum manuellen Download. Keine Finanzbuchhaltung, Rechnungsverwaltung, offenen Posten, Mahnungen, Rücklastschriften, Kontoumsätze, Bankübermittlung oder direkte DFBnet-Verbindung. Keine öffentliche API, kein DRF, keine Tokens, keine Webhooks und kein WordPress-Connector. Demo nur als Arbeitsreferenz außerhalb der Anwendung. Keine Übernahme von Code, Assets oder Markenauftritt.
 
+Product clarification (21.12.2026, [club decisions](docs/REGELN.md)): the general invoicing exclusion does not cover numbered membership-fee invoices and their optional individual delivery. Manual payment confirmation with exceptions and voucher submission status are limited to club fees. They do not include accounting entries, bank access, automated submissions or handling returned debits. This scope clarification does not authorise implementation or sending real messages.
+
 ## Arbeitsweise
 
 - T00 ist reine Dokumentation. Implementiere erst auf Entwicklungsauftrag. Pro /tsv-next genau eine erfüllbare Aufgabe. Teile zu große Aufgaben vorher in nachvollziehbare Teilaufgaben.
