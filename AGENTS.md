@@ -1,0 +1,16 @@
+# Arbeitsregeln für OpenCode
+
+Lies zu Beginn TASKS.md und die für die Aufgabe relevanten Dateien unter docs/. Prüfe den Arbeitsbaum. Die konkrete Nutzernachricht hat Vorrang. Behalte fremde Änderungen. Antworte auf Deutsch und per Du. Schreibe Quellcode, Kommentare, technische Bezeichner und Testnamen auf Englisch. UI, Fehlermeldungen, Bedienhilfen und Projekttexte auf Deutsch.
+
+## Produktgrenzen
+
+Eine selbst gehostete Webanwendung für einen Verein. Mitglieder, Abteilungen, Familien, Beitragslogik, dateibasierter Umzug und SEPA-XML zum manuellen Download. Keine Finanzbuchhaltung, Rechnungsverwaltung, offenen Posten, Mahnungen, Rücklastschriften, Kontoumsätze, Bankübermittlung oder direkte DFBnet-Verbindung. Keine öffentliche API, kein DRF, keine Tokens, keine Webhooks und kein WordPress-Connector. Demo nur als Arbeitsreferenz außerhalb der Anwendung. Keine Übernahme von Code, Assets oder Markenauftritt.
+
+## Arbeitsweise
+
+- T00 ist reine Dokumentation. Implementiere erst auf Entwicklungsauftrag. Pro /tsv-next genau eine erfüllbare Aufgabe. Teile zu große Aufgaben vorher in nachvollziehbare Teilaufgaben.
+- Verknüpfe jedes Verhalten mit einem Akzeptanzfall. Schreibe zuerst einen aussagekräftigen fehlschlagenden Test, implementiere minimal, prüfe anschließend die gesamte betroffene Kette. Ergänze bei jedem Fehler einen Regressionstest.
+- Teste UI, Berechtigungen, Fehlerfälle und Seiteneffekte. Keine abgeschalteten Prüfungen, unbemerkten Skips oder pauschalen Coverage-Ausnahmen. Markiere nur nach ausgeführten erfolgreichen Prüfungen als erledigt.
+- Halte fachliche Entscheidungen mit Datum und Quelle in docs/REGELN.md fest. Bei ungeklärten Regeln mit Geldwirkung keine stillen Defaults. Zeige betroffene Fälle in der Vorschau und sperre deren Freigabe. Unabhängige Arbeit fortsetzen.
+- Keine realen Mitglieder-, Bank- oder Zugangsdaten in Git, Prompts, Logs, Screenshots, CI oder Testdaten. Auch lokale private Exporte außerhalb des Agenten-Arbeitsbereichs halten. Keine externe Übertragung, keine automatischen Git-Pushes oder Deployments.
+- Aktualisiere TASKS.md nach jedem Schritt mit Status, Prüfbefehlen, Ergebnis und nächstem Schritt. Berichte, was nicht geprüft wurde. Bei fehlenden Werkzeugen den konkreten Blocker nennen.
