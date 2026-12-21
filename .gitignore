@@ -1,0 +1,40 @@
+# macOS and local editor settings
+.DS_Store
+._*
+.idea/
+.vscode/
+
+# Local configuration and secrets
+.env
+.env.*
+!.env.example
+!.env.sample
+
+# Python, Django and uv
+.venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+*.sqlite3
+*.sqlite3-*
+*.log
+/staticfiles/
+
+# Test, coverage and browser output
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+.coverage.*
+coverage.xml
+htmlcov/
+/test-results/
+/playwright-report/
+/.playwright-mcp/
+
+# Local runtime data and generated files
+/media/
+/pgdata/
+/backups/
+/imports/
+/exports/
