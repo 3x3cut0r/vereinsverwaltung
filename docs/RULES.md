@@ -94,7 +94,7 @@ Source: club representative, 21.12.2026. Automate routine cases; show only excep
 
 Produce a real Excel workbook (`.xlsx` or `.xls` according to the confirmed annual specification), **never CSV**, for manual submission. The [BLSV annual return page](https://www.blsv.de/startseite/verein/vereinsverwaltung/blsv-bestandserhebung/) lists the 1–31 January filing window via verein360 and changes for 2027. That window does not establish a membership cutoff or workbook layout. Excel is a TSV requirement; verify the accepted format against the reporting year's blank template.
 
-The header-only sample `examples/BLSV Export.csv` has seven columns: `Titel;Name;Vorname;Namenszusatz;Geschlecht;Geburtsdatum;Spartennummer`. This is a layout reference, **not** the output format. The [2027 guide, pp. 4, 7, 15–16](https://www.blsv.de/wp-content/uploads/2026/11/Leitfaden-zur-Bestandserhebung-2027.pdf) calls the last field `Spartenkennzeichen`. Title and name suffix are optional; surname, given name, gender (`m/w/d`), date of birth (`TT.MM.JJJJ`) and sport code are required.
+The header-only sample `examples/blsv-export.csv` has seven columns: `Titel;Name;Vorname;Namenszusatz;Geschlecht;Geburtsdatum;Spartennummer`. This is a layout reference, **not** the output format. The [2027 guide, pp. 4, 7, 15–16](https://www.blsv.de/wp-content/uploads/2026/11/Leitfaden-zur-Bestandserhebung-2027.pdf) calls the last field `Spartenkennzeichen`. Title and name suffix are optional; surname, given name, gender (`m/w/d`), date of birth (`TT.MM.JJJJ`) and sport code are required.
 
 Sources: TSV's `Fachverbandszuordnung` screenshot and the club representative's confirmation for Walking (21.12.2026), compared with the [BLSV sport assignment list, December 2024](https://www.blsv.de/wp-content/uploads/2024/12/Zuordnungsliste-Sportfachverbaende_2024_12.pdf). The screenshot confirms seven import codes; the TSV sports map onto these departments as follows.
 
@@ -125,9 +125,13 @@ TSV decision, 21.12.2026: select the calendar year in which the member reaches a
 - Count confirmed earlier membership periods after re-entry, exclude gaps and never count overlapping time twice. Use calendar anniversaries, not a fixed number of days per year. Do not project through a confirmed exit before the milestone.
 - **BLSV comparison:** The [BLSV/BSJ honours rules, 22 June 2024](https://www.blsv.de/wp-content/uploads/2025/03/Ehrenordnung_2024_0712.pdf) specify personal awards every five years starting at five, including five-year steps beyond 50 (III, p. 2). Each level can be awarded only once (I.5, p. 1). The rules do not prescribe a calendar-year report or how to count gaps. The 25-year default and annual preview are TSV choices, not proof of eligibility for early presentation. A preview is not an award.
 
+## Development and production boundary
+
+Club decision, 22.12.2026: keep Django and PostgreSQL on the club VPS. The production hostname is `vereinsverwaltung.tsv-aschach.de`. This does not change the email registration domain. New features must be testable locally and on a separate protected DEV URL using synthetic data only. No live mail or production access from development or CI. Direct commits to `develop` are allowed; `main` requires the [review and release process](ARCHITECTURE.md#from-a-change-to-a-release). Approval of a change is not approval to deploy it (ENV01–ENV03, CI01–CI02, REL01).
+
 ## Offene Entscheidungen vor betroffenen Läufen
 
-1. Confirm invoice requirements, billing contacts, correction handling and the mail service before enabling automatic delivery. Check capacity and protected access on the proposed existing server; network exposure is not decided by a login requirement.
+1. Confirm invoice requirements, billing contacts, correction handling and the mail service before enabling automatic delivery. Confirm club VPS capacity, separate test hosting, protected DEV address, production access policy and responsible operators before provisioning.
 2. How are mid-year family additions, birthday-mode adjustments and subsequent-year catch-up charges calculated? Confirm the treatment of leap-day birthdays and exceptional tariffs before applying affected changes.
 3. Check programme-specific voucher rules and submission instructions before activating a campaign.
 4. The club named VR-Bank Bad Kissingen. Confirm the applicable CORE profile, deadlines, advance notices and procedure for an erroneous file after export. A bank name alone does not select a schema.

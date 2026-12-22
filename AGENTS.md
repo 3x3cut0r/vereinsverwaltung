@@ -2,6 +2,10 @@
 
 Lies zu Beginn TASKS.md und die für die Aufgabe relevanten Dateien unter docs/. Prüfe den Arbeitsbaum. Die konkrete Nutzernachricht hat Vorrang. Behalte fremde Änderungen. Antworte auf Deutsch und per Du. Schreibe Quellcode, Kommentare, technische Bezeichner und Testnamen auf Englisch. UI, Fehlermeldungen, Bedienhilfen und Projekttexte auf Deutsch.
 
+Use English for all file and directory names, code, identifiers, comments, test names and log messages. Preserve existing German documentation, official field labels and import formats. Keep the documentation interface in German. Update links when moving files and check the documentation build before handover.
+
+Follow the [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). Use Conventional Commits and run `make check`. Direct commits to `develop` are permitted when requested. Never commit directly to `main`: only promote `develop` through a passing pull request from this repository. Do not bypass hooks.
+
 ## Produktgrenzen
 
 Eine selbst gehostete Webanwendung für einen Verein. Mitglieder, Abteilungen, Familien, Beitragslogik, dateibasierter Umzug und SEPA-XML zum manuellen Download. Keine Finanzbuchhaltung, Rechnungsverwaltung, offenen Posten, Mahnungen, Rücklastschriften, Kontoumsätze, Bankübermittlung oder direkte DFBnet-Verbindung. Keine öffentliche API, kein DRF, keine Tokens, keine Webhooks und kein WordPress-Connector. Demo nur als Arbeitsreferenz außerhalb der Anwendung. Keine Übernahme von Code, Assets oder Markenauftritt.
