@@ -1,0 +1,147 @@
+"""Shared Conventional Commits policy for commit-msg and GitHub Actions."""
+
+import argparse
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+from typing import Any
+
+HEADER = re.compile(
+    r"(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)"
+    r"(?:\([a-z0-9]+(?:-[a-z0-9]+)*\))?!?: (?P<summary>\S(?:.*\S)?)"
+)
+SHA = re.compile(r"[a-f0-9]{40}")
+ZERO_SHA = "0" * 40
+ALLOWED_EXAMPLES = frozenset(
+    {"blsv-export.csv", "member-export-20261022-1042.csv", "youth-membership-application"}
+)
+PRIVATE_PATH = re.compile(
+    r"(^|/)\.env($|\.(?!example$|sample$))"
+    r"|(^|/)[^/]*\.(?:key|pem|p12|pfx|sqlite3|dump)$"
+    r"|^(?:backups|imports|exports|media|pgdata)/",
+    re.IGNORECASE,
+)
+
+
+def is_private_path(name: str) -> bool:
+    """Mirror the staged-file policy of .pre-commit-config.yaml for history checks."""
+    if PRIVATE_PATH.search(name):
+        return True
+    return name.startswith("examples/") and Path(name).name not in ALLOWED_EXAMPLES
+
+
+def validate_message(message: str) -> None:
+    lines = message.splitlines()
+    header = lines[0] if lines else ""
+    match = HEADER.fullmatch(header)
+    if not match or not header.isprintable() or len(header) > 100:
+        raise ValueError("Expected type(scope): summary, max 100 characters. See .gitmessage.")
+    summary = match["summary"].casefold().rstrip(".!")
+    if not any(c.isalpha() for c in summary) or summary in {"wip", "fix", "update", "changes"}:
+        raise ValueError("Describe the specific change, not a placeholder.")
+    if len(lines) > 1 and lines[1]:
+        raise ValueError("Separate the subject from the body with a blank line.")
+    for line in lines[2:]:
+        if line.startswith(("BREAKING CHANGE:", "BREAKING-CHANGE:")):
+            if not re.fullmatch(r"BREAKING[ -]CHANGE: \S.*", line):
+                raise ValueError("Explain the breaking change after the footer token.")
+
+
+def git(*args: str) -> str:
+    return subprocess.check_output(["git", *args], encoding="utf-8")
+
+
+def is_ancestor(revision: str, reference: str) -> bool:
+    try:
+        git("merge-base", "--is-ancestor", revision, reference)
+    except subprocess.CalledProcessError:
+        return False
+    return True
+
+
+def check_range(base: str, head: str) -> None:
+    if not SHA.fullmatch(base) or not SHA.fullmatch(head) or ZERO_SHA in (base, head):
+        raise ValueError("Expected two full commit IDs.")
+    commits = git("rev-list", f"{base}..{head}", "--").splitlines()
+    if not commits:
+        raise ValueError("No commits to validate.")
+    for sha in commits:
+        # Only added or copied paths: a rename must not flag its deleted old name.
+        names = git(
+            "diff-tree", "--no-commit-id", "--name-only", "-r", "--diff-filter=AC", sha, "--"
+        ).splitlines()
+        for name in names:
+            if is_private_path(name):
+                raise ValueError(f"Commit {sha[:12]} adds a private path: {name}")
+        try:
+            validate_message(git("show", "-s", "--format=%B", sha, "--"))
+        except ValueError as error:
+            raise ValueError(f"Commit {sha[:12]}: {error}") from error
+
+
+def validate_branch_creation(ref: str, after: str) -> None:
+    """Bootstrap push creating a branch; no previous range exists."""
+    if not SHA.fullmatch(after):
+        raise ValueError("Expected a full commit ID.")
+    if ref == "refs/heads/main":
+        validate_message(git("show", "-s", "--format=%B", after, "--"))
+        return
+    try:
+        base = git("rev-parse", "--verify", "refs/remotes/origin/main").strip()
+    except subprocess.CalledProcessError:
+        base = ""
+    if not base:
+        validate_message(git("show", "-s", "--format=%B", after, "--"))
+        return
+    if is_ancestor(after, base):
+        return
+    check_range(base, after)
+
+
+def validate_event(event: dict[str, Any]) -> None:
+    if "pull_request" in event:
+        pr = event["pull_request"]
+        base, head = pr["base"], pr["head"]
+        if base["ref"] == "main" and (
+            head["ref"] != "develop" or head["repo"]["full_name"] != base["repo"]["full_name"]
+        ):
+            raise ValueError("Only develop from this repository may target main.")
+        if len(pr["title"].splitlines()) != 1:
+            raise ValueError("Use a single-line PR title.")
+        validate_message(pr["title"])
+        check_range(base["sha"], head["sha"])
+    elif event.get("ref") in {"refs/heads/develop", "refs/heads/main"} and not event["deleted"]:
+        before, after = event["before"], event["after"]
+        if before == ZERO_SHA:
+            validate_branch_creation(event["ref"], after)
+        else:
+            check_range(before, after)
+    else:
+        raise ValueError("Expected a pull request or branch push.")
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    source = parser.add_mutually_exclusive_group(required=True)
+    source.add_argument("--event", type=Path)
+    source.add_argument("message", nargs="?", type=Path)
+    args = parser.parse_args()
+    try:
+        if args.event:
+            validate_event(json.loads(args.event.read_text(encoding="utf-8")))
+        else:
+            lines = args.message.read_text(encoding="utf-8").splitlines()
+            validate_message("\n".join(line for line in lines if not line.startswith("#")))
+    except ValueError as error:
+        print(f"Commit check failed: {error}", file=sys.stderr)
+        return 1
+    except (OSError, KeyError, TypeError, subprocess.CalledProcessError):
+        print("Cannot verify the message, event or Git history.", file=sys.stderr)
+        return 1
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
