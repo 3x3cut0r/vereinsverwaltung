@@ -1,0 +1,66 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [develop, main]
+    types: [opened, synchronize, reopened, ready_for_review, edited]
+  push:
+    branches: [develop, main]
+
+permissions:
+  contents: read
+
+jobs:
+  metadata:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - name: Check commit metadata
+        run: python3 tools/check_commits.py --event "$GITHUB_EVENT_PATH"
+
+  quality:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: '3.14'
+      - name: Install development tools
+        run: make tools
+      - name: Run quality checks
+        run: make check
+
+  ci-gate:
+    name: ci-gate
+    if: ${{ always() }}
+    needs: [metadata, quality]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require successful checks and an allowed source
+        env:
+          METADATA_RESULT: ${{ needs.metadata.result }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          SOURCE_ALLOWED: >-
+            ${{ github.event_name == 'push' ||
+                (github.event_name == 'pull_request' &&
+                 (github.base_ref == 'develop' ||
+                  (github.base_ref == 'main' && github.head_ref == 'develop' &&
+                   github.event.pull_request.head.repo.full_name == github.repository))) }}
+        run: |
+          if [ "$SOURCE_ALLOWED" != true ]; then
+            printf '%s\n' 'Pull requests to main must come from this repository’s develop branch.' >&2
+            exit 1
+          fi
+          if [ "$METADATA_RESULT" != success ] || [ "$QUALITY_RESULT" != success ]; then
+            printf '%s\n' 'Metadata and quality checks must both succeed.' >&2
+            exit 1
+          fi
