@@ -12,8 +12,9 @@ HEADER = re.compile(
     r"(?:feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)"
     r"(?:\([a-z0-9]+(?:-[a-z0-9]+)*\))?!?: (?P<summary>\S(?:.*\S)?)"
 )
-SHA = re.compile(r"[a-f0-9]{40}")
-ZERO_SHA = "0" * 40
+# Support both SHA-1 (40 hex) and SHA-256 (64 hex) repository object formats.
+SHA = re.compile(r"[a-f0-9]{40}|[a-f0-9]{64}")
+ZERO_SHAS = frozenset({"0" * 40, "0" * 64})
 ALLOWED_EXAMPLES = frozenset(
     {"blsv-export.csv", "member-export-20261022-1042.csv", "youth-membership-application"}
 )
@@ -62,7 +63,7 @@ def is_ancestor(revision: str, reference: str) -> bool:
 
 
 def check_range(base: str, head: str) -> None:
-    if not SHA.fullmatch(base) or not SHA.fullmatch(head) or ZERO_SHA in (base, head):
+    if not SHA.fullmatch(base) or not SHA.fullmatch(head) or base in ZERO_SHAS or head in ZERO_SHAS:
         raise ValueError("Expected two full commit IDs.")
     commits = git("rev-list", f"{base}..{head}", "--").splitlines()
     if not commits:
@@ -114,7 +115,7 @@ def validate_event(event: dict[str, Any]) -> None:
         check_range(base["sha"], head["sha"])
     elif event.get("ref") in {"refs/heads/develop", "refs/heads/main"} and not event["deleted"]:
         before, after = event["before"], event["after"]
-        if before == ZERO_SHA:
+        if before in ZERO_SHAS:
             validate_branch_creation(event["ref"], after)
         else:
             check_range(before, after)

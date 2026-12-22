@@ -6,6 +6,8 @@ from tools import check_commits
 
 BASE_SHA = "a" * 40
 HEAD_SHA = "b" * 40
+SHA256_BASE = "a" * 64
+SHA256_HEAD = "b" * 64
 TITLE = "feat: add member search"
 REPO = "example/club"
 
@@ -108,6 +110,28 @@ class EventTests(unittest.TestCase):
             check_commits.validate_event(event)
             run.assert_called_once_with(BASE_SHA, HEAD_SHA)
 
+    def test_sha256_repository_ids_and_zero_before(self) -> None:
+        event = {
+            "ref": "refs/heads/develop",
+            "before": "0" * 64,
+            "after": SHA256_HEAD,
+            "deleted": False,
+        }
+
+        def beyond_main(*args: str) -> str:
+            if args[0] == "rev-parse":
+                return SHA256_BASE
+            if args[0] == "merge-base":
+                raise subprocess.CalledProcessError(1, "git")
+            raise AssertionError(args)
+
+        with (
+            patch.object(check_commits, "git", side_effect=beyond_main),
+            patch.object(check_commits, "check_range") as run,
+        ):
+            check_commits.validate_event(event)
+            run.assert_called_once_with(SHA256_BASE, SHA256_HEAD)
+
     def test_rejects_missing_event_data(self) -> None:
         with patch.object(check_commits, "check_range"), self.assertRaises(ValueError):
             check_commits.validate_event({})
@@ -181,13 +205,18 @@ class RangeTests(unittest.TestCase):
 
     def test_rejects_invalid_revisions_and_empty_history(self) -> None:
         with patch.object(check_commits, "git", return_value="") as git:
-            for ref in ("", "HEAD", "--all", "0" * 40):
+            for ref in ("", "HEAD", "--all", "0" * 40, "0" * 64):
                 with self.subTest(ref=ref), self.assertRaises(ValueError):
                     check_commits.check_range(BASE_SHA, ref)
             git.assert_not_called()
             with self.assertRaises(ValueError):
                 check_commits.check_range(BASE_SHA, HEAD_SHA)
         git.assert_called_once_with("rev-list", f"{BASE_SHA}..{HEAD_SHA}", "--")
+
+    def test_accepts_sha256_commit_ids(self) -> None:
+        responses = [f"{SHA256_HEAD}\n", "", TITLE]
+        with patch.object(check_commits, "git", side_effect=responses):
+            check_commits.check_range(SHA256_BASE, SHA256_HEAD)
 
     def test_rejects_private_paths_added_in_history(self) -> None:
         responses = [f"{HEAD_SHA}\n", "backups/club-dump.sqlite3\n"]
