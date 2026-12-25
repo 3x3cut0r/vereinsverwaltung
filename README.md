@@ -11,9 +11,11 @@ Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sand
 
 ## Development and release plan
 
-The club selected Django, PostgreSQL and Docker Compose. Test new features locally and on a protected DEV URL with synthetic data. GitHub Actions will build, start and test changes in isolation. Promote accepted changes through a `develop` → `main` pull request. Production on the club VPS requires a separate manual release.
+The club selected Django, PostgreSQL and Docker Compose. Test new features locally and on a protected DEV URL with synthetic data. The T01b CI contract runs `make check` locally and in GitHub Actions using isolated synthetic environments. Promote accepted changes through a `develop` → `main` pull request. Production on the club VPS requires a separate manual release.
 
-See the [environment and release design](docs/ARCHITECTURE.md), [implementation plan](TASKS.md), [acceptance criteria](docs/TESTS.md), [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). T01a defines isolated Compose variants; CI automation (T01b), the protected DEV proxy (T01c) and releases (T01d) remain planned. Dependabot is prepared; check its target branches, manifests and security updates when setting up CI.
+Run `make tools PYTHON=python3.14` to install the test tools. `make check` also needs Docker and Google Chrome stable. It builds disposable stacks, checks migrations and exercises the sandbox in a browser. Use `make check-repo` for a quick check without Docker; this is not full acceptance.
+
+See the [environment and release design](docs/ARCHITECTURE.md), [implementation plan](TASKS.md), [acceptance criteria](docs/TESTS.md), [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). The protected DEV proxy (T01c) and release rehearsal (T01d) remain planned.
 
 ## Documentation quickstart
 

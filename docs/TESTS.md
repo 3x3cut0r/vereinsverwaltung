@@ -8,6 +8,12 @@ Lokale und GitHub-Actions-Prüfungen mit identischen Befehlen über Make-Targets
 
 These are acceptance criteria, not test results. See the [T00 reference analysis](DEMO.md) and [club rules](RULES.md). Unconfirmed rules block affected releases. Messaging tests use synthetic recipients and a fake transport only.
 
+### Pipeline checks
+
+- **CI01:** `PipelineTests` covers `make check`, failure propagation and teardown. `RunTestsTests` checks empty and incomplete suites. `app_tests/test_local.py::test_upgrade_from_previous_schema` checks migration upgrades. `tools/browser_smoke.py` uses Playwright with host Chrome stable against the disposable loopback gateway only. `BrowserSmokeTests` and `OriginTests` cover the 390/1440 px checks, error handling and blocked destinations.
+- **CI02:** `CiGateTests.test_ci02_shell_gate_fails_closed` runs the workflow gate with synthetic results, including missing, cancelled and skipped checks. `EventTests.test_rejects_other_sources_for_main` checks the promotion branch and repository. Server-side enforcement remains T01c.
+- **CI03:** `tests/test_commits.py` and `tests/test_hooks.py` verify history and hook behavior. `CiGateTests.test_ci01_triggers_and_dependabot_targets` checks that version updates follow the same PR path as other contributions.
+
 ### T01 local checks
 
 - **A01:** After `make dev`, `make test-app` checks migration drift and unapplied migrations. In `app_tests/test_local.py`, `test_upgrade_from_previous_schema` upgrades Django's previous content-types schema (there is no prior sandbox release). `make test-local-stack` checks first boot and marker persistence across container recreation in a disposable project. A native database restart alone does not satisfy this last check.
