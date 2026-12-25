@@ -4,7 +4,9 @@ Lies zu Beginn TASKS.md und die für die Aufgabe relevanten Dateien unter docs/.
 
 Use English for all file and directory names, code, identifiers, comments, test names and log messages. Preserve existing German documentation, official field labels and import formats. Keep the documentation interface in German. Update links when moving files and check the documentation build before handover.
 
-Follow the [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). Use Conventional Commits and run `make check`. Direct commits to `develop` are permitted when requested. Never commit directly to `main`: only promote `develop` through a passing pull request from this repository. Do not bypass hooks.
+Follow the [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). Use Conventional Commits and run `make check`. Never commit or push directly to `main`. Do not bypass hooks.
+
+**Task completion:** Unless the user opts out, after a task with repository changes passes its checks, commit only the reviewed task files, push to `develop` and open or update the same-repository `develop` → `main` pull request. This is a standing user request; no additional confirmation is needed. Verify CI and report the PR link, checks and any blockers. Leave merging and application deployment to the user.
 
 ## Produktgrenzen
 
@@ -18,7 +20,6 @@ Product clarification (21.12.2026, [club decisions](docs/RULES.md)): the general
 - Verknüpfe jedes Verhalten mit einem Akzeptanzfall. Schreibe zuerst einen aussagekräftigen fehlschlagenden Test, implementiere minimal, prüfe anschließend die gesamte betroffene Kette. Ergänze bei jedem Fehler einen Regressionstest.
 - Teste UI, Berechtigungen, Fehlerfälle und Seiteneffekte. Keine abgeschalteten Prüfungen, unbemerkten Skips oder pauschalen Coverage-Ausnahmen. Markiere nur nach ausgeführten erfolgreichen Prüfungen als erledigt.
 - Halte fachliche Entscheidungen mit Datum und Quelle in docs/RULES.md fest. Bei ungeklärten Regeln mit Geldwirkung keine stillen Defaults. Zeige betroffene Fälle in der Vorschau und sperre deren Freigabe. Unabhängige Arbeit fortsetzen.
-- Keine realen Mitglieder-, Bank- oder Zugangsdaten in Git, Prompts, Logs, Screenshots, CI oder Testdaten. Auch lokale private Exporte außerhalb des Agenten-Arbeitsbereichs halten. Keine externe Übertragung, keine automatischen Git-Pushes oder Deployments.
-- Exception explicitly approved by the club: the dedicated GitHub Actions workflow may deploy only the public Zensical documentation from `main` to GitHub Pages after merge. Never deploy the application, member data, artifacts or secrets through this workflow.
+- Keep real member, banking and credential data out of Git, prompts, logs, screenshots, CI and tests. Keep private exports outside the agent workspace. Only the task handoff above and the Pages exception below are authorised by default for external publication.
 - Exception explicitly approved by the club: the dedicated GitHub Actions workflow may deploy only the public Zensical documentation from `main` to GitHub Pages after merge. Never deploy the application, member data, artifacts or secrets through this workflow.
 - Aktualisiere TASKS.md nach jedem Schritt mit Status, Prüfbefehlen, Ergebnis und nächstem Schritt. Berichte, was nicht geprüft wurde. Bei fehlenden Werkzeugen den konkreten Blocker nennen.
