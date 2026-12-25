@@ -1,0 +1,17 @@
+services:
+  db:
+    image: postgres:18.7-trixie
+    command: ["postgres", "-c", "listen_addresses="]
+    volumes:
+      - database:/var/lib/postgresql
+  web:
+    build:
+      context: .
+      target: runtime
+    init: true
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  database:

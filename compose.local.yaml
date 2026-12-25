@@ -1,0 +1,39 @@
+services:
+  db:
+    # No TCP or network interface. Only the local web service shares this socket.
+    network_mode: none
+    command: ["postgres", "-c", "listen_addresses=", "-c", "hba_file=/etc/tsv-local.conf"]
+    environment:
+      POSTGRES_DB: tsv_local
+      # Generate a throwaway bootstrap password inside Linux; use peer auth for postgres.
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=reject
+    volumes:
+      - socket:/var/run/postgresql
+      - ./docker/local/pg_hba.conf:/etc/tsv-local.conf:ro
+      - ./docker/local/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "read -r process < /proc/1/comm && test \"$$process\" = postgres && pg_isready -U tsv_local -d tsv_local"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+  web:
+    build:
+      target: local
+    environment:
+      TSV_ENVIRONMENT: local
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-8000}:8000"
+    volumes:
+      - socket:/var/run/postgresql:ro
+      - ./config:/app/config:ro
+      - ./sandbox:/app/sandbox:ro
+      - ./app_tests:/app/app_tests:ro
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=2).close()"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+
+volumes:
+  socket:

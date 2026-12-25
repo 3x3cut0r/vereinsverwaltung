@@ -6,7 +6,14 @@ Jedes ausgelieferte Verhalten erhält automatisierte Tests einschließlich Fehle
 
 Lokale und GitHub-Actions-Prüfungen mit identischen Befehlen über Make-Targets für Lint, Typprüfung, Migrationen, Unit-, PostgreSQL-Integrations- und Playwright-Tests sowie einen Gesamtcheck. pytest, pytest-django und Branch-Coverage mit Bericht fehlender Zweige. Ziel für Beitragsrechnung, Freigabe und XML sind 100 % Anweisungs- und Zweigabdeckung. Zusätzlich fachliche Assertions gegen unabhängige Erwartungswerte. Tests mit fester Uhr, isolierter Datenbank und synthetischen Daten. CI auf Push und Pull Requests einschließlich Dependabot ohne Produktionssecrets. Keine externen Zugriffe während der Fachtests.
 
-These are planned acceptance cases, not test results. See the [T00 reference analysis](DEMO.md) and [club rules](RULES.md). Unconfirmed rules block affected releases. Messaging tests use synthetic recipients and a fake transport only.
+These are acceptance criteria, not test results. See the [T00 reference analysis](DEMO.md) and [club rules](RULES.md). Unconfirmed rules block affected releases. Messaging tests use synthetic recipients and a fake transport only.
+
+### T01 local checks
+
+- **A01:** `make test-app` checks migration drift and unapplied migrations. In `app_tests/test_local.py`, `test_upgrade_from_previous_schema` upgrades Django's previous content-types schema (there is no prior sandbox release). `test_restart_preserves_changes_and_reset_only_restores_samples` checks idempotent seeding on PostgreSQL. `make test-local-stack` checks first boot and marker persistence across container recreation in a disposable project. A native database restart alone does not satisfy this last check.
+- **ENV01:** `test_local_start_page`, `test_untrusted_host_is_rejected`, `test_seed_refuses_non_local_target` and `test_reject_unsafe_settings` in the same file cover the DEV banner, sample rows, restricted methods, host and local-only settings including libpq overrides. The persistence test also covers explicit reset. `tests/test_local_compose.py::LocalComposeTests::test_refuses_legacy_engine_before_publishing_ports` guards the minimum Docker Engine version.
+
+### Acceptance matrix
 
 | ID | Szenario | Erwartung |
 |---|---|---|
@@ -81,7 +88,7 @@ These are planned acceptance cases, not test results. See the [T00 reference ana
 | ENV03 | Review a protected remote Dev URL built from a CI-green `develop` revision; change the revision after acceptance | Require HTTPS, isolated cookies, disabled debug and fake-only data. Display the exact revision in a banner; document user acceptance against its SHA and require resubmission when it changes |
 | CI01 | Clean GitHub Actions runs on pull requests to `develop` and `main` and on pushes, including Dependabot; simulate failures | Use the same `make check` locally and in CI: build with locked dependencies, start PostgreSQL and the runtime, check readiness, HTTP and database access, run Django checks, detect migration drift and test clean installs and upgrades. Run lint, type checks, unit tests, PostgreSQL integration tests, Playwright and coverage. Reject empty suites and clean up even on failure |
 | CI02 | Test direct commits on `main` and `develop`, pull requests to `main` from same-repository `develop` and other sources, and failing prerequisites | Block direct commits on `main` but allow checked commits on `develop`. Only a same-repository `develop` to `main` PR qualifies. `ci-gate` fails for missing, skipped or failed prerequisite jobs. No production secrets or deployment. Verify GitHub protection separately |
-| CI03 | Run `tests/test_commits.py` and `tests/test_hooks.py` with synthetic metadata and disposable Git repositories | Reject malformed messages, invalid PR titles, invalid earlier commits and bad staged files. Accept valid Conventional Commits including scopes, breaking changes and explanatory bodies. Run `make check` locally and in CI |
+| CI03 | Run `tests/test_commits.py` and `tests/test_hooks.py` with synthetic metadata and disposable Git repositories | Reject malformed messages, invalid PR titles, invalid earlier commits and bad staged files. `test_github_merge_validates_the_original_pr_title` and `test_merge_wrapper_does_not_exempt_normal_commits_or_invalid_titles` cover the two-parent GitHub merge format. Run `make check` locally and in CI |
 | REL01 | Promote an approved `main` artifact by immutable digest; validate backup and rollback in a disposable test environment | Promotion is manual and uses the approved digest. Validate backup and rollback only in the disposable environment; never test against or deploy to live systems |
 
 XSD-Erfolg allein genügt nicht zur Bankfreigabe. Vor Echtbetrieb Bankprofil und Ergebnisse im vorgesehenen Testverfahren bestätigen. Keine echte Einreichung durch Agenten.
