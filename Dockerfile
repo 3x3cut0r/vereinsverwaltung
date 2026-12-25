@@ -1,3 +1,7 @@
+FROM nginx/nginx-unprivileged:1.30.6-alpine AS local-gateway
+USER root
+RUN apk add --no-cache nftables
+
 FROM ghcr.io/astral-sh/uv:0.14.0 AS uv
 FROM python:3.14.11-slim-trixie AS base
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PATH="/opt/venv/bin:$PATH"
@@ -17,7 +21,10 @@ COPY --from=dependencies /opt/venv /opt/venv
 COPY manage.py ./
 COPY config/ config/
 COPY sandbox/ sandbox/
+RUN install -d -o 10001 -g 10001 /app/files
 USER 10001:10001
+HEALTHCHECK --interval=10s --timeout=5s --retries=6 CMD ["python", "-m", "config.readiness"]
+CMD ["sh", "-ec", "python manage.py migrate --check && exec gunicorn --preload --bind 0.0.0.0:8000 config.wsgi:application"]
 
 FROM runtime AS local
 COPY --from=development-dependencies /opt/venv /opt/venv

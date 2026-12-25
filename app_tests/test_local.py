@@ -1,8 +1,11 @@
 """A01 and ENV01: only exercise the isolated Django test database."""
 
+import os
 import runpy
+from unittest.mock import patch
 
 import pytest
+from django.conf import settings
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -12,10 +15,18 @@ from django.test import Client, override_settings
 from sandbox.models import Sample
 
 
+@pytest.fixture
+def sandbox_environment() -> str:
+    environment: str = settings.ENVIRONMENT
+    assert environment in {"local", "ci"}
+    assert connection.settings_dict["NAME"] == f"test_tsv_{environment}"
+    return environment
+
+
 @pytest.mark.django_db(transaction=True)
+@pytest.mark.usefixtures("sandbox_environment")
 def test_upgrade_from_previous_schema() -> None:
     # This first release has no earlier sandbox migration. Use Django's prior schema.
-    assert connection.settings_dict["NAME"] == "test_tsv_local"
     call_command("migrate", "contenttypes", "0001", interactive=False, verbosity=0)
     try:
         Sample.objects.create(code="upgrade", label="Before migration")
@@ -25,8 +36,13 @@ def test_upgrade_from_previous_schema() -> None:
 
 
 @pytest.mark.django_db
-def test_local_start_page(client: Client) -> None:
-    call_command("seed_local")
+def test_sandbox_start_page(client: Client, sandbox_environment: str) -> None:
+    if sandbox_environment == "local":
+        call_command("seed_local")
+    else:
+        Sample.objects.bulk_create(
+            [Sample(code=f"ci-{number}", label=f"CI sample {number}") for number in range(1, 4)]
+        )
     response = client.get("/")
     assert response.status_code == 200
     assert b"DEV" in response.content
@@ -38,7 +54,19 @@ def test_local_start_page(client: Client) -> None:
 
 
 @pytest.mark.django_db
-def test_restart_preserves_changes_and_reset_only_restores_samples() -> None:
+def test_seed_and_reset_policy(sandbox_environment: str) -> None:
+    if sandbox_environment == "ci":
+        Sample.objects.create(code="demo-1", label="Edited CI sample")
+        Sample.objects.create(code="probe", label="Keep this")
+        with pytest.raises(CommandError, match="local"):
+            call_command("seed_local", reset=True)
+        assert dict(Sample.objects.values_list("code", "label")) == {
+            "demo-1": "Edited CI sample",
+            "probe": "Keep this",
+        }
+        return
+
+    # In local, reseeding preserves edits and reset restores only sample rows.
     assert connection.vendor == "postgresql"
     call_command("seed_local")
     first = Sample.objects.get(pk="demo-1")
@@ -62,7 +90,6 @@ def test_seed_refuses_non_local_target() -> None:
         call_command("seed_local", reset=True)
 
 
-@pytest.mark.django_db
 def test_untrusted_host_is_rejected(client: Client) -> None:
     assert client.get("/", HTTP_HOST="not-local.invalid").status_code == 400
 
@@ -76,7 +103,7 @@ def test_untrusted_host_is_rejected(client: Client) -> None:
         ("PGSERVICE", "external"),
     ],
 )
-def test_reject_unsafe_settings(monkeypatch: pytest.MonkeyPatch, name: str, value: str) -> None:
-    monkeypatch.setenv(name, value)
-    with pytest.raises(ImproperlyConfigured):
+def test_reject_unsafe_settings(name: str, value: str) -> None:
+    environment = {"TSV_ENVIRONMENT": "local", "TSV_PROJECT": "tsv-local", name: value}
+    with patch.dict(os.environ, environment, clear=True), pytest.raises(ImproperlyConfigured):
         runpy.run_path("config/settings.py")

@@ -6,8 +6,18 @@ import tempfile
 import unittest
 from pathlib import Path
 
+from tools.test_environments import CheckError, Project
+
 
 class LocalComposeTests(unittest.TestCase):
+    def test_internal_bridge_requires_isolated_gateway_mode(self) -> None:
+        project = Project("ci", {})
+        network = {"name": f"{project.name}_private", "internal": True}
+        with self.assertRaisesRegex(CheckError, "isolated"):
+            project.verify_network(network)
+        network["driver_opts"] = {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"}
+        project.verify_network(network)
+
     def test_refuses_legacy_engine_before_publishing_ports(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             cli = Path(directory) / "docker"

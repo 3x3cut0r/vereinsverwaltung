@@ -45,7 +45,17 @@ verify_marker() {
 }
 
 compose up --build --wait --wait-timeout 120
-ADDRESS=$(compose port web 8000)
+compose exec -T gateway sh -ec '
+    if ip route | grep -q "^default" || ip -6 route | grep -q "^default"; then
+        printf "Gateway allows egress\n" >&2
+        exit 1
+    fi
+    grep -Eq "^Uid:[[:space:]]+101[[:space:]]" /proc/1/status
+    grep -Eq "^CapEff:[[:space:]]+0+$" /proc/1/status
+    nft list chain inet local_only output | grep -q "policy drop"
+'
+manage shell -c 'from pathlib import Path; assert not any(row.split()[1] == "00000000" for row in Path("/proc/net/route").read_text().splitlines()[1:]), "Web container has an external route"'
+ADDRESS=$(compose port gateway 8080)
 [[ $ADDRESS =~ ^127\.0\.0\.1:[1-9][0-9]{0,4}$ ]] || fail 'Expected a published loopback port.'
 BODY=$(curl -q --noproxy '*' --fail --silent --show-error --max-time 10 "http://$ADDRESS/")
 [[ $BODY == *DEV* && $BODY == *demo-3* ]] || fail 'Expected DEV and seeded samples.'
@@ -58,6 +68,10 @@ manage shell -c 'from sandbox.models import Sample; Sample.objects.create(code="
 compose down
 compose up --wait --wait-timeout 120
 verify_marker
+if ERROR=$(compose exec -T -e TSV_PROJECT=tsv-prod web python manage.py seed_local --reset 2>&1); then
+    fail 'Cross-stack reset was accepted.'
+fi
+[[ $ERROR == *'Environment and Compose project do not match.'* ]] || fail 'Unexpected reset failure.'
 manage shell -c 'from sandbox.models import Sample; Sample.objects.get(pk="demo-1", label="Local edit")'
 manage seed_local --reset
 manage shell -c 'from sandbox.models import Sample; Sample.objects.get(pk="demo-1", label="Fu\u00dfball")'

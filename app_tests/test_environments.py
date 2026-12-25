@@ -1,0 +1,270 @@
+"""ENV02: exercise Django environment isolation without external services."""
+
+import os
+import runpy
+import secrets
+import sys
+from importlib import import_module
+from inspect import unwrap
+from pathlib import Path
+from types import ModuleType, SimpleNamespace
+from typing import Any
+from unittest.mock import patch
+
+import pytest
+from django.apps import apps
+from django.conf import global_settings
+from django.core import mail
+from django.core.exceptions import ImproperlyConfigured
+from django.core.handlers.wsgi import WSGIHandler
+from django.core.management import call_command, get_commands
+from django.core.management.base import CommandError
+from django.test import override_settings
+from django.urls import NoReverseMatch, Resolver404, resolve, reverse
+
+PROJECTS = {"local": "tsv-local", "ci": "tsv-ci-123-1", "dev": "tsv-dev", "prod": "tsv-prod"}
+REMOTE_HOSTS = {
+    "dev": "dev.vereinsverwaltung.tsv-aschach.de",
+    "prod": "vereinsverwaltung.tsv-aschach.de",
+}
+SECRET_NAMES = ("django_key", "db_password")
+NONPROD = ("local", "ci", "dev")
+SETTINGS_PATH = Path(__file__).resolve().parents[1] / "config" / "settings.py"
+
+
+def environment_vars(environment: str) -> dict[str, str]:
+    return {"TSV_ENVIRONMENT": environment, "TSV_PROJECT": PROJECTS[environment]}
+
+
+def secret_path(environment: str, name: str) -> Path:
+    return Path(f"/run/secrets/{environment}_{name}")
+
+
+@pytest.fixture
+def mounted_secrets() -> dict[Path, str]:
+    return {
+        secret_path(environment, name): secrets.token_hex(32)
+        for environment in REMOTE_HOSTS
+        for name in SECRET_NAMES
+    }
+
+
+def load_settings(
+    environ: dict[str, str], mounted_secrets: dict[Path, str] | None = None
+) -> dict[str, Any]:
+    files = mounted_secrets or {}
+
+    def read_secret(path: Path, *args: object, **kwargs: object) -> str:
+        if path not in files:
+            raise FileNotFoundError(path)
+        return files[path]
+
+    with (
+        patch.dict(os.environ, environ, clear=True),
+        patch.object(Path, "read_text", autospec=True, side_effect=read_secret),
+    ):
+        return runpy.run_path(str(SETTINGS_PATH))
+
+
+@pytest.mark.parametrize("environment", PROJECTS)
+def test_environment_settings(environment: str, mounted_secrets: dict[Path, str]) -> None:
+    config = load_settings(environment_vars(environment), mounted_secrets)
+    assert config["ENVIRONMENT"] == environment
+    assert config["DEBUG"] is False
+    database = config["DATABASES"]["default"]
+    assert database["ENGINE"] == "django.db.backends.postgresql"
+    assert database["NAME"] == database["USER"] == f"tsv_{environment}"
+    assert Path(database["HOST"]).is_absolute() and "," not in database["HOST"]
+
+
+def test_native_local_settings_allow_omitting_project() -> None:
+    config = load_settings({"TSV_ENVIRONMENT": "local"})
+    assert config["ENVIRONMENT"] == "local"
+
+
+def test_reject_combined_overrides() -> None:
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environment_vars("local") | {"TSV_CI_STACK": "1"})
+
+
+def test_secrets_are_not_interchangeable(mounted_secrets: dict[Path, str]) -> None:
+    mounted_secrets[secret_path("prod", "db_password")] = mounted_secrets[
+        secret_path("prod", "django_key")
+    ]
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environment_vars("prod"), mounted_secrets)
+
+
+@pytest.mark.parametrize("environment", ("local", "ci"))
+def test_ephemeral_signing_key_does_not_need_mounted_secrets(environment: str) -> None:
+    environ = environment_vars(environment)
+    first = load_settings(environ)["SECRET_KEY"]
+    second = load_settings(environ)["SECRET_KEY"]
+    assert isinstance(first, str) and first
+    assert isinstance(second, str) and second
+    assert first != second
+
+
+@pytest.mark.parametrize(("environment", "host"), REMOTE_HOSTS.items())
+def test_remote_settings(environment: str, host: str, mounted_secrets: dict[Path, str]) -> None:
+    config = load_settings(environment_vars(environment), mounted_secrets)
+    assert config["SECRET_KEY"] == mounted_secrets[secret_path(environment, "django_key")]
+    assert (
+        config["DATABASES"]["default"]["PASSWORD"]
+        == mounted_secrets[secret_path(environment, "db_password")]
+    )
+    assert set(config["ALLOWED_HOSTS"]) == {host}
+    assert set(config["CSRF_TRUSTED_ORIGINS"]) == {f"https://{host}"}
+    for cookie in ("SESSION", "CSRF"):
+        assert config[f"{cookie}_COOKIE_SECURE"] is True
+        assert config.get(f"{cookie}_COOKIE_DOMAIN") is None
+
+
+@pytest.mark.parametrize("environment", REMOTE_HOSTS)
+@pytest.mark.parametrize("name", SECRET_NAMES)
+@pytest.mark.parametrize("present", (False, True), ids=("missing", "empty"))
+def test_remote_settings_require_both_secrets(
+    environment: str, name: str, present: bool, mounted_secrets: dict[Path, str]
+) -> None:
+    path = secret_path(environment, name)
+    if present:
+        mounted_secrets[path] = ""
+    else:
+        del mounted_secrets[path]
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environment_vars(environment), mounted_secrets)
+
+
+@pytest.mark.parametrize("environment", REMOTE_HOSTS)
+@pytest.mark.parametrize(("name", "minimum"), [("django_key", 50), ("db_password", 32)])
+@pytest.mark.parametrize(
+    "separator", (None, " ", "\t", "\n"), ids=("short", "space", "tab", "newline")
+)
+def test_remote_settings_reject_invalid_secrets(
+    environment: str,
+    name: str,
+    minimum: int,
+    separator: str | None,
+    mounted_secrets: dict[Path, str],
+) -> None:
+    value = "x" * (minimum - 1) if separator is None else f"{'x' * minimum}{separator}x"
+    mounted_secrets[secret_path(environment, name)] = value
+    with pytest.raises(ImproperlyConfigured, match=rf"Invalid {name}\b"):
+        load_settings(environment_vars(environment), mounted_secrets)
+
+
+@pytest.mark.parametrize(
+    ("environment", "project"),
+    [
+        (environment, project)
+        for environment, expected_project in PROJECTS.items()
+        for project in PROJECTS.values()
+        if project != expected_project
+    ]
+    + [(environment, None) for environment in PROJECTS if environment != "local"]
+    + [(None, "tsv-local"), ("production", "tsv-prod"), ("ci", "tsv-ci-123")],
+)
+def test_reject_invalid_environment_or_project(
+    environment: str | None, project: str | None, mounted_secrets: dict[Path, str]
+) -> None:
+    environ = {}
+    if environment is not None:
+        environ["TSV_ENVIRONMENT"] = environment
+    if project is not None:
+        environ["TSV_PROJECT"] = project
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environ, mounted_secrets)
+
+
+@pytest.mark.parametrize(
+    ("environment", "name", "value"),
+    [
+        (environment, name, value)
+        for environment in PROJECTS
+        for name, value in (
+            ("PGHOSTADDR", "192.0.2.1"),
+            ("PGSERVICE", "external"),
+            ("DEBUG", "1"),
+            ("DATABASE_URL", "postgresql://db.invalid/other"),
+        )
+    ]
+    + [
+        (environment, "TSV_DB_SOCKET", "/tmp/other-socket")
+        for environment in PROJECTS
+        if environment != "local"
+    ]
+    + [(environment, "EMAIL_HOST", "smtp.invalid") for environment in NONPROD],
+)
+def test_reject_unsafe_overrides(
+    environment: str, name: str, value: str, mounted_secrets: dict[Path, str]
+) -> None:
+    environ = environment_vars(environment) | {name: value}
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environ, mounted_secrets)
+
+
+@pytest.mark.parametrize("environment", NONPROD)
+def test_nonprod_mail_is_captured(environment: str, mounted_secrets: dict[Path, str]) -> None:
+    config = load_settings(environment_vars(environment), mounted_secrets)
+    backend = config["EMAIL_BACKEND"]
+    assert backend == "django.core.mail.backends.locmem.EmailBackend"
+    with override_settings(EMAIL_BACKEND=backend):
+        recipient = "recipient@example.invalid"
+        probe = mail.EmailMessage(
+            "Probe",
+            "Test message",
+            "sender@example.invalid",
+            [recipient],
+            # Avoid a hostname lookup when Django serializes the message.
+            headers={"Message-ID": "<probe@example.invalid>"},
+        )
+        assert probe.send() == 1
+        (message,) = mail.outbox
+        assert (message.subject, message.body, message.to) == ("Probe", "Test message", [recipient])
+
+
+def test_production_has_no_sandbox_commands_or_smtp(mounted_secrets: dict[Path, str]) -> None:
+    config = load_settings(environment_vars("prod"), mounted_secrets)
+    backend = config.get("EMAIL_BACKEND", global_settings.EMAIL_BACKEND)
+    assert backend != "django.core.mail.backends.smtp.EmailBackend"
+    with override_settings(INSTALLED_APPS=config["INSTALLED_APPS"]):
+        assert not apps.is_installed("sandbox")
+        # Discover commands using these apps, not the cached local registry.
+        assert "seed_local" not in unwrap(get_commands)()
+
+
+def test_production_urlconf_does_not_expose_sandbox(mounted_secrets: dict[Path, str]) -> None:
+    config = load_settings(environment_vars("prod"), mounted_secrets)
+    assert config["ROOT_URLCONF"] == "config.urls"
+    with override_settings(ENVIRONMENT="prod", INSTALLED_APPS=config["INSTALLED_APPS"]):
+        # Evaluate the production routes independently of Django's cached sandbox URLconf.
+        urlconf = ModuleType("t01a_production_urlconf")
+        routes = runpy.run_path(str(SETTINGS_PATH.with_name("urls.py")))
+        vars(urlconf)["urlpatterns"] = routes["urlpatterns"]
+        with (
+            patch.dict(sys.modules, {urlconf.__name__: urlconf}),
+            override_settings(ROOT_URLCONF=urlconf.__name__),
+        ):
+            with pytest.raises(Resolver404):
+                resolve("/")
+            with pytest.raises(NoReverseMatch):
+                reverse("home")
+
+
+def test_wsgi_import_with_production_settings(mounted_secrets: dict[Path, str]) -> None:
+    config = load_settings(environment_vars("prod"), mounted_secrets)
+    with override_settings(
+        ENVIRONMENT="prod", INSTALLED_APPS=config["INSTALLED_APPS"], SECRET_KEY=config["SECRET_KEY"]
+    ):
+        assert isinstance(import_module("config.wsgi").application, WSGIHandler)
+
+
+def test_local_reset_rejects_mismatched_database_name() -> None:
+    assert "seed_local" in get_commands()
+    wrong_database = SimpleNamespace(settings_dict={"NAME": "tsv_prod"})
+    with (
+        override_settings(ENVIRONMENT="local"),
+        patch("sandbox.management.commands.seed_local.connection", wrong_database),
+        pytest.raises(CommandError),
+    ):
+        call_command("seed_local", reset=True)

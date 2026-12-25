@@ -1,17 +1,59 @@
 services:
+  preflight:
+    build:
+      context: .
+      target: runtime
+    environment:
+      TSV_PROJECT: ${COMPOSE_PROJECT_NAME}
+    command: ["python", "manage.py", "check"]
+    network_mode: none
+    healthcheck:
+      disable: true
   db:
+    depends_on:
+      preflight:
+        condition: service_completed_successfully
     image: postgres:18.7-trixie
-    command: ["postgres", "-c", "listen_addresses="]
+    network_mode: none
+    command: ["postgres", "-c", "listen_addresses=", "-c", "hba_file=/etc/tsv.conf"]
+    environment:
+      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=reject
+    configs:
+      - source: access
+        target: /etc/tsv.conf
     volumes:
       - database:/var/lib/postgresql
+      - socket:/var/run/postgresql
+    healthcheck:
+      test: ["CMD-SHELL", "read -r process < /proc/1/comm && test \"$$process\" = postgres && gosu postgres psql -X -d \"$$POSTGRES_DB\" -c 'SELECT 1' > /dev/null"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
   web:
     build:
       context: .
       target: runtime
     init: true
+    environment:
+      TSV_PROJECT: ${COMPOSE_PROJECT_NAME}
+    networks: [private]
+    dns: [127.0.0.1]
+    volumes:
+      - socket:/var/run/postgresql:ro
+      - files:/app/files
     depends_on:
       db:
         condition: service_healthy
 
 volumes:
   database:
+  socket:
+  files:
+
+networks:
+  private:
+    internal: true
+    enable_ipv6: false
+    driver_opts:
+      com.docker.network.bridge.gateway_mode_ipv4: isolated

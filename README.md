@@ -1,6 +1,6 @@
 # TSV Aschach 1946 e. V. · Vereinsverwaltung
 
-Run `make dev` with Docker Engine 28+ and Compose 2.24+ to start the [local sandbox](http://127.0.0.1:8000/). It shows three synthetic examples, not real members. See [local setup and checks](docs/DEVELOPMENT.md#local-setup) for prerequisites, reset and shutdown.
+Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sandbox](http://127.0.0.1:8000/). It shows three synthetic examples, not real members. See [local setup and checks](docs/DEVELOPMENT.md#local-setup) for prerequisites, reset and shutdown.
 
 ## Start mit OpenCode
 
@@ -13,7 +13,7 @@ Run `make dev` with Docker Engine 28+ and Compose 2.24+ to start the [local sand
 
 The club selected Django, PostgreSQL and Docker Compose. Test new features locally and on a protected DEV URL with synthetic data. GitHub Actions will build, start and test changes in isolation. Promote accepted changes through a `develop` → `main` pull request. Production on the club VPS requires a separate manual release.
 
-See the [environment and release design](docs/ARCHITECTURE.md), [implementation plan](TASKS.md), [acceptance criteria](docs/TESTS.md), [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). T01 defines a local-only application foundation; application CI and remote or production deployment are not implemented. Dependabot is prepared; check its target branches, manifests and security updates when setting up CI.
+See the [environment and release design](docs/ARCHITECTURE.md), [implementation plan](TASKS.md), [acceptance criteria](docs/TESTS.md), [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). T01a defines isolated Compose variants; CI automation (T01b), the protected DEV proxy (T01c) and releases (T01d) remain planned. Dependabot is prepared; check its target branches, manifests and security updates when setting up CI.
 
 ## Documentation quickstart
 

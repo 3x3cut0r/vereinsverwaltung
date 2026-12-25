@@ -3,7 +3,7 @@ BIN := .venv-tools/bin
 LOCAL := bash tools/local_compose.sh
 .DEFAULT_GOAL := setup
 
-.PHONY: dev dev-stop dev-reset test-app test-local-stack
+.PHONY: dev dev-stop dev-reset test-app test-local-stack test-environments
 
 dev:
 	$(LOCAL) up --build --wait --wait-timeout 120
@@ -24,6 +24,9 @@ test-app:
 
 test-local-stack:
 	bash tools/test_local_stack.sh
+
+test-environments:
+	$(BIN)/python tools/test_environments.py
 
 .PHONY: setup tools check lint test docs format
 

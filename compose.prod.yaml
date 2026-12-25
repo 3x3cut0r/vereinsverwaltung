@@ -1,0 +1,30 @@
+services:
+  preflight:
+    environment: &prod
+      TSV_ENVIRONMENT: prod
+      TSV_PROD_STACK: "1"
+    secrets: &prod_secrets [prod_django_key, prod_db_password]
+  db:
+    configs:
+      - source: bootstrap
+        target: /docker-entrypoint-initdb.d/init.sh
+    environment:
+      POSTGRES_DB: tsv_prod
+    secrets: [prod_db_password]
+  web:
+    environment: *prod
+    secrets: *prod_secrets
+
+configs:
+  access:
+    content: |
+      local all postgres peer
+      local tsv_prod tsv_prod scram-sha-256
+  bootstrap:
+    file: ./docker/init_runtime.sh
+
+secrets:
+  prod_django_key:
+    environment: TSV_PROD_DJANGO_KEY
+  prod_db_password:
+    environment: TSV_PROD_DB_PASSWORD

@@ -1,10 +1,10 @@
 # Development
 
-T01 provides a local-only Django sandbox, not a member management interface. Application CI and remote or production deployment are not implemented.
+T01 provides a Django sandbox, not a member management interface. T01a defines environment variants; CI automation (T01b), the protected DEV proxy (T01c) and releases (T01d) remain planned.
 
 ## Local setup
 
-The T01 local stack requires Git, Make, Docker Engine 28 or newer for [loopback port isolation](https://docs.docker.com/engine/network/port-publishing/), Compose v2.24 or newer and a local Docker Unix socket. It uses a Python 3.14.11 image, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies. Django version updates stay on 5.2 LTS; the Python image stays on the 3.14 minor line. Review any new runtime line as a separate compatibility change. Host Python is not needed to start the application. See the official [Django](https://docs.djangoproject.com/en/5.2/), [uv Docker](https://docs.astral.sh/uv/guides/integration/docker/) and [PostgreSQL](https://www.postgresql.org/docs/18/) documentation.
+The T01 local stack requires Git, Make, Docker Engine 28 or newer for [loopback port isolation](https://docs.docker.com/engine/network/port-publishing/), Compose v2.33 or newer and a local Docker Unix socket. It uses a Python 3.14.11 image, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies. Django version updates stay on 5.2 LTS; the Python image stays on the 3.14 minor line. Review any new runtime line as a separate compatibility change. Host Python is not needed to start the application. See the official [Django](https://docs.djangoproject.com/en/5.2/), [uv Docker](https://docs.astral.sh/uv/guides/integration/docker/) and [PostgreSQL](https://www.postgresql.org/docs/18/) documentation.
 
 Start the local stack with `make dev`. It binds to `127.0.0.1:8000`; use `make dev LOCAL_PORT=8080` if the documentation server or another process occupies that port. The stack uses labelled synthetic `sandbox` samples, never production data. No `.env` file is required and the database port is not published to the host.
 
@@ -13,6 +13,12 @@ On macOS, start Docker Desktop first. If `docker` is missing from `PATH`, the pr
 Use only one active checkout per Docker daemon: the local Compose project is always `tsv-local`. `make dev-stop` preserves the database volume. With the stack running, `make dev-reset` restores only `demo-1` through `demo-3`. Startup adds missing rows, never resets edited rows and never imports files from `examples/`.
 
 The local override sets `TSV_ENVIRONMENT=local`. PostgreSQL listens only on a shared Unix socket, not TCP. The sandbox role owns its database and can create disposable test databases. Keep the socket volume private to this local project. No passwords, mail credentials or host database settings are needed. Django generates a temporary signing key on startup and sends mail only to memory.
+
+Each stack combines `compose.yaml` with exactly one environment override; see the [environment design](ARCHITECTURE.md#one-build-definition-separate-stacks). DEV uses Docker Compose secret environment names `TSV_DEV_DJANGO_KEY` and `TSV_DEV_DB_PASSWORD`; production uses `TSV_PROD_DJANGO_KEY` and `TSV_PROD_DB_PASSWORD`. Generate distinct per-environment values: signing keys must contain at least 50 characters and database passwords at least 32, without whitespace. They are read from `/run/secrets`, not hardcoded. Do not use real data or external mail in these stacks.
+
+Changing environment or project identity can point at a different database or volume; migrations can make rollback incompatible. For synthetic tests, verify the target and a recoverable backup before migration. On failure, stop and inspect the target; restore an isolated synthetic copy or return to a previous image only if its schema is compatible. Do not operate or reset real systems as part of these checks.
+
+For disposable `tsv-check-...` DEV and production test projects, `make test-environments` runs migrations as a separate one-shot before starting Gunicorn. The runtime requires `migrate --check`; readiness checks database access and the HTTP redirect. A networkless Django runtime preflight must succeed before the database starts. The local nginx gateway removes its default route before listening and drops privileges; the web bridge is internal and PostgreSQL has no TCP network.
 
 The following separate setup is for repository developer tools, not for starting the application:
 
@@ -36,7 +42,7 @@ make docs
 
 `make check` performs read-only code verification, including the manual pre-commit stage, Ruff, mypy, unit tests and a strict Zensical documentation build. `make test` runs the unit tests; `make docs` builds the documentation.
 
-For the T01 stack, `make test-app` runs checks and pytest against a separate Django test database through the running dev stack. `make test-local-stack` uses its own disposable local Docker project to exercise a fresh build, recreation and persistence. These do not replace the existing repository quality checks in `make check`.
+For the T01 stack, start `make dev` before `make test-app`, which runs checks and pytest against a separate Django test database through the running local stack. `make test-local-stack` uses its own disposable local Docker project to exercise a fresh build, recreation and persistence. `make test-environments` uses `.venv-tools`, Docker Engine 28+ and Compose 2.33+ to check synthetic environments only. These do not replace the existing repository quality checks in `make check`.
 
 Formatting is an explicit, separate operation:
 

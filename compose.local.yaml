@@ -1,31 +1,19 @@
 services:
+  preflight:
+    environment: &local
+      TSV_ENVIRONMENT: local
+      TSV_LOCAL_STACK: "1"
   db:
-    # No TCP or network interface. Only the local web service shares this socket.
-    network_mode: none
-    command: ["postgres", "-c", "listen_addresses=", "-c", "hba_file=/etc/tsv-local.conf"]
+    configs:
+      - source: bootstrap
+        target: /docker-entrypoint-initdb.d/init.sql
     environment:
       POSTGRES_DB: tsv_local
-      # Generate a throwaway bootstrap password inside Linux; use peer auth for postgres.
-      POSTGRES_PASSWORD_FILE: /proc/sys/kernel/random/uuid
-      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=reject
-    volumes:
-      - socket:/var/run/postgresql
-      - ./docker/local/pg_hba.conf:/etc/tsv-local.conf:ro
-      - ./docker/local/init.sql:/docker-entrypoint-initdb.d/init.sql:ro
-    healthcheck:
-      test: ["CMD-SHELL", "read -r process < /proc/1/comm && test \"$$process\" = postgres && pg_isready -U tsv_local -d tsv_local"]
-      interval: 2s
-      timeout: 3s
-      retries: 30
   web:
     build:
       target: local
-    environment:
-      TSV_ENVIRONMENT: local
-    ports:
-      - "127.0.0.1:${LOCAL_PORT:-8000}:8000"
+    environment: *local
     volumes:
-      - socket:/var/run/postgresql:ro
       - ./config:/app/config:ro
       - ./sandbox:/app/sandbox:ro
       - ./app_tests:/app/app_tests:ro
@@ -35,5 +23,76 @@ services:
       timeout: 4s
       retries: 20
 
-volumes:
-  socket:
+  gateway:
+    build:
+      context: .
+      target: local-gateway
+    networks: [private, ingress]
+    # Docker cannot publish a port on internal-only bridges. Remove the ingress
+    # route before listening, then drop privileges for the entire nginx process.
+    dns: [127.0.0.1]
+    user: "0:0"
+    cap_drop: [ALL]
+    cap_add: [NET_ADMIN, SETUID, SETGID]
+    security_opt: [no-new-privileges:true]
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        ip route del default
+        WEB_IP=$$(getent hosts web | cut -d ' ' -f1)
+        nft -f - <<RULES
+        table inet local_only {
+          chain output {
+            type filter hook output priority filter; policy drop;
+            ct state established,related accept
+            oifname "lo" accept
+            ip daddr $$WEB_IP tcp dport 8000 accept
+          }
+        }
+        RULES
+        exec su -s /bin/sh -c 'exec nginx -e stderr -c /etc/tsv-nginx.conf' nginx
+    ports:
+      - "127.0.0.1:${LOCAL_PORT:-8000}:8080"
+    depends_on:
+      web:
+        condition: service_healthy
+    configs:
+      - source: local_proxy
+        target: /etc/tsv-nginx.conf
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 2s
+      timeout: 3s
+      retries: 10
+
+networks:
+  ingress:
+    enable_ipv6: false
+
+configs:
+  access:
+    file: ./docker/local/pg_hba.conf
+  bootstrap:
+    file: ./docker/local/init.sql
+  local_proxy:
+    content: |
+      daemon off;
+      pid /tmp/nginx.pid;
+      error_log stderr warn;
+      events {}
+      http {
+        access_log off;
+        client_body_temp_path /tmp/client;
+        proxy_temp_path /tmp/proxy;
+        fastcgi_temp_path /tmp/fastcgi;
+        uwsgi_temp_path /tmp/uwsgi;
+        scgi_temp_path /tmp/scgi;
+        server {
+          listen 8080;
+          location / {
+            proxy_set_header Host $$http_host;
+            proxy_pass http://web:8000;
+          }
+        }
+      }
