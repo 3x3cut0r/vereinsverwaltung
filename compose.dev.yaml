@@ -1,0 +1,30 @@
+services:
+  preflight:
+    environment: &dev
+      TSV_ENVIRONMENT: dev
+      TSV_DEV_STACK: "1"
+    secrets: &dev_secrets [dev_django_key, dev_db_password]
+  db:
+    configs:
+      - source: bootstrap
+        target: /docker-entrypoint-initdb.d/init.sh
+    environment:
+      POSTGRES_DB: tsv_dev
+    secrets: [dev_db_password]
+  web:
+    environment: *dev
+    secrets: *dev_secrets
+
+configs:
+  access:
+    content: |
+      local all postgres peer
+      local tsv_dev tsv_dev scram-sha-256
+  bootstrap:
+    file: ./docker/init_runtime.sh
+
+secrets:
+  dev_django_key:
+    environment: TSV_DEV_DJANGO_KEY
+  dev_db_password:
+    environment: TSV_DEV_DB_PASSWORD

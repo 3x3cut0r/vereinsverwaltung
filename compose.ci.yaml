@@ -1,0 +1,31 @@
+services:
+  preflight:
+    environment: &ci
+      TSV_ENVIRONMENT: ci
+      TSV_CI_STACK: "1"
+  db:
+    configs:
+      - source: bootstrap
+        target: /docker-entrypoint-initdb.d/init.sql
+    environment:
+      POSTGRES_DB: tsv_ci
+  web:
+    build:
+      target: local
+    environment: *ci
+    command: ["sh", "-ec", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000 --noreload"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/', timeout=2).close()"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+
+configs:
+  access:
+    content: |
+      local all postgres peer
+      local all tsv_ci trust
+  bootstrap:
+    content: |
+      CREATE ROLE tsv_ci LOGIN CREATEDB;
+      ALTER DATABASE tsv_ci OWNER TO tsv_ci;

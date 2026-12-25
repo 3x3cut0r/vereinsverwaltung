@@ -1,5 +1,9 @@
+from django.conf import settings
 from django.urls import path
+from django.urls.resolvers import URLPattern
 
-from sandbox.views import home
+urlpatterns: list[URLPattern] = []
+if settings.ENVIRONMENT != "prod":
+    from sandbox.views import home
 
-urlpatterns = [path("", home, name="home")]
+    urlpatterns.append(path("", home, name="home"))
