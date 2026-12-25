@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from playwright.sync_api import BrowserContext, Page, Route, WebSocketRoute
 
 TIMEOUT_MS = 5_000
+LAUNCH_TIMEOUT_MS = 30_000
 VIEWPORT_WIDTHS = (390, 1440)
 SAMPLES = {"demo-1": "Fußball", "demo-2": "Tischtennis", "demo-3": "Volleyball"}
 DEV_BANNER = "DEV · Lokale Entwicklung · Nur Testdaten"
@@ -127,7 +128,7 @@ def main(args: Sequence[str]) -> int:
                     channel="chrome",
                     headless=True,
                     chromium_sandbox=True,
-                    timeout=TIMEOUT_MS,
+                    timeout=LAUNCH_TIMEOUT_MS,
                     args=[
                         # Send traffic outside the route handler only to a loopback sink.
                         "--proxy-server=http://127.0.0.1:1",

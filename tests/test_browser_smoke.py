@@ -108,6 +108,8 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertIn("passed", stdout)
         launch = self.playwright.chromium.launch.call_args.kwargs
         self.assertEqual((launch["channel"], launch["headless"]), ("chrome", True))
+        self.assertGreaterEqual(launch["timeout"], 30_000)
+        self.assertEqual(self.context.set_default_timeout.call_args.args, (5_000,))
         self.assertEqual(self.browser.new_context.call_args.kwargs["service_workers"], "block")
         self.assertEqual(
             [entry.args[0]["width"] for entry in self.page.set_viewport_size.call_args_list],

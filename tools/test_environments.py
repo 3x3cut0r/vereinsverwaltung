@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import signal
 import subprocess
 import sys
 import tempfile
@@ -13,6 +14,7 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from ipaddress import IPv4Address
 from pathlib import Path
+from types import FrameType
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,6 +25,10 @@ Model = dict[str, Any]
 
 class CheckError(Exception):
     pass
+
+
+def terminate(signum: int, frame: FrameType | None) -> None:
+    raise SystemExit(128 + signum)
 
 
 def require(condition: object, message: str) -> None:
@@ -174,17 +180,28 @@ class Project:
         db_secrets = set(expected) - {f"{self.variant}_django_key"}
         verify(secret_sources(db) == db_secrets, "wrong db secrets")
 
+    @contextmanager
+    def cleanup_on_exit(self) -> Iterator[None]:
+        try:
+            yield
+        finally:
+            primary = sys.exception()
+            try:
+                self.run("down", "--volumes", "--rmi", "local")
+            except CheckError, OSError:
+                if primary is None:
+                    raise
+                print(f"Cleanup also failed for {self.name}.", file=sys.stderr)
+
     def reject_bad_secret(self) -> None:
         self.verify(self.variant == "dev", "wrong negative test project")
-        try:
+        with self.cleanup_on_exit():
             result = self.run("up", "--build", "--wait", "--wait-timeout", "60", "db", check=False)
             logs = self.run("logs", "preflight").stdout
             self.verify(
                 result.returncode and b"Invalid django_key" in logs, "preflight not enforced"
             )
             self.verify(not self.run("logs", "db").stdout, "database started before validation")
-        finally:
-            self.run("down", "--volumes", "--rmi", "local")
 
     def check_application(self) -> None:
         self.verify(self.variant == "ci", "application checks require the CI project")
@@ -204,7 +221,7 @@ class Project:
     def probe(self) -> Iterator[None]:
         self.verify(self.variant in VARIANTS[1:], "not a disposable probe variant")
         manage = ("exec", "-T", "web", "python", "manage.py")
-        try:
+        with self.cleanup_on_exit():
             if self.variant in {"dev", "prod"}:
                 self.run(
                     "run", "--build", "--rm", "web", "python", "manage.py", "migrate", "--noinput"
@@ -218,8 +235,6 @@ class Project:
             if self.variant == "ci":
                 self.check_application()
             yield
-        finally:
-            self.run("down", "--volumes", "--rmi", "local")
 
     def check_boundary(self, other: Project) -> None:
         # Verify the disposable target is listening before testing the boundary.
@@ -315,6 +330,7 @@ def check_projects(env: dict[str, str], config_only: bool) -> None:
 
 
 if __name__ == "__main__":
+    signal.signal(signal.SIGTERM, terminate)
     try:
         main()
     except CheckError as error:

@@ -1,13 +1,35 @@
 """Exercise the shared check entry point and cleanup without starting real services."""
 
+import signal
 import subprocess
 import unittest
 from unittest.mock import patch
 
+from tools import test_environments
 from tools.test_environments import CheckError, Project
 
 
 class PipelineTests(unittest.TestCase):
+    def test_termination_unwinds_the_disposable_project(self) -> None:
+        project = Project("ci", {})
+        with patch.object(project, "run") as run:
+            with self.assertRaises(SystemExit) as stopped, project.cleanup_on_exit():
+                test_environments.terminate(signal.SIGTERM, None)
+            self.assertEqual(stopped.exception.code, 143)
+            run.assert_called_once_with("down", "--volumes", "--rmi", "local")
+
+    def test_cleanup_error_preserves_primary_failure(self) -> None:
+        project = Project("ci", {})
+        with patch.object(project, "run", side_effect=CheckError("cleanup")):
+            with (
+                patch("sys.stderr"),
+                self.assertRaisesRegex(CheckError, "primary"),
+                project.cleanup_on_exit(),
+            ):
+                raise CheckError("primary")
+            with self.assertRaisesRegex(CheckError, "cleanup"), project.cleanup_on_exit():
+                pass
+
     def test_check_runs_both_disposable_suites(self) -> None:
         plan = subprocess.check_output(["make", "-n", "check"], text=True)
         for command in ("tools/test_local_stack.sh", "tools/test_environments.py"):
