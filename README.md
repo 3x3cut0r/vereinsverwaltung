@@ -29,6 +29,6 @@ Build the documentation with strict checks:
 make docs
 ```
 
-Git tracks the Markdown sources, not the generated `site/` directory. The documentation is not published.
+Git tracks the Markdown sources, not the generated `site/` directory. After the GitHub Pages workflow is merged into `main` and its deployment succeeds, browse the public site at [3x3cut0r.github.io/vereinsverwaltung](https://3x3cut0r.github.io/vereinsverwaltung/).
 
 [OpenCode-Projektregeln](https://opencode.ai/docs/instructions) · [Befehle](https://opencode.ai/docs/commands) · [Dependabot](https://docs.github.com/en/code-security/reference/supply-chain-security/dependabot-options-reference)

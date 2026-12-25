@@ -4,7 +4,7 @@ T01 provides a local-only Django sandbox, not a member management interface. App
 
 ## Local setup
 
-The T01 local stack requires Git, Make, Docker Engine 28 or newer for [loopback port isolation](https://docs.docker.com/engine/network/port-publishing/), Compose v2.24 or newer and a local Docker Unix socket. It uses a Python 3.14.11 image, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies. Host Python is not needed to start the application. See the official [Django](https://docs.djangoproject.com/en/5.2/), [uv Docker](https://docs.astral.sh/uv/guides/integration/docker/) and [PostgreSQL](https://www.postgresql.org/docs/18/) documentation.
+The T01 local stack requires Git, Make, Docker Engine 28 or newer for [loopback port isolation](https://docs.docker.com/engine/network/port-publishing/), Compose v2.24 or newer and a local Docker Unix socket. It uses a Python 3.14.11 image, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies. Django version updates stay on 5.2 LTS; the Python image stays on the 3.14 minor line. Review any new runtime line as a separate compatibility change. Host Python is not needed to start the application. See the official [Django](https://docs.djangoproject.com/en/5.2/), [uv Docker](https://docs.astral.sh/uv/guides/integration/docker/) and [PostgreSQL](https://www.postgresql.org/docs/18/) documentation.
 
 Start the local stack with `make dev`. It binds to `127.0.0.1:8000`; use `make dev LOCAL_PORT=8080` if the documentation server or another process occupies that port. The stack uses labelled synthetic `sandbox` samples, never production data. No `.env` file is required and the database port is not published to the host.
 
@@ -74,3 +74,9 @@ These are manual configuration steps, not a statement that the settings are alre
 4. If the repository's plan and rulesets support pull request metadata restrictions, optionally enforce the title format there as an additional safeguard. Verify that CI enforces the same-repository `develop` to `main` restriction and that pull requests to both `develop` and `main` run the required checks.
 
 See GitHub's [branch protection documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) and [merge message configuration](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests).
+
+## Public documentation
+
+The separate `.github/workflows/docs.yml` builds Zensical from `main` only after a push, normally the successful merge of a pull request. A read-only build job uploads only `site/`; a separate job deploys it to the `github-pages` environment. Pull requests do not publish, and the workflow never deploys the application. GitHub Pages source should be **GitHub Actions**. The project site URL is `https://3x3cut0r.github.io/vereinsverwaltung/`.
+
+All Markdown files below Zensical's `docs_dir` are public, including pages not shown in navigation. The only artifact uploaded is the generated `site/` directory. Review every source change as public. GitHub may take a few minutes to finish the first build after merge. Check the `Publish documentation` workflow and the `github-pages` deployment environment for its result.
