@@ -20,6 +20,11 @@ updates:
   - package-ecosystem: "uv"
     directory: "/"
     exclude-paths: ["requirements*.txt"]
+    ignore:
+      - dependency-name: "django"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
+      - dependency-name: "django-stubs"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     target-branch: "develop"
     schedule:
       interval: "weekly"
@@ -32,6 +37,9 @@ updates:
   # Container base images.
   - package-ecosystem: "docker"
     directory: "/"
+    ignore:
+      - dependency-name: "python"
+        update-types: ["version-update:semver-major", "version-update:semver-minor"]
     target-branch: "develop"
     schedule:
       interval: "weekly"

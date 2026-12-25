@@ -4,7 +4,7 @@ T01 provides a local-only Django sandbox, not a member management interface. App
 
 ## Local setup
 
-The T01 local stack requires Git, Make, Docker Engine 28 or newer for [loopback port isolation](https://docs.docker.com/engine/network/port-publishing/), Compose v2.24 or newer and a local Docker Unix socket. It uses a Python 3.14.11 image, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies. Host Python is not needed to start the application. See the official [Django](https://docs.djangoproject.com/en/5.2/), [uv Docker](https://docs.astral.sh/uv/guides/integration/docker/) and [PostgreSQL](https://www.postgresql.org/docs/18/) documentation.
+The T01 local stack requires Git, Make, Docker Engine 28 or newer for [loopback port isolation](https://docs.docker.com/engine/network/port-publishing/), Compose v2.24 or newer and a local Docker Unix socket. It uses a Python 3.14.11 image, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies. Django version updates stay on 5.2 LTS; the Python image stays on the 3.14 minor line. Review any new runtime line as a separate compatibility change. Host Python is not needed to start the application. See the official [Django](https://docs.djangoproject.com/en/5.2/), [uv Docker](https://docs.astral.sh/uv/guides/integration/docker/) and [PostgreSQL](https://www.postgresql.org/docs/18/) documentation.
 
 Start the local stack with `make dev`. It binds to `127.0.0.1:8000`; use `make dev LOCAL_PORT=8080` if the documentation server or another process occupies that port. The stack uses labelled synthetic `sandbox` samples, never production data. No `.env` file is required and the database port is not published to the host.
 
