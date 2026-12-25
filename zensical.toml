@@ -1,5 +1,6 @@
 [project]
 site_name = "TSV Aschach 1946 e. V."
+site_url = "https://3x3cut0r.github.io/vereinsverwaltung/"
 docs_dir = "docs"
 site_dir = "site"
 nav = ["index.md", "RULES.md", "ARCHITECTURE.md", "TESTS.md", "DEMO.md", "DEVELOPMENT.md", "GUIDELINES.md"]
