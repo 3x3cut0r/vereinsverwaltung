@@ -194,6 +194,23 @@ class EventTests(unittest.TestCase):
 
 
 class RangeTests(unittest.TestCase):
+    def test_github_merge_validates_the_original_pr_title(self) -> None:
+        message = f"Merge pull request #7 from example/dependabot/uv/develop/ruff\n\n{TITLE}"
+        responses = [HEAD_SHA, "", message, f"{BASE_SHA} {'c' * 40}"]
+        with patch.object(check_commits, "git", side_effect=responses):
+            check_commits.check_range(BASE_SHA, HEAD_SHA)
+
+    def test_merge_wrapper_does_not_exempt_normal_commits_or_invalid_titles(self) -> None:
+        wrapper = "Merge pull request #7 from example/dependabot/uv/develop/ruff"
+        for parents, title in ((BASE_SHA, TITLE), (f"{BASE_SHA} {'c' * 40}", "wip")):
+            responses = [HEAD_SHA, "", f"{wrapper}\n\n{title}", parents]
+            with (
+                self.subTest(parents=parents, title=title),
+                patch.object(check_commits, "git", side_effect=responses),
+                self.assertRaises(ValueError),
+            ):
+                check_commits.check_range(BASE_SHA, HEAD_SHA)
+
     def test_checks_older_commits_not_just_the_tip(self) -> None:
         responses = [f"{HEAD_SHA}\n{'c' * 40}\n", "", TITLE, "", "wip"]
         with (

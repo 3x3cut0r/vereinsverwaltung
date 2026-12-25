@@ -1,0 +1,11 @@
+**
+!manage.py
+!.python-version
+!pyproject.toml
+!uv.lock
+!config/**/*.py
+!sandbox/**/*.py
+!sandbox/templates/**/*.html
+!app_tests/**/*.py
+**/__pycache__/
+**/.env*

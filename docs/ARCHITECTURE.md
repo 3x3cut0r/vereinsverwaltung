@@ -1,12 +1,12 @@
 # Architecture and delivery plan
 
-**Decision, 22.12.2026:** Use one modular Django application, PostgreSQL, uv, Django Templates, locally served HTMX and CSS. Use Docker Compose on the club's VPS. Select a supported Django LTS and pin compatible versions at T01. No Node build required. This is a design, not an installed environment. The names and commands below are planned interfaces.
+**Decision, 22.12.2026:** Use one modular Django application, PostgreSQL, uv, Django Templates, locally served HTMX and CSS. Use Docker Compose on the club's VPS. No Node build required. T01 defines a local-only foundation with Python 3.14.11, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies; see the [development guide](DEVELOPMENT.md). The sandbox is not a membership model or an authenticated application. Application CI and remote and production deployment remain planned.
 
 ## Environments
 
 | Environment | Purpose and revision | Isolation and access |
 |---|---|---|
-| Local (`tsv-local`) | Work on a feature branch. `make dev` starts the app, migrates a local database and supplies repeatable synthetic examples. | Loopback only, local source mount, visible `DEV` banner. Reset only the local sample data on explicit request. |
+| Local (`tsv-local`) | Work on a feature branch. `make dev` starts the local stack with labelled synthetic `sandbox` samples. | Loopback only; no host database port. Reset known synthetic rows only on explicit request. |
 | CI (`tsv-ci-<run>-<attempt>`) | Build and test a push or proposed merge on a fresh GitHub-hosted runner. | Temporary PostgreSQL, files and credentials per run. Remove containers, networks and volumes even after failure. |
 | Remote DEV (`tsv-dev`) | Test a green `develop` revision with synthetic data. Show `DEV` and the commit SHA in a persistent banner. | Proposed `https://dev.vereinsverwaltung.tsv-aschach.de` on an isolated test host. Restricted testers, separate accounts, no debug output. |
 | Production (`tsv-prod`) | Run an explicitly released, tested `main` image on the club VPS at `https://vereinsverwaltung.tsv-aschach.de`. | Only environment with live data. HTTPS reverse proxy, no debug or source mounts, independent backups and restricted operator access. |

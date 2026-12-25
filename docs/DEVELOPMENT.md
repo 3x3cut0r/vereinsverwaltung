@@ -1,8 +1,20 @@
 # Development
 
-The application stack is still being planned. Django, PostgreSQL and Docker Compose are intended for future development; application tests and containers are not yet active. Local developer tooling is available now. The intended production domain is `vereinsverwaltung.tsv-aschach.de`; no deployment is implied.
+T01 provides a local-only Django sandbox, not a member management interface. Application CI and remote or production deployment are not implemented.
 
 ## Local setup
+
+The T01 local stack requires Git, Make, Docker Engine 28 or newer for [loopback port isolation](https://docs.docker.com/engine/network/port-publishing/), Compose v2.24 or newer and a local Docker Unix socket. It uses a Python 3.14.11 image, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies. Host Python is not needed to start the application. See the official [Django](https://docs.djangoproject.com/en/5.2/), [uv Docker](https://docs.astral.sh/uv/guides/integration/docker/) and [PostgreSQL](https://www.postgresql.org/docs/18/) documentation.
+
+Start the local stack with `make dev`. It binds to `127.0.0.1:8000`; use `make dev LOCAL_PORT=8080` if the documentation server or another process occupies that port. The stack uses labelled synthetic `sandbox` samples, never production data. No `.env` file is required and the database port is not published to the host.
+
+On macOS, start Docker Desktop first. If `docker` is missing from `PATH`, the project launcher also checks the standard Docker Desktop and user CLI directories without changing your shell configuration.
+
+Use only one active checkout per Docker daemon: the local Compose project is always `tsv-local`. `make dev-stop` preserves the database volume. With the stack running, `make dev-reset` restores only `demo-1` through `demo-3`. Startup adds missing rows, never resets edited rows and never imports files from `examples/`.
+
+The local override sets `TSV_ENVIRONMENT=local`. PostgreSQL listens only on a shared Unix socket, not TCP. The sandbox role owns its database and can create disposable test databases. Keep the socket volume private to this local project. No passwords, mail credentials or host database settings are needed. Django generates a temporary signing key on startup and sends mail only to memory.
+
+The following separate setup is for repository developer tools, not for starting the application:
 
 On macOS or Linux, use Python 3.14. From the repository root, run:
 
@@ -22,7 +34,11 @@ make test
 make docs
 ```
 
-`make check` performs read-only code verification, including the manual pre-commit stage, Ruff, mypy, unit tests and a strict Zensical documentation build. `make test` runs the unit tests; `make docs` builds the documentation. Formatting is an explicit, separate operation:
+`make check` performs read-only code verification, including the manual pre-commit stage, Ruff, mypy, unit tests and a strict Zensical documentation build. `make test` runs the unit tests; `make docs` builds the documentation.
+
+For the T01 stack, `make test-app` runs checks and pytest against a separate Django test database through the running dev stack. `make test-local-stack` uses its own disposable local Docker project to exercise a fresh build, recreation and persistence. These do not replace the existing repository quality checks in `make check`.
+
+Formatting is an explicit, separate operation:
 
 ```bash
 make format
@@ -44,9 +60,9 @@ The `commit-msg` hook and CI enforce the header format described in the [guideli
 
 **Bootstrap note:** `make setup` blocks direct commits to `main` immediately. Create the initial baseline on `develop` (or install hooks after the one-time repository import) instead of bypassing hooks. A first push that creates `main` validates only the pushed tip message; a first push that creates `develop` validates the commits beyond `main`.
 
-**Merge commits:** A green pull request does not guarantee the message GitHub generates when merging. Allow squash merges and configure the commit message to use the pull request title, which CI has already validated. Do not enable merge commits with GitHub's default `Merge pull request ...` message on protected branches.
+**Merge commits:** Prefer the validated PR title as the commit subject. When checking existing history, CI recognises GitHub's `Merge pull request #… from …` wrapper only on two-parent merges and validates the embedded PR title instead. It still checks every incoming commit. Direct commits and PR titles must use Conventional Commits; plain `Merge branch ...` messages are not accepted.
 
-**Known limits:** The required `ci-gate` check is defined in this repository, so a pull request can propose changes to the gate itself. Branch protection, required checks and review are the enforcement boundary; treat the workflow as detection, not as a standalone security control. Development dependencies in `requirements-dev.txt` are version-pinned but not hash-pinned; the uv lockfile planned for T01 will provide fully reproducible, hash-verified installs for the application.
+**Known limits:** The required `ci-gate` check is defined in this repository, so a pull request can propose changes to the gate itself. Branch protection, required checks and review are the enforcement boundary; treat the workflow as detection, not as a standalone security control. Development dependencies in `requirements-dev.txt` are version-pinned but not hash-pinned; application dependencies use a separate uv lockfile.
 
 ## GitHub administrator setup
 

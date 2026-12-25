@@ -1,5 +1,29 @@
 PYTHON ?= python3
 BIN := .venv-tools/bin
+LOCAL := bash tools/local_compose.sh
+.DEFAULT_GOAL := setup
+
+.PHONY: dev dev-stop dev-reset test-app test-local-stack
+
+dev:
+	$(LOCAL) up --build --wait --wait-timeout 120
+	@printf 'Local DEV: http://127.0.0.1:%s/\n' "$${LOCAL_PORT:-8000}"
+
+dev-stop:
+	$(LOCAL) down
+
+dev-reset:
+	$(LOCAL) exec -T web python manage.py seed_local --reset
+
+test-app:
+	$(LOCAL) exec -T web python manage.py check
+	$(LOCAL) exec -T web python manage.py makemigrations --check --dry-run
+	$(LOCAL) exec -T web python manage.py migrate --check
+	$(LOCAL) exec -T web python -m mypy manage.py config sandbox app_tests
+	$(LOCAL) exec -T web python -m pytest -o cache_dir=/tmp/pytest
+
+test-local-stack:
+	bash tools/test_local_stack.sh
 
 .PHONY: setup tools check lint test docs format
 

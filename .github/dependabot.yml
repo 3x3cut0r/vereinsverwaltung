@@ -6,6 +6,7 @@ version: 2
 updates:
   - package-ecosystem: "pip"
     directory: "/"
+    exclude-paths: ["pyproject.toml", "uv.lock"]
     target-branch: "develop"
     schedule:
       interval: "weekly"
@@ -15,9 +16,10 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
-  # For future application dependencies managed with a uv lockfile.
+  # pip owns the standalone tool requirements; uv owns the application lockfile.
   - package-ecosystem: "uv"
     directory: "/"
+    exclude-paths: ["requirements*.txt"]
     target-branch: "develop"
     schedule:
       interval: "weekly"
@@ -27,7 +29,7 @@ updates:
     open-pull-requests-limit: 5
     commit-message:
       prefix: "chore(deps)"
-  # For future container base images.
+  # Container base images.
   - package-ecosystem: "docker"
     directory: "/"
     target-branch: "develop"
