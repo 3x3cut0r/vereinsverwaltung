@@ -12,6 +12,7 @@
 
 # Python, Django and uv
 .venv/
+/.venv-tools/
 __pycache__/
 *.py[cod]
 *.egg-info/
@@ -38,3 +39,8 @@ htmlcov/
 /backups/
 /imports/
 /exports/
+
+# Zensical documentation
+/.venv-docs/
+/.cache/
+/site/

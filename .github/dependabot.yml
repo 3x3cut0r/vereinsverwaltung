@@ -1,26 +1,52 @@
 version: 2
+# Version updates target develop. Security updates still target the default
+# branch (main), where the custom commit prefix below does not apply. If a
+# security PR cannot pass the promotion gate, apply its fix on develop and
+# promote it through the normal develop-to-main PR.
 updates:
+  - package-ecosystem: "pip"
+    directory: "/"
+    target-branch: "develop"
+    schedule:
+      interval: "weekly"
+      day: "monday"
+      time: "07:00"
+      timezone: "Europe/Berlin"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+  # For future application dependencies managed with a uv lockfile.
   - package-ecosystem: "uv"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "07:00"
       timezone: "Europe/Berlin"
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+  # For future container base images.
   - package-ecosystem: "docker"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "07:00"
       timezone: "Europe/Berlin"
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
   - package-ecosystem: "github-actions"
     directory: "/"
+    target-branch: "develop"
     schedule:
       interval: "weekly"
       day: "monday"
       time: "07:00"
       timezone: "Europe/Berlin"
     open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"

@@ -1,0 +1,7 @@
+# type(scope): describe the change in the imperative (100 characters max)
+# Example: fix(fees): exclude already exported periods from the December run
+# Types: feat, fix, docs, style, refactor, perf, test, build, ci, chore, revert
+# Optional scope: lower-case kebab-case. Mark breaking changes with ! before :
+#
+# After a blank line, explain why the change is needed and what you verified.
+# Optional footer: BREAKING CHANGE: describe migration steps

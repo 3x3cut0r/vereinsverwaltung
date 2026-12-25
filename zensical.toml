@@ -1,0 +1,14 @@
+[project]
+site_name = "TSV Aschach 1946 e. V."
+docs_dir = "docs"
+site_dir = "site"
+nav = ["index.md", "RULES.md", "ARCHITECTURE.md", "TESTS.md", "DEMO.md", "DEVELOPMENT.md", "GUIDELINES.md"]
+
+[project.theme]
+language = "de"
+font = false
+features = ["navigation.footer", "navigation.top", "search.highlight"]
+
+[project.validation]
+invalid_links = true
+invalid_link_anchors = true

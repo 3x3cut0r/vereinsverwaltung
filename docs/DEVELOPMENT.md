@@ -1,0 +1,60 @@
+# Development
+
+The application stack is still being planned. Django, PostgreSQL and Docker Compose are intended for future development; application tests and containers are not yet active. Local developer tooling is available now. The intended production domain is `vereinsverwaltung.tsv-aschach.de`; no deployment is implied.
+
+## Local setup
+
+On macOS or Linux, use Python 3.14. From the repository root, run:
+
+```bash
+make setup PYTHON=python3.14
+```
+
+`make setup` installs the tools from `requirements-dev.txt` into `.venv-tools` and installs Git hooks. Use synthetic data only.
+
+## Checks
+
+Run the following from the repository root:
+
+```bash
+make check
+make test
+make docs
+```
+
+`make check` performs read-only code verification, including the manual pre-commit stage, Ruff, mypy, unit tests and a strict Zensical documentation build. `make test` runs the unit tests; `make docs` builds the documentation. Formatting is an explicit, separate operation:
+
+```bash
+make format
+```
+
+See the [coding guidelines](GUIDELINES.md) and the planned [acceptance criteria](TESTS.md).
+
+## Contributions and releases
+
+Do not commit directly to `main`. Direct commits to `develop` are permitted and must pass the same hooks. Pull requests to both branches are checked; only a same-repository `develop` to `main` pull request may target `main`. Promotion does not deploy automatically. Production release remains a separate manual decision.
+
+Use the commit template when creating a commit:
+
+```bash
+git -c commit.template=.gitmessage commit
+```
+
+The `commit-msg` hook and CI enforce the header format described in the [guidelines](GUIDELINES.md). Configure the repository settings below before relying on server-side protection; local hooks are not a substitute.
+
+**Bootstrap note:** `make setup` blocks direct commits to `main` immediately. Create the initial baseline on `develop` (or install hooks after the one-time repository import) instead of bypassing hooks. A first push that creates `main` validates only the pushed tip message; a first push that creates `develop` validates the commits beyond `main`.
+
+**Merge commits:** A green pull request does not guarantee the message GitHub generates when merging. Allow squash merges and configure the commit message to use the pull request title, which CI has already validated. Do not enable merge commits with GitHub's default `Merge pull request ...` message on protected branches.
+
+**Known limits:** The required `ci-gate` check is defined in this repository, so a pull request can propose changes to the gate itself. Branch protection, required checks and review are the enforcement boundary; treat the workflow as detection, not as a standalone security control. Development dependencies in `requirements-dev.txt` are version-pinned but not hash-pinned; the uv lockfile planned for T01 will provide fully reproducible, hash-verified installs for the application.
+
+## GitHub administrator setup
+
+These are manual configuration steps, not a statement that the settings are already active. Confirm that the repository's GitHub plan supports the required branch protection features for a private repository.
+
+1. In GitHub, open the repository's **Settings > Branches** and add a branch protection rule matching `main` (or configure an equivalent ruleset). Require a pull request before merging and require status checks to pass. Select the stable `ci-gate` check as required after it is available.
+2. Apply the protection to administrators and other bypass-capable roles; do not grant bypass access. Disable force pushes and branch deletion. Verify the effective rules for `main` and that an unapproved or failing change cannot merge.
+3. In **Settings > General > Pull Requests**, enable squash merging and configure the default commit message to use the pull request title rather than the default `Merge pull request ...` message. Check the setting for each enabled merge method.
+4. If the repository's plan and rulesets support pull request metadata restrictions, optionally enforce the title format there as an additional safeguard. Verify that CI enforces the same-repository `develop` to `main` restriction and that pull requests to both `develop` and `main` run the required checks.
+
+See GitHub's [branch protection documentation](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches) and [merge message configuration](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/configuring-pull-request-merges/configuring-commit-squashing-for-pull-requests).
