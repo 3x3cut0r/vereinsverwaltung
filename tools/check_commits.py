@@ -77,7 +77,14 @@ def check_range(base: str, head: str) -> None:
             if is_private_path(name):
                 raise ValueError(f"Commit {sha[:12]} adds a private path: {name}")
         try:
-            validate_message(git("show", "-s", "--format=%B", sha, "--"))
+            message = git("show", "-s", "--format=%B", sha, "--")
+            # GitHub's default two-parent merge puts the PR title in the body.
+            subject, _, body = message.partition("\n\n")
+            if re.fullmatch(r"Merge pull request #[0-9]+ from \S+/\S+", subject):
+                parents = git("show", "-s", "--format=%P", sha, "--").split()
+                if len(parents) == 2:
+                    message = body
+            validate_message(message)
         except ValueError as error:
             raise ValueError(f"Commit {sha[:12]}: {error}") from error
 
@@ -138,7 +145,7 @@ def main() -> int:
     except ValueError as error:
         print(f"Commit check failed: {error}", file=sys.stderr)
         return 1
-    except (OSError, KeyError, TypeError, subprocess.CalledProcessError):
+    except OSError, KeyError, TypeError, subprocess.CalledProcessError:
         print("Cannot verify the message, event or Git history.", file=sys.stderr)
         return 1
     return 0
