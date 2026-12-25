@@ -61,10 +61,12 @@ class Project:
         prefix = ["docker", "compose", "--env-file", "/dev/null", "-p", self.name]
         self.command = [*prefix, "-f", "compose.yaml", "-f", f"compose.{variant}.yaml"]
 
-    def run(self, *args: str, check: bool = True) -> subprocess.CompletedProcess[bytes]:
+    def run(
+        self, *args: str, check: bool = True, report: bool = False
+    ) -> subprocess.CompletedProcess[bytes]:
         command = [*self.command, *args]
-        result = subprocess.run(command, cwd=ROOT, env=self.env, capture_output=True, check=False)
-        self.verify(not check or result.returncode == 0, f"{args[0]} failed")
+        result = subprocess.run(command, cwd=ROOT, env=self.env, capture_output=not report)
+        self.verify(not check or result.returncode == 0, f"{args[0]} failed ({result.returncode})")
         return result
 
     def verify(self, condition: object, rule: str) -> None:
@@ -182,7 +184,21 @@ class Project:
             )
             self.verify(not self.run("logs", "db").stdout, "database started before validation")
         finally:
-            self.run("down", "-v")
+            self.run("down", "--volumes", "--rmi", "local")
+
+    def check_application(self) -> None:
+        self.verify(self.variant == "ci", "application checks require the CI project")
+        python = ("exec", "-T", "web", "python")
+        for args in (
+            ("check",),
+            ("makemigrations", "--check", "--dry-run"),
+            ("migrate", "--check"),
+        ):
+            self.run(*python, "manage.py", *args, report=True)
+        self.run(*python, "-m", "mypy", "manage.py", "config", "sandbox", "app_tests", report=True)
+        self.run(
+            *python, "-m", "pytest", "-q", "-o", "cache_dir=/tmp/pytest", "--tb=short", report=True
+        )
 
     @contextmanager
     def probe(self) -> Iterator[None]:
@@ -200,12 +216,10 @@ class Project:
             rejected = reset.returncode != 0 and re.search(expected, reset.stderr)
             self.verify(rejected, "seed_local --reset was not rejected by Django")
             if self.variant == "ci":
-                pytest = ("python", "-m", "pytest", "-q", "-o", "cache_dir=/tmp/pytest")
-                tests = self.run("exec", "-T", "web", *pytest)
-                print(tests.stdout.decode().splitlines()[-1])
+                self.check_application()
             yield
         finally:
-            self.run("down", "-v")
+            self.run("down", "--volumes", "--rmi", "local")
 
     def check_boundary(self, other: Project) -> None:
         # Verify the disposable target is listening before testing the boundary.

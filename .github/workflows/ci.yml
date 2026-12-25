@@ -13,6 +13,7 @@ permissions:
 jobs:
   metadata:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -26,6 +27,7 @@ jobs:
 
   quality:
     runs-on: ubuntu-latest
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -36,7 +38,12 @@ jobs:
           python-version: '3.14'
       - name: Install development tools
         run: make tools
-      - name: Run quality checks
+      - name: Check browser and container prerequisites
+        run: |
+          google-chrome --version
+          docker version --format '{{.Server.Version}}'
+          docker compose version
+      - name: Build, migrate and test disposable stacks
         run: make check
 
   ci-gate:
@@ -44,6 +51,7 @@ jobs:
     if: ${{ always() }}
     needs: [metadata, quality]
     runs-on: ubuntu-latest
+    timeout-minutes: 3
     steps:
       - name: Require successful checks and an allowed source
         env:

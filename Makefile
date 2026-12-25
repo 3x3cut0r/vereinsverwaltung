@@ -28,7 +28,7 @@ test-local-stack:
 test-environments:
 	$(BIN)/python tools/test_environments.py
 
-.PHONY: setup tools check lint test docs format
+.PHONY: setup tools check check-repo lint test docs format
 
 setup: tools
 	$(BIN)/pre-commit install
@@ -37,7 +37,9 @@ tools:
 	$(PYTHON) -m venv .venv-tools
 	$(BIN)/python -m pip install --disable-pip-version-check -r requirements-dev.txt
 
-check: lint test docs
+check: check-repo test-environments test-local-stack
+
+check-repo: lint test docs
 
 lint:
 	$(BIN)/pre-commit validate-config
@@ -47,7 +49,7 @@ lint:
 	$(BIN)/mypy
 
 test:
-	$(BIN)/python -m unittest discover -s tests -v
+	$(BIN)/python -m tools.run_tests
 
 docs:
 	$(BIN)/zensical build --clean --strict

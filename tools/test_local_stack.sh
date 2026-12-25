@@ -23,7 +23,7 @@ compose() {
 
 cleanup() {
     local status=$?
-    if ! compose down -v; then
+    if ! compose down --volumes --rmi local; then
         printf 'T01: Smoke project cleanup failed.\n' >&2
         if (( status == 0 )); then
             status=1
@@ -59,9 +59,12 @@ ADDRESS=$(compose port gateway 8080)
 [[ $ADDRESS =~ ^127\.0\.0\.1:[1-9][0-9]{0,4}$ ]] || fail 'Expected a published loopback port.'
 BODY=$(curl -q --noproxy '*' --fail --silent --show-error --max-time 10 "http://$ADDRESS/")
 [[ $BODY == *DEV* && $BODY == *demo-3* ]] || fail 'Expected DEV and seeded samples.'
+.venv-tools/bin/python tools/browser_smoke.py "$ADDRESS"
 
+manage check
 manage makemigrations --check --dry-run
 manage migrate --check
+compose exec -T web python -m pytest -q -o cache_dir=/tmp/pytest --tb=short
 manage shell -c 'from sandbox.models import Sample; Sample.objects.filter(pk="demo-1").update(label="Local edit")'
 manage shell -c 'from sandbox.models import Sample; Sample.objects.create(code="smoke", label="Restart probe")'
 
