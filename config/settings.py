@@ -66,16 +66,30 @@ CSRF_COOKIE_NAME = f"tsv_{ENVIRONMENT}_csrf"
 SESSION_COOKIE_NAME = f"tsv_{ENVIRONMENT}_session"
 MEDIA_ROOT = f"/app/files/{ENVIRONMENT}"
 ROOT_URLCONF = "config.urls"
-INSTALLED_APPS = ["django.contrib.contenttypes"]
+INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "django.contrib.sessions"]
 if ENVIRONMENT != "prod":
     INSTALLED_APPS.append("sandbox")
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
+    "django.contrib.auth.middleware.AuthenticationMiddleware",
+    "django.contrib.auth.middleware.LoginRequiredMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
-TEMPLATES = [{"BACKEND": "django.template.backends.django.DjangoTemplates", "APP_DIRS": True}]
+LOGIN_URL = "login"
+LOGIN_REDIRECT_URL = "overview"
+LOGOUT_REDIRECT_URL = "login"
+CSRF_FAILURE_VIEW = "config.views.csrf_failure"
+TEMPLATES = [
+    {
+        "BACKEND": "django.template.backends.django.DjangoTemplates",
+        "DIRS": [Path(__file__).parent / "templates"],
+        "APP_DIRS": True,
+        "OPTIONS": {"context_processors": ["config.views.environment"]},
+    }
+]
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",

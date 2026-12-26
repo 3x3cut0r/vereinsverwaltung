@@ -44,6 +44,38 @@ verify_marker() {
     manage shell -c 'from sandbox.models import Sample; Sample.objects.get(code="smoke", label="Restart probe")'
 }
 
+browser_smoke() (
+    # Keep the disposable credential out of xtrace, process arguments and the environment.
+    set +x
+    set +a
+    unset smoke_password
+    smoke_password=$(.venv-tools/bin/python -c 'import secrets; print(secrets.token_urlsafe(32))')
+    if ! printf '%s\n' "$smoke_password" | manage shell -c '
+import re
+import sys
+
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.models import Group
+from django.db import transaction
+
+if settings.ENVIRONMENT != "local" or not re.fullmatch(r"tsv-smoke-[0-9]+-[0-9]+", settings.PROJECT):
+    sys.exit(1)
+credential = sys.stdin.read(45)
+if not re.fullmatch(r"[A-Za-z0-9_-]{43}\n?", credential):
+    sys.exit(1)
+with transaction.atomic():
+    group, _ = Group.objects.get_or_create(name="administrator")
+    user = get_user_model().objects.create_user(
+        username="smoke", password=credential.rstrip("\n"), is_staff=False, is_superuser=False
+    )
+    user.groups.add(group)
+' >/dev/null 2>&1; then
+        fail 'Could not create the disposable browser smoke user.'
+    fi
+    printf '%s\n' "$smoke_password" | DEBUG='' PWDEBUG=0 .venv-tools/bin/python tools/browser_smoke.py "$ADDRESS"
+)
+
 compose up --build --wait --wait-timeout 120
 compose exec -T gateway sh -ec '
     if ip route | grep -q "^default" || ip -6 route | grep -q "^default"; then
@@ -58,8 +90,9 @@ manage shell -c 'from pathlib import Path; assert not any(row.split()[1] == "000
 ADDRESS=$(compose port gateway 8080)
 [[ $ADDRESS =~ ^127\.0\.0\.1:[1-9][0-9]{0,4}$ ]] || fail 'Expected a published loopback port.'
 BODY=$(curl -q --noproxy '*' --fail --silent --show-error --max-time 10 "http://$ADDRESS/")
-[[ $BODY == *DEV* && $BODY == *demo-3* ]] || fail 'Expected DEV and seeded samples.'
-.venv-tools/bin/python tools/browser_smoke.py "$ADDRESS"
+[[ $BODY == *DEV* && $BODY == *id_username* && $BODY == *id_password* && $BODY != *demo-3* ]] \
+    || fail 'Expected a DEV login page without sample data.'
+browser_smoke
 
 manage check
 manage makemigrations --check --dry-run

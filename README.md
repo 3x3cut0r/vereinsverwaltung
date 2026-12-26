@@ -2,6 +2,8 @@
 
 Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sandbox](http://127.0.0.1:8000/). It shows three synthetic examples, not real members. See [local setup and checks](docs/DEVELOPMENT.md#local-setup) for prerequisites, reset and shutdown.
 
+T02 adds session login and role-scoped navigation. Create a local synthetic account as described in the [development guide](docs/DEVELOPMENT.md#local-synthetic-account); only the `administrator` role can access the samples. Other named actions do not yet imply enforcement in future features.
+
 ## Start mit OpenCode
 
 1. ZIP inklusive versteckter Ordner im Repo-Root entpacken. OpenCode dort mit `opencode` starten. Ein eigenes Modell ist nicht vorgegeben.

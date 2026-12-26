@@ -1,6 +1,12 @@
 # Architecture and delivery plan
 
-**Decision, 22.12.2026:** Use one modular Django application, PostgreSQL, uv, Django Templates, locally served HTMX and CSS. Use Docker Compose on the club's VPS. No Node build required. T01 provides a sandbox foundation with Python 3.14.11, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies; see the [development guide](DEVELOPMENT.md). The sandbox is not a membership model or an authenticated application. CI automation (T01b), the protected DEV proxy (T01c) and releases (T01d) remain planned.
+**Decision, 22.12.2026:** Use one modular Django application, PostgreSQL, uv, Django Templates, locally served HTMX and CSS. Use Docker Compose on the club's VPS. No Node build required. T01 provides a sandbox foundation with Python 3.14.11, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies; see the [development guide](DEVELOPMENT.md). The sandbox is not a membership model. CI automation (T01b), the protected DEV proxy (T01c) and releases (T01d) remain planned.
+
+## T02 access boundaries
+
+T02 adds session authentication to the sandbox foundation, not a membership application. Active users receive roles through Django groups. `/overview/` lists and filters only their own recognised roles; direct requests for unassigned or unknown role details return 404. The non-production `/samples/` view requires `view_samples`, granted only by `administrator`.
+
+`config/access.py` defines these role/action pairs: `administrator` (`manage_accounts`, `view_samples`), `membership` (`view_members`, `edit_members`), `treasurer` (`view_fees`), `board` (`view_released_lists`), `department` (`view_assigned_roster`), `preview` (`preview_fees`), `importer` (`upload_import`) and `exporter` (`export`). These action names are not enforcement of future member, fee, import or export operations; each future operation must enforce its own access boundaries.
 
 ## Environments
 

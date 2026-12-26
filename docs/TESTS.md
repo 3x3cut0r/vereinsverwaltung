@@ -22,6 +22,12 @@ These are acceptance criteria, not test results. See the [T00 reference analysis
 - `make test-environments` requires `.venv-tools`, Docker 28+ and Compose 2.33+. It checks all four rendered configurations, rejects an invalid DEV key before DB startup, runs pytest in CI and probes disposable stacks. `tests/test_local_compose.py::LocalComposeTests::test_internal_bridge_requires_isolated_gateway_mode` prevents silently accepting the wrong bridge mode. `Project.check_boundary` in `tools/test_environments.py` confirms both synthetic listeners are reachable internally, then verifies that neither CI nor DEV can connect to the other. No live targets are used.
 - `make test-local-stack` checks the local gateway's route, default-deny policy, process privileges and loopback access. After `make dev`, run `make test-app` for Django tests on local PostgreSQL. These checks cover specific network paths, not every possible host configuration.
 
+### T02 access coverage mapping
+
+- **A02:** `app_tests/test_access.py::test_guest_sees_only_sign_in` covers guest redirects; `test_login_logout_and_csrf` covers login, logout and CSRF; `test_login_failure_is_generic` and `test_unavailable_users_have_no_roles` cover inactive or missing accounts. `test_role_boundaries` checks role actions, unassigned IDs and sample access. Member IDs and future edit/export enforcement remain outside this coverage.
+- **A03:** `test_role_boundaries` checks the defined action sets and sample access; `test_scoped_navigation_and_revocation` checks scoped navigation and role revocation. Mandate access, masking and future upload, release and download side effects still require enforcement and tests.
+- **U01:** `test_scoped_navigation_and_revocation` covers role filtering, empty results and return links; `test_safe_error_pages` covers error responses. `tools/browser_smoke.py::check_page` and `check_overview` exercise login failure and success, keyboard focus, filtering, back navigation, sample access and logout at 390 and 1440 px with a disposable account.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |

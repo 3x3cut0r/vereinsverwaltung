@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import pytest
 from django.conf import settings
+from django.contrib.auth.models import Group, User
 from django.core.exceptions import ImproperlyConfigured
 from django.core.management import call_command
 from django.core.management.base import CommandError
@@ -43,14 +44,17 @@ def test_sandbox_start_page(client: Client, sandbox_environment: str) -> None:
         Sample.objects.bulk_create(
             [Sample(code=f"ci-{number}", label=f"CI sample {number}") for number in range(1, 4)]
         )
-    response = client.get("/")
+    user = User.objects.create_user(username="sandbox-test")
+    user.groups.add(Group.objects.create(name="administrator"))
+    client.force_login(user)
+    response = client.get("/samples/")
     assert response.status_code == 200
     assert b"DEV" in response.content
     assert b"TSV Aschach" in response.content
     assert Sample.objects.count() == 3
     for row in Sample.objects.all():
         assert row.label.encode() in response.content
-    assert client.post("/").status_code == 405
+    assert client.post("/samples/").status_code == 405
 
 
 @pytest.mark.django_db

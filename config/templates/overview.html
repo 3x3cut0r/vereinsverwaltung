@@ -1,0 +1,26 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Meine Rollen" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Meine Rollen" %}</h1>
+  {% if has_roles %}
+    <form method="get" role="search">
+      <label for="query">{% translate "Rollen filtern" %}</label>
+      <div class="search">
+        <input id="query" type="search" name="q" value="{{ query }}" maxlength="80">
+        <button type="submit">{% translate "Suchen" %}</button>
+      </div>
+    </form>
+    <p>{{ roles|length }} {% translate "Treffer" %}</p>
+    {% if query %}<a href="{% url 'overview' %}">{% translate "Filter entfernen" %}</a>{% endif %}
+    <ul>
+      {% for name, role in roles.items %}
+        <li><a href="{% url 'role' name %}{% if query %}?q={{ query|urlencode }}{% endif %}">{% translate role.label %}</a></li>
+      {% empty %}
+        <li>{% translate "Keine Treffer. Versuche einen anderen Rollennamen." %}</li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p>{% translate "Keine Rolle zugewiesen. Bitte wende dich an die Vereinsadministration." %}</p>
+  {% endif %}
+{% endblock %}

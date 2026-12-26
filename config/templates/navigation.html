@@ -1,0 +1,11 @@
+{% load i18n %}
+<nav aria-label="{% translate 'Hauptmenü' %}">
+  <a href="{% url 'overview' %}">{% translate "Meine Rollen" %}</a>
+  {% if show_samples and environment != "prod" %}
+    <a href="{% url 'samples' %}">{% translate "Beispieldaten" %}</a>
+  {% endif %}
+  <form method="post" action="{% url 'logout' %}">
+    {% csrf_token %}
+    <button type="submit">{% translate "Abmelden" %}</button>
+  </form>
+</nav>

@@ -1,0 +1,61 @@
+{% load i18n %}
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{% block title %}{% translate "Vereinsverwaltung" %}{% endblock %} | TSV Aschach</title>
+    <style>
+      * { box-sizing: border-box; }
+      body { margin: 0; background: #f5f8f6; color: #12362f; font: 1rem/1.55 system-ui, sans-serif; }
+      header { padding: .6rem 5%; background: #ffda64; }
+      .layout { display: grid; grid-template-columns: 17rem 1fr; min-height: 90vh; }
+      aside { background: #103f36; color: white; padding: 2rem; }
+      .club { display: block; font-size: 1.2rem; margin-bottom: 2rem; }
+      .club::before { content: ''; display: block; height: 2rem; width: 5rem; margin-bottom: 1rem;
+        border: double #a0e3c9; border-width: 7px 7px 0 0; border-top-right-radius: 3rem; }
+      main { min-width: 0; max-width: 46rem; padding: clamp(1.25rem, 5vw, 4rem); overflow-wrap: anywhere; }
+      h1 { margin: 0 0 1.25rem; font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.15; }
+      a { color: #075646; text-underline-offset: .2em; }
+      label { display: block; font-weight: 600; margin: 1rem 0 .4rem; }
+      input, button { font: inherit; padding: .65rem .9rem; border: 1px solid #54766b; border-radius: .3rem; }
+      input { width: 100%; min-width: 0; }
+      button { cursor: pointer; color: white; background: #10624f; font-weight: 650; }
+      button:hover { background: #103f36; }
+      :focus-visible { outline: 3px solid #a13200; outline-offset: 3px; }
+      aside :focus-visible { outline-color: #ffda64; }
+      .login { max-width: 24rem; }
+      .login button { width: 100%; margin-top: 1.5rem; }
+      .search { display: flex; gap: .75rem; }
+      [role=alert] { color: #932a11; font-weight: 600; }
+      nav a, summary { display: block; padding: .7rem 0; color: white; cursor: pointer; }
+      nav button { margin-top: 1.5rem; border-color: #a0e3c9; }
+      ul { padding: 0; list-style: none; }
+      li { border-top: 1px solid #bbcec5; padding: .8rem 0; }
+      code { margin-right: 1rem; }
+      details { display: none; }
+      @media (max-width: 46rem) {
+        .layout { display: block; }
+        aside { padding: 1rem 5%; }
+        .club { margin: 0; }
+        .club::before, aside > nav { display: none; }
+        details { display: block; }
+        summary { display: list-item; }
+      }
+    </style>
+  </head>
+  <body>
+    {% if environment == "local" %}
+      <header><strong>DEV</strong> &middot; {% translate "Lokale Entwicklung" %} &middot; {% translate "Nur Testdaten" %}</header>
+    {% elif environment == "dev" or environment == "ci" %}
+      <header><strong>DEV</strong> &middot; {% translate "Nur Testdaten" %}</header>
+    {% endif %}
+    <div class="layout">
+      <aside>
+        <strong class="club">TSV Aschach 1946 e. V.</strong>
+        {% block navigation %}{% endblock %}
+      </aside>
+      <main>{% block content %}{% endblock %}</main>
+    </div>
+  </body>
+</html>

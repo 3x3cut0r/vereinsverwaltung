@@ -10,6 +10,33 @@ Start the local stack with `make dev`. It binds to `127.0.0.1:8000`; use `make d
 
 On macOS, start Docker Desktop first. If `docker` is missing from `PATH`, the project launcher also checks the standard Docker Desktop and user CLI directories without changing your shell configuration.
 
+### Local synthetic account
+
+After `make dev`, create a nonstaff, non-superuser account in the local stack only. Use synthetic data, never real member data. In the interactive shell, enter:
+
+```bash
+bash tools/local_compose.sh exec web python manage.py shell
+```
+
+```python
+from django.contrib.auth.models import Group, User
+
+user = User.objects.create_user(username="local-example")
+group, _ = Group.objects.get_or_create(name="administrator")
+user.groups.add(group)
+exit()
+```
+
+Choose a password interactively; do not put it in a command or file:
+
+```bash
+bash tools/local_compose.sh exec web python manage.py changepassword local-example
+```
+
+Sign in at `/`. This application role is not Django staff or superuser status. Only `administrator` grants access to `/samples/`; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
+
+### Stack isolation
+
 Use only one active checkout per Docker daemon: the local Compose project is always `tsv-local`. `make dev-stop` preserves the database volume. With the stack running, `make dev-reset` restores only `demo-1` through `demo-3`. Startup adds missing rows, never resets edited rows and never imports files from `examples/`.
 
 The local override sets `TSV_ENVIRONMENT=local`. PostgreSQL listens only on a shared Unix socket, not TCP. The sandbox role owns its database and can create disposable test databases. Keep the socket volume private to this local project. No passwords, mail credentials or host database settings are needed. Django generates a temporary signing key on startup and sends mail only to memory.
