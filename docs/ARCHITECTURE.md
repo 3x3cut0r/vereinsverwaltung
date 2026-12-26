@@ -8,6 +8,10 @@ T02 adds session authentication to the sandbox foundation, not a membership appl
 
 `config/access.py` defines these role/action pairs: `administrator` (`manage_accounts`, `view_samples`), `membership` (`view_members`, `edit_members`), `treasurer` (`view_fees`), `board` (`view_released_lists`), `department` (`view_assigned_roster`), `preview` (`preview_fees`), `importer` (`upload_import`) and `exporter` (`export`). These action names are not enforcement of future member, fee, import or export operations; each future operation must enforce its own access boundaries.
 
+T02a account management is available at `/accounts/`; external addresses require an administrator. New email logins are normalized to lowercase ASCII and immutable: an address change requires a new account and a fresh access check. The account and signup forms apply configured password validators. Non-production signup verifies an exact club-domain address with a random, 15-minute code in the original browser session, with five failed valid-form attempts; it grants no roles. Mail is fake and in-memory only. Production signup is disabled pending mail authorization and delivery throttling.
+
+The read-only roster projection in `config/club/models.py` is separate from accounts and is not the T03 membership model. Administrators and membership managers see all departments, board users only departments released to the board, and department heads only assigned departments. List, search and detail use that scope; roster exports are not provided. See the [access rules](RULES.md) and [synthetic local setup](DEVELOPMENT.md#local-synthetic-account).
+
 ## Environments
 
 | Environment | Purpose and revision | Isolation and access |

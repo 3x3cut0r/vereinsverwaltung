@@ -35,6 +35,25 @@ bash tools/local_compose.sh exec web python manage.py changepassword local-examp
 
 Sign in at `/`. This application role is not Django staff or superuser status. Only `administrator` grants access to `/samples/`; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
 
+Manage accounts, roles, department assignments, activation and passwords at `/accounts/`. An administrator must create accounts for external addresses. New accounts use a trimmed, lowercase ASCII email address for login; it cannot be edited. For an address change, create a new account and perform a fresh access check. Account forms apply the configured password validators.
+
+Deactivating an account invalidates its password and sessions. Set a new password before the user signs back in. If an edit conflicts with another administrator's change, reload the account and review the current assignments before saving.
+
+Outside production, `/register/` accepts only the exact `tsv-aschach.de` domain. Confirmation at `/register/confirm/` requires the original browser session and a random code valid for 15 minutes; five failed attempts submitted with an otherwise valid form end the attempt. A confirmed account starts without roles. Mail uses the fake in-memory backend only; it does not reach a mailbox. Production signup remains disabled pending mail authorization and delivery throttling. Never use real member data for these flows.
+
+To populate a small synthetic roster, use the same local shell as above:
+
+```python
+from config.club.models import Department, RosterPerson
+
+first = Department.objects.create(name="Example One")
+second = Department.objects.create(name="Example Two", released_to_board=True)
+person = RosterPerson.objects.create(display_name="Example Person")
+person.departments.add(first, second)
+```
+
+Assign department heads through `/accounts/` to exercise their scope. These rows are a read-only projection, not T03 membership records. Before migrations, verify the target and a recoverable backup as described under [stack isolation](#stack-isolation).
+
 ### Stack isolation
 
 Use only one active checkout per Docker daemon: the local Compose project is always `tsv-local`. `make dev-stop` preserves the database volume. With the stack running, `make dev-reset` restores only `demo-1` through `demo-3`. Startup adds missing rows, never resets edited rows and never imports files from `examples/`.

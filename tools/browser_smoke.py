@@ -112,11 +112,15 @@ def tab_to(page: Page, control: Locator, label: str) -> None:
         raise SmokeFailure(f"Tab did not reach {label}.")
 
 
+def check_link_target(link: Locator, path: str) -> None:
+    if not link.is_visible() or link.get_attribute("href") != path:
+        raise SmokeFailure("An expected sandbox link is missing or has the wrong target.")
+
+
 def follow_link(
     page: Page, link: Locator, origin: str, path: str, *, tab_label: str | None = None
 ) -> None:
-    if not link.is_visible() or link.get_attribute("href") != path:
-        raise SmokeFailure("An expected sandbox link is missing or has the wrong target.")
+    check_link_target(link, path)
     url = f"{origin}{path}"
     if tab_label is not None:
         tab_to(page, link, tab_label)
@@ -161,6 +165,25 @@ def check_layout(page: Page, width: int) -> None:
         raise SmokeFailure(f"Horizontal overflow at {width} px.")
 
 
+def check_page_layout(page: Page, url: str, heading: str, width: int) -> None:
+    load_page(page, url)
+    title = page.locator("h1").filter(has_text=re.compile(rf"^\s*{re.escape(heading)}\s*$"))
+    if not title.is_visible():
+        raise SmokeFailure(f"The sandbox heading '{heading}' is missing.")
+    check_layout(page, width)
+
+
+def check_invalid_registration(page: Page, url: str) -> None:
+    page.locator("#id_email").fill("example@outside.invalid")
+    submit = page.get_by_role("button", name="Code anfordern", exact=True)
+    submit_with_response(page, lambda: submit.press("Enter"), url, "POST")
+    page.wait_for_load_state("load")
+    errors = page.locator(".errorlist")
+    errors.wait_for(state="visible")
+    if "@tsv-aschach.de" not in errors.inner_text():
+        raise SmokeFailure("The registration error did not mention @tsv-aschach.de.")
+
+
 def check_page(
     page: Page,
     origin: str,
@@ -169,6 +192,9 @@ def check_page(
     submit_auth: Callable[[Callable[[], None], str], None],
 ) -> None:
     page.set_viewport_size({"width": width, "height": 900})
+    register_url = f"{origin}/register/"
+    check_page_layout(page, register_url, "Registrierung", width)
+    check_invalid_registration(page, register_url)
     url = f"{origin}/"
     load_page(page, url)
     check_login(page)
@@ -187,6 +213,10 @@ def check_page(
         or button.evaluate(FOCUS_STYLE) == unfocused_style
     ):
         raise SmokeFailure("The keyboard focus on Anmelden is not visible.")
+    register = page.get_by_role("link", name="Registrieren", exact=True)
+    check_link_target(register, "/register/")
+    tab_to(page, register, "Registrieren")
+    page.keyboard.press("Shift+Tab")
     submit_with_response(page, lambda: page.keyboard.press("Enter"), url, "POST")
     page.wait_for_load_state("load")
     alert = page.get_by_role("alert")
@@ -198,6 +228,13 @@ def check_page(
     fill_login(page, password)
     submit_auth(lambda: button.press("Enter"), "/")
     check_foreign_role(page, origin, width)
+    for path, heading in (
+        ("/accounts/", "Konten"),
+        ("/accounts/new/", "Konto anlegen"),
+        ("/rosters/", "Abteilungslisten"),
+    ):
+        check_page_layout(page, f"{origin}{path}", heading, width)
+    load_page(page, f"{origin}/overview/")
     check_overview(page, origin, width)
 
     menu = page.locator("summary").filter(has_text=re.compile(r"^\s*Menü\s*$"))
@@ -221,6 +258,10 @@ def check_page(
         check_layout(page, width)
     tab_to(page, nav.get_by_role("link", name="Meine Rollen", exact=True), "Meine Rollen")
     tab_to(page, samples, "Beispieldaten")
+    for label, path in (("Konten", "/accounts/"), ("Abteilungslisten", "/rosters/")):
+        link = nav.get_by_role("link", name=label, exact=True)
+        check_link_target(link, path)
+        tab_to(page, link, label)
     tab_to(page, logout, "Abmelden")
     submit_auth(lambda: page.keyboard.press("Enter"), "/logout/")
     check_login(page)

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n %}
+{% block title %}{% translate "Registrierung" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Registrierung" %}</h1>
+  {% if confirming %}
+    <p>{% translate "Wenn die Adresse noch frei ist, erhältst du einen Code per E-Mail. Gib ihn innerhalb von 15 Minuten in diesem Browser ein." %}</p>
+    <p>{% translate "Deine E-Mail-Adresse in Kleinbuchstaben ist dein Benutzername. Die Vereinsadministration vergibt die Rollen separat." %}</p>
+    <p><a href="{% url 'register' %}">{% translate "Adresse ändern oder neuen Code anfordern" %}</a></p>
+  {% else %}
+    <p>{% translate "Du brauchst eine Adresse mit @tsv-aschach.de. Für andere Adressen legt die Vereinsadministration dein Konto an." %}</p>
+  {% endif %}
+  {% if environment != "prod" %}<p>{% translate "Testbetrieb: E-Mails werden nicht zugestellt." %}</p>{% endif %}
+  <form method="post" class="login">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button type="submit">
+      {% if confirming %}{% translate "Registrierung bestätigen" %}{% else %}{% translate "Code anfordern" %}{% endif %}
+    </button>
+  </form>
+  <p><a href="{% url 'login' %}">{% translate "Zur Anmeldung" %}</a></p>
+{% endblock %}

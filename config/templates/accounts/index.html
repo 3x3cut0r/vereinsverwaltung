@@ -1,0 +1,19 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Konten" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Konten" %}</h1>
+  <p><a href="{% url 'account_create' %}">{% translate "Konto anlegen" %}</a></p>
+  <ul>
+    {% for account in accounts %}
+      <li>
+        {% if account.is_staff or account.is_superuser %}
+          {{ account.username }} – {% translate "Geschütztes Systemkonto" %}
+        {% else %}
+          <a href="{% url 'account_edit' account.pk %}">{{ account.username }}</a>
+        {% endif %}
+        {% if not account.is_active %} – {% translate "Inaktiv" %}{% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

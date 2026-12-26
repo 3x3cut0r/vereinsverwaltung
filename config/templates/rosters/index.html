@@ -1,0 +1,21 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Abteilungslisten" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Abteilungslisten" %}</h1>
+  {% translate "Abteilungen filtern" as search_label %}
+  {% url 'rosters' as clear_url %}
+  {% include "rosters/search.html" with query=query search_label=search_label clear_url=clear_url only %}
+  <p>{% blocktranslate count count=departments|length %}{{ count }} Abteilung{% plural %}{{ count }} Abteilungen{% endblocktranslate %}</p>
+  {% if departments %}
+    <ul>
+      {% for department in departments %}
+        <li><a href="{% url 'roster' department.pk %}">{{ department.name }}</a></li>
+      {% endfor %}
+    </ul>
+  {% elif query %}
+    <p>{% translate "Keine passende Abteilung gefunden." %}</p>
+  {% else %}
+    <p>{% translate "Keine Abteilungen verfügbar." %}</p>
+  {% endif %}
+{% endblock %}

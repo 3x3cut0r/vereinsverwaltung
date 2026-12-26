@@ -1,0 +1,9 @@
+{% load i18n %}
+<form method="get" role="search">
+  <label for="query">{{ search_label }}</label>
+  <div class="search">
+    <input id="query" type="search" name="q" value="{{ query }}" maxlength="80">
+    <button type="submit">{% translate "Suchen" %}</button>
+  </div>
+</form>
+{% if query %}<a href="{{ clear_url }}">{% translate "Filter entfernen" %}</a>{% endif %}

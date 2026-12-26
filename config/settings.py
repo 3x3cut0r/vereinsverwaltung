@@ -66,7 +66,12 @@ CSRF_COOKIE_NAME = f"tsv_{ENVIRONMENT}_csrf"
 SESSION_COOKIE_NAME = f"tsv_{ENVIRONMENT}_session"
 MEDIA_ROOT = f"/app/files/{ENVIRONMENT}"
 ROOT_URLCONF = "config.urls"
-INSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "django.contrib.sessions"]
+INSTALLED_APPS = [
+    "django.contrib.contenttypes",
+    "django.contrib.auth",
+    "django.contrib.sessions",
+    "config.club",
+]
 if ENVIRONMENT != "prod":
     INSTALLED_APPS.append("sandbox")
 MIDDLEWARE = [
@@ -79,6 +84,15 @@ MIDDLEWARE = [
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
 ]
 LOGIN_URL = "login"
+AUTH_PASSWORD_VALIDATORS = [
+    {"NAME": f"django.contrib.auth.password_validation.{validator}"}
+    for validator in (
+        "UserAttributeSimilarityValidator",
+        "MinimumLengthValidator",
+        "CommonPasswordValidator",
+        "NumericPasswordValidator",
+    )
+]
 LOGIN_REDIRECT_URL = "overview"
 LOGOUT_REDIRECT_URL = "login"
 CSRF_FAILURE_VIEW = "config.views.csrf_failure"

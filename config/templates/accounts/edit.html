@@ -1,0 +1,29 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Konto bearbeiten" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Konto bearbeiten" %}</h1>
+  <dl>
+    <dt>{% translate "Benutzername" %}</dt>
+    <dd>{{ account.username }}</dd>
+    {% if account.email %}
+      <dt>{% translate "E-Mail-Adresse" %}</dt>
+      <dd>{{ account.email }}</dd>
+    {% endif %}
+  </dl>
+  {% if stale %}
+    <div role="alert">{{ form.version.errors }}</div>
+    <p><a href="{% url 'account_edit' account.pk %}">{% translate "Konto neu laden" %}</a></p>
+  {% else %}
+    <form method="post">
+      {% csrf_token %}
+      {{ form.as_div }}
+      <button type="submit">{% translate "Änderungen speichern" %}</button>
+    </form>
+  {% endif %}
+  {% if not account.has_usable_password %}
+    <p>{% translate "Für dieses Konto ist kein Passwort gesetzt. Aktiviere das Konto und setze ein neues Passwort, damit eine Anmeldung möglich ist." %}</p>
+  {% endif %}
+  <p><a href="{% url 'account_password' account.pk %}">{% translate "Passwort neu setzen" %}</a></p>
+  <p><a href="{% url 'accounts' %}">{% translate "Zurück zu den Konten" %}</a></p>
+{% endblock %}

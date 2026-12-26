@@ -28,6 +28,13 @@ These are acceptance criteria, not test results. See the [T00 reference analysis
 - **A03:** `test_role_boundaries` checks the defined action sets and sample access; `test_scoped_navigation_and_revocation` checks scoped navigation and role revocation. Mandate access, masking and future upload, release and download side effects still require enforcement and tests.
 - **U01:** `test_scoped_navigation_and_revocation` covers role filtering, empty results and return links; `test_safe_error_pages` covers error responses. `tools/browser_smoke.py::check_page` and `check_overview` exercise login failure and success, keyboard focus, filtering, back navigation, sample access and logout at 390 and 1440 px with a disposable account.
 
+### T02a accounts and rosters
+
+- **A04:** `test_upgrade_preserves_existing_accounts`, `test_registration_entry_point` and `test_account_navigation_follows_role_revocation` in `app_tests/test_account_access.py` cover migration and navigation. In `app_tests/test_accounts.py`, `test_create_normalized_password_account_without_privileges`, `test_edit_assigns_roles_and_departments_and_clears_scope_on_role_loss`, `test_password_reset_validates_and_preserves_own_session` and `test_account_mutations_require_csrf` cover administrator actions. Also check stale edits, session invalidation, self-lockout and privileged accounts.
+- **A04:** `app_tests/test_registration.py` covers exact-domain validation, `test_mailbox_proof_precedes_signup`, `test_new_address_and_expiry_require_new_proof`, `test_failed_delivery_invalidates_previous_code`, duplicates and CSRF. `test_no_production_registration_without_delivery` guards the release boundary. Use the in-memory outbox, never a live recipient.
+- **A05:** `app_tests/test_rosters.py` covers `test_list_and_direct_urls_share_role_scope`, `test_department_search_and_counts_use_only_visible_departments`, `test_detail_search_counts_and_fields_are_scoped_to_one_department`, `test_open_session_rechecks_assignment_release_and_roles` and `test_rosters_are_read_only_uncached_and_have_no_export`. No T03 records or export functionality are needed.
+- **U01:** `tools/browser_smoke.py` checks the account, creation, registration and roster entry pages, rejection of an external signup address, keyboard order and layout at both widths. Successful confirmation, account changes and roster data scope use the Django test client.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |
