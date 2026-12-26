@@ -1,0 +1,22 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{{ department.name }}{% endblock %}
+{% block content %}
+  <h1>{{ department.name }}</h1>
+  <p><a href="{% url 'rosters' %}">{% translate "Zurück zu den Abteilungslisten" %}</a></p>
+  {% translate "Namen filtern" as search_label %}
+  {% url 'roster' department.pk as clear_url %}
+  {% include "rosters/search.html" with query=query search_label=search_label clear_url=clear_url only %}
+  <p>{% blocktranslate count count=names|length %}{{ count }} Person{% plural %}{{ count }} Personen{% endblocktranslate %}</p>
+  {% if names %}
+    <ul>
+      {% for name in names %}
+        <li>{{ name }}</li>
+      {% endfor %}
+    </ul>
+  {% elif query %}
+    <p>{% translate "Keine passenden Namen gefunden." %}</p>
+  {% else %}
+    <p>{% translate "In dieser Liste stehen noch keine Namen." %}</p>
+  {% endif %}
+{% endblock %}

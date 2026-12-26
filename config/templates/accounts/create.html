@@ -1,0 +1,13 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Konto anlegen" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Konto anlegen" %}</h1>
+  <p>{% translate "Die E-Mail-Adresse in Kleinbuchstaben wird zum Benutzernamen. Rollen kannst du danach zuweisen." %}</p>
+  <form method="post">
+    {% csrf_token %}
+    {{ form.as_div }}
+    <button type="submit">{% translate "Konto anlegen" %}</button>
+  </form>
+  <p><a href="{% url 'accounts' %}">{% translate "Zurück zu den Konten" %}</a></p>
+{% endblock %}

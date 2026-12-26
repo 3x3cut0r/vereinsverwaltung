@@ -16,5 +16,5 @@ def samples(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "sandbox/home.html",
-        {"samples": Sample.objects.order_by("code"), "show_samples": True},
+        {"samples": Sample.objects.order_by("code")},
     )

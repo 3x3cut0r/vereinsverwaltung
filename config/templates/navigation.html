@@ -1,8 +1,14 @@
 {% load i18n %}
 <nav aria-label="{% translate 'Hauptmenü' %}">
   <a href="{% url 'overview' %}">{% translate "Meine Rollen" %}</a>
-  {% if show_samples and environment != "prod" %}
+  {% if navigation.samples and environment != "prod" %}
     <a href="{% url 'samples' %}">{% translate "Beispieldaten" %}</a>
+  {% endif %}
+  {% if navigation.accounts %}
+    <a href="{% url 'accounts' %}">{% translate "Konten" %}</a>
+  {% endif %}
+  {% if navigation.rosters %}
+    <a href="{% url 'rosters' %}">{% translate "Abteilungslisten" %}</a>
   {% endif %}
   <form method="post" action="{% url 'logout' %}">
     {% csrf_token %}
