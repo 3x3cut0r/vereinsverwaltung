@@ -1,0 +1,13 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate role.label %}{% endblock %}
+{% block content %}
+  <h1>{% translate role.label %}</h1>
+  <h2>{% translate "Rechte dieser Rolle" %}</h2>
+  <ul>
+    {% for label in role.actions.values %}
+      <li>{% translate label %}</li>
+    {% endfor %}
+  </ul>
+  <a href="{% url 'overview' %}{% if query %}?q={{ query|urlencode }}{% endif %}">{% translate "Zurück zu meinen Rollen" %}</a>
+{% endblock %}

@@ -1,32 +1,13 @@
-<!doctype html>
-<html lang="de">
-  <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>DEV | TSV Aschach 1946 e. V.</title>
-    <style>
-      body { margin: 0; color: #122f29; background: #f5f8f6; font: 1rem/1.6 system-ui, sans-serif; }
-      header { background: #ffda64; padding: .8rem 5%; }
-      main { max-width: 38rem; margin: 8vh auto; padding: 0 5%; }
-      h1 { font-size: clamp(1.75rem, 5vw, 2.75rem); line-height: 1.15; }
-      ul { padding: 0; list-style: none; }
-      li { border-top: 1px solid #bbcec5; padding: .8rem 0; }
-      code { margin-right: 1rem; }
-    </style>
-  </head>
-  <body>
-    <header><strong>DEV</strong> &middot; Lokale Entwicklung &middot; Nur Testdaten</header>
-    <main>
-      <h1>TSV Aschach 1946 e. V.</h1>
-      <p>Die lokale Vereinsverwaltung ist mit PostgreSQL verbunden.</p>
-      <h2>Beispieldaten</h2>
-      <ul>
-        {% for sample in samples %}
-          <li><code>{{ sample.code }}</code>{{ sample.label }}</li>
-        {% empty %}
-          <li>Keine Beispieldaten vorhanden.</li>
-        {% endfor %}
-      </ul>
-    </main>
-  </body>
-</html>
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Beispieldaten" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Beispieldaten" %}</h1>
+  <ul>
+    {% for sample in samples %}
+      <li><code>{{ sample.code }}</code>{{ sample.label }}</li>
+    {% empty %}
+      <li>{% translate "Keine Beispieldaten vorhanden." %}</li>
+    {% endfor %}
+  </ul>
+{% endblock %}

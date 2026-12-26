@@ -4,6 +4,7 @@
 !pyproject.toml
 !uv.lock
 !config/**/*.py
+!config/templates/**/*.html
 !sandbox/**/*.py
 !sandbox/templates/**/*.html
 !app_tests/**/*.py

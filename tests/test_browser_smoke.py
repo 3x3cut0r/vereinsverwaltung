@@ -1,9 +1,11 @@
 import io
+import secrets
 import unittest
-from contextlib import redirect_stderr, redirect_stdout
+from collections.abc import Callable, Iterator
+from contextlib import contextmanager, redirect_stderr, redirect_stdout
 from unittest.mock import MagicMock, call, patch
 
-from tools.browser_smoke import main, origin_from_address
+from tools.browser_smoke import TIMEOUT_MS, main, origin_from_address
 
 ADDRESS = "127.0.0.1:49152"
 ORIGIN = f"http://{ADDRESS}"
@@ -61,7 +63,75 @@ class BrowserSmokeTests(unittest.TestCase):
         self.context = self.browser.new_context.return_value
         self.page = self.context.new_page.return_value
         self.page.goto.return_value.status = 200
+        self.page.goto.side_effect = self.goto
         self.page.url = f"{ORIGIN}/"
+        self.page.go_back.side_effect = lambda **_: self.goto(f"{ORIGIN}/overview/?q=Admin")
+        self.credential = secrets.token_urlsafe(32)
+        self.login_route = self.auth_route("/", "/overview/")
+        self.logout_route = self.auth_route("/logout/", "/")
+        self.logged_out_response: MagicMock = self.context.request.get.return_value
+        self.logged_out_response.status = 302
+        self.logged_out_response.headers = {"location": "/?next=/overview/"}
+        self.landing_route: MagicMock | None = None
+        self.query = MagicMock()
+        self.query.input_value.return_value = "Admin"
+        self.query.press.side_effect = lambda _: self.navigate(
+            f"/overview/?q={self.query.fill.call_args.args[0]}"
+        )
+        self.role = MagicMock()
+        self.role.is_visible.side_effect = lambda: not self.page.url.endswith("?q=xyz")
+        self.role.get_attribute.return_value = "/roles/administrator/?q=Admin"
+        self.role.press.side_effect = lambda _: self.navigate(self.role.get_attribute.return_value)
+        self.samples_link = MagicMock()
+        self.overview_link = MagicMock()
+        self.home_link = MagicMock(get_attribute=MagicMock(return_value="/overview/"))
+        self.not_found = MagicMock(status=404)
+        self.error_heading = MagicMock()
+        heading = MagicMock()
+        heading.filter.side_effect = lambda *, has_text: (
+            self.error_heading if has_text.search("Nicht gefunden") else MagicMock()
+        )
+        self.menu = MagicMock()
+        self.menu.filter.return_value = self.menu
+        self.menu.press.side_effect = lambda _: self.samples_link.is_visible.configure_mock(
+            return_value=True
+        )
+        self.page.set_viewport_size.side_effect = lambda viewport: (
+            self.samples_link.is_visible.configure_mock(return_value=viewport["width"] != 390)
+        )
+        self.samples_link.get_attribute.return_value = "/samples/"
+        self.samples_link.press.side_effect = lambda _: self.navigate("/samples/")
+        self.login_button = MagicMock()
+        self.login_button.evaluate.side_effect = ["plain", True, "outline"] * 2
+        self.login_button.press.side_effect = lambda _: self.handle(self.login_route)
+        self.logout = MagicMock()
+        self.logout.press.side_effect = lambda _: self.handle(self.logout_route)
+        self.keys: list[tuple[int, str, str]] = []
+        self.tab_order: list[MagicMock] = []
+        self.focus: MagicMock | None = None
+        for control in (
+            self.menu,
+            self.overview_link,
+            self.samples_link,
+            self.logout,
+            self.home_link,
+        ):
+            control.evaluate.side_effect = lambda _, element=control: self.focus is element
+        self.page.keyboard.press.side_effect = self.press_key
+        nav = MagicMock()
+        nav.get_by_role.side_effect = lambda _, *, name, **__: {
+            "Meine Rollen": self.overview_link,
+            "Beispieldaten": self.samples_link,
+        }[name]
+        self.page.get_by_role.side_effect = lambda role, *, name=None, **_: {
+            ("button", "Anmelden"): self.login_button,
+            ("button", "Abmelden"): self.logout,
+            ("link", "Administration"): self.role,
+            ("link", "Zur Startseite"): self.home_link,
+            ("navigation", None): nav,
+            ("alert", None): MagicMock(inner_text=MagicMock(return_value="Synthetic alert")),
+        }[role, name]
+        self.page.expect_response.return_value.__enter__.return_value.value.status = 200
         self.banner = MagicMock()
         self.banner.is_visible.return_value = True
         self.banner.inner_text.return_value = "DEV · Lokale Entwicklung · Nur Testdaten"
@@ -82,16 +152,77 @@ class BrowserSmokeTests(unittest.TestCase):
             row.inner_text.return_value = code + label
             self.samples.append(row)
         self.rows.nth.side_effect = self.samples.__getitem__
-        self.page.locator.side_effect = {
+        self.controls = {
             "header": self.banner,
             "main li": self.rows,
+            "main code": MagicMock(count=MagicMock(return_value=0)),
             "html": self.layout,
-        }.__getitem__
+            "summary": self.menu,
+            "summary:visible": MagicMock(count=MagicMock(return_value=0)),
+            "input[name=q]": self.query,
+            "h1": heading,
+        }
+        self.page.locator.side_effect = lambda selector: self.controls.setdefault(
+            selector, MagicMock()
+        )
         modules = {"playwright": MagicMock(sync_api=self.api)}
         self.enterContext(patch.dict("sys.modules", modules))
 
-    def run_cli(self, *args: str) -> tuple[int, str, str]:
-        with redirect_stdout(io.StringIO()) as stdout, redirect_stderr(io.StringIO()) as stderr:
+    def navigate(self, path: str) -> None:
+        self.page.url = f"{ORIGIN}{path}"
+        self.focus = None
+        self.tab_order = []
+        if path == "/roles/board/":
+            self.tab_order = [self.home_link]
+        elif path == "/samples/":
+            if self.page.set_viewport_size.call_args.args[0]["width"] == 390:
+                self.tab_order = [self.menu]
+                self.samples_link.is_visible.return_value = False
+            else:
+                self.tab_order = [self.overview_link, self.samples_link, self.logout]
+
+    def press_key(self, key: str) -> None:
+        width = self.page.set_viewport_size.call_args.args[0]["width"]
+        self.keys.append((width, self.page.url, key))
+        if key == "Tab" and self.tab_order:
+            self.focus = self.tab_order.pop(0)
+        elif key == "Enter" and self.focus is self.menu:
+            self.samples_link.is_visible.return_value = True
+            self.tab_order = [self.overview_link, self.samples_link, self.logout]
+        elif key == "Enter" and self.focus is self.logout:
+            self.handle(self.logout_route)
+        elif key == "Enter" and self.focus is self.home_link:
+            self.navigate("/overview/")
+
+    def goto(self, url: str, **kwargs: object) -> object:
+        self.navigate(url.removeprefix(ORIGIN))
+        if url == f"{ORIGIN}/roles/board/":
+            return self.not_found
+        if self.landing_route is not None and url == f"{ORIGIN}/overview/":
+            self.handle(self.landing_route)
+        return self.page.goto.return_value
+
+    def auth_route(self, source: str, target: str) -> MagicMock:
+        route = MagicMock()
+        route.request.url = f"{ORIGIN}{source}"
+        route.request.method = "POST"
+        route.request.is_navigation_request.return_value = True
+        route.request.frame = self.page.main_frame
+        route.fetch.return_value.status = 302
+        route.fetch.return_value.headers = {"location": target}
+        return route
+
+    def handle(self, route: MagicMock) -> None:
+        pattern, handler = self.context.route.call_args.args
+        self.assertEqual(pattern, "**/*")
+        handler(route)
+
+    def run_cli(self, *args: str, stdin: str | None = None) -> tuple[int, str, str]:
+        with (
+            patch("sys.stdin", io.StringIO(f"{self.credential}\n" if stdin is None else stdin)),
+            redirect_stdout(io.StringIO()) as stdout,
+            redirect_stderr(io.StringIO()) as stderr,
+        ):
             status = main(args)
         return status, stdout.getvalue(), stderr.getvalue()
 
@@ -101,6 +232,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertEqual(stdout, "")
         self.assertIn(detail, stderr)
         self.assertNotIn(PRIVATE_DETAIL, stderr)
+        self.assertNotIn(self.credential, stderr)
 
     def test_checks_both_viewports_in_an_isolated_chrome_context(self) -> None:
         status, stdout, stderr = self.run_cli(ADDRESS)
@@ -116,9 +248,14 @@ class BrowserSmokeTests(unittest.TestCase):
             [390, 1440],
         )
         self.assertEqual(
-            [entry.args for entry in self.page.goto.call_args_list], [(f"{ORIGIN}/",)] * 2
+            [entry.args for entry in self.page.goto.call_args_list],
+            [(f"{ORIGIN}{path}",) for path in ("/", "/overview/", "/roles/board/", "/")] * 2,
         )
-        self.assertEqual(self.layout.evaluate.call_count, 2)
+        self.assertEqual(self.query.fill.call_args_list, [call("xyz"), call("Admin")] * 2)
+        self.assertEqual(self.page.go_back.call_count, 2)
+        self.menu.press.assert_called_once_with("Enter")
+        self.assertEqual(self.samples_link.press.call_args_list, [call("Enter")] * 2)
+        self.assertGreater(self.layout.evaluate.call_count, 2)
         self.browser.close.assert_called_once_with()
         self.context.close.assert_called_once_with()
 
@@ -131,6 +268,16 @@ class BrowserSmokeTests(unittest.TestCase):
                 self.assertNotIn(PRIVATE_DETAIL, stderr)
         self.api.sync_playwright.assert_not_called()
 
+    def test_requires_disposable_password_on_stdin(self) -> None:
+        for stdin in ("", PRIVATE_DETAIL, f"{self.credential}\nextra"):
+            with self.subTest(length=len(stdin)):
+                status, stdout, stderr = self.run_cli(ADDRESS, stdin=stdin)
+                self.assertEqual((status, stdout), (1, ""))
+                self.assertIn("on stdin", stderr)
+                self.assertNotIn(PRIVATE_DETAIL, stderr)
+                self.assertNotIn(self.credential, stderr)
+        self.api.sync_playwright.assert_not_called()
+
     def test_missing_playwright_and_missing_chrome_fail_safely(self) -> None:
         with patch.dict("sys.modules", {"playwright": None}):
             self.assert_failure("Playwright")
@@ -141,7 +288,8 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.goto.side_effect = BrowserTimeout(PRIVATE_DETAIL)
         self.assert_failure("timed out")
         self.assertEqual(self.page.goto.call_count, 1)
-        self.page.goto.reset_mock(side_effect=True)
+        self.page.goto.reset_mock()
+        self.page.goto.side_effect = self.goto
         self.page.goto.return_value.status = 503
         self.assert_failure("HTTP 200")
         self.assertEqual(self.page.goto.call_count, 1)
@@ -151,6 +299,7 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_missing_banner_or_mismatched_sample_fails(self) -> None:
         self.banner.is_visible.return_value = False
         self.assert_failure("DEV banner")
+        self.page.set_viewport_size.reset_mock()
         self.banner.is_visible.return_value = True
         self.samples[1].inner_text.return_value = f"demo-2{PRIVATE_DETAIL}"
         self.assert_failure("sample")
@@ -159,7 +308,9 @@ class BrowserSmokeTests(unittest.TestCase):
         self.layout.evaluate.return_value = False
         self.assert_failure("overflow at 390 px")
         self.assertEqual(self.page.goto.call_count, 1)
-        self.layout.evaluate.side_effect = [True, False]
+        self.layout.evaluate.side_effect = lambda _: (
+            self.page.set_viewport_size.call_args.args[0]["width"] == 390
+        )
         self.assert_failure("overflow at 1440 px")
 
     def test_aborts_off_origin_requests_and_fails_even_if_page_loads(self) -> None:
@@ -202,17 +353,173 @@ class BrowserSmokeTests(unittest.TestCase):
         route.request.url = f"{ORIGIN}/"
         response = route.fetch.return_value
 
-        def goto(*args: object, **kwargs: object) -> object:
-            self.context.route.call_args.args[1](route)
-            return self.page.goto.return_value
+        with patch("tools.browser_smoke.check_page", side_effect=lambda *_: self.handle(route)):
+            response.status = 200
+            self.assertEqual(self.run_cli(ADDRESS)[0], 0)
+            self.assertEqual(route.fulfill.call_args_list, [call(response=response)] * 2)
+            self.assertEqual(route.fetch.call_args.kwargs["max_redirects"], 0)
+            route.fulfill.reset_mock()
+            response.status = 302
+            self.assert_failure("redirect")
+            route.fulfill.assert_not_called()
+            route.abort.assert_called_once()
 
-        self.page.goto.side_effect = goto
-        response.status = 200
+    def test_auth_redirects_are_consumed_instead_of_fulfilled_as_redirects(self) -> None:
         self.assertEqual(self.run_cli(ADDRESS)[0], 0)
-        self.assertEqual(route.fulfill.call_args_list, [call(response=response)] * 2)
-        self.assertEqual(route.fetch.call_args.kwargs["max_redirects"], 0)
-        route.fulfill.reset_mock()
-        response.status = 302
-        self.assert_failure("redirect")
+        for route in (self.login_route, self.logout_route):
+            self.assertEqual(route.fetch.call_args_list, [call(max_redirects=0, timeout=5000)] * 2)
+            self.assertEqual(route.fulfill.call_args_list, [call(status=200, body="")] * 2)
+            self.assertEqual(route.fetch.return_value.dispose.call_count, 2)
+
+    def test_auth_landing_waits_for_exact_main_frame_post_navigation(self) -> None:
+        pending_url: str | None = None
+        committed_urls: list[str] = []
+
+        def finish_response(path: str) -> None:
+            nonlocal pending_url
+            pending_url = f"{ORIGIN}{path}"
+
+        @contextmanager
+        def expect_event(event: str, *, predicate: Callable[[MagicMock], bool]) -> Iterator[None]:
+            nonlocal pending_url
+            self.assertEqual(event, "framenavigated")
+            self.assertIsNone(pending_url)
+            yield
+            assert pending_url is not None
+            self.assertFalse(predicate(MagicMock(url=pending_url)))
+            self.page.main_frame.url = f"{pending_url}?unexpected=1"
+            self.assertFalse(predicate(self.page.main_frame))
+            self.page.main_frame.url = pending_url
+            self.assertTrue(predicate(self.page.main_frame))
+            committed_urls.append(pending_url)
+            pending_url = None
+
+        def goto(url: str, **kwargs: object) -> object:
+            if pending_url is not None:
+                raise BrowserError("Authentication navigation is still pending")
+            return self.goto(url, **kwargs)
+
+        self.page.expect_event.side_effect = expect_event
+        self.page.goto.side_effect = goto
+        self.login_route.fulfill.side_effect = lambda **_: finish_response("/")
+        self.logout_route.fulfill.side_effect = lambda **_: finish_response("/logout/")
+        status, _, stderr = self.run_cli(ADDRESS)
+        self.assertEqual((status, stderr), (0, ""))
+        self.assertEqual(committed_urls, [f"{ORIGIN}/", f"{ORIGIN}/logout/"] * 2)
+
+    def test_checks_protected_overview_with_shared_cookies_after_each_logout(self) -> None:
+        def get_overview(*args: object, **kwargs: object) -> MagicMock:
+            self.assertEqual(
+                self.context.request.get.call_count, self.logout_route.fulfill.call_count
+            )
+            return self.logged_out_response
+
+        self.context.request.get.side_effect = get_overview
+        self.assertEqual(self.run_cli(ADDRESS)[0], 0)
+        self.assertEqual(
+            self.context.request.get.call_args_list,
+            [call(f"{ORIGIN}/overview/", max_redirects=0, timeout=TIMEOUT_MS)] * 2,
+        )
+        self.assertEqual(self.logged_out_response.dispose.call_args_list, [call()] * 2)
+
+    def test_rejects_unexpected_logged_out_overview_response_and_disposes_it(self) -> None:
+        for status, headers in (
+            (200, {"location": "/?next=/overview/"}),
+            (302, {}),
+            (302, {"location": f"https://example.invalid/{PRIVATE_DETAIL}"}),
+        ):
+            with self.subTest(status=status, headers=headers):
+                self.logged_out_response.status = status
+                self.logged_out_response.headers = headers
+                self.logged_out_response.dispose.reset_mock()
+                self.login_button.evaluate.side_effect = ["plain", True, "outline"] * 2
+                self.assert_failure("Protected overview did not redirect to login after logout")
+                self.logged_out_response.dispose.assert_called_once_with()
+
+    def test_rejects_near_miss_auth_redirects(self) -> None:
+        for source, target, method, status, navigation, main_frame in (
+            ("/", f"{ORIGIN}/overview/", "POST", 302, True, True),
+            ("/", "//example.invalid/overview/", "POST", 302, True, True),
+            ("/", "/overview/?x=1", "POST", 302, True, True),
+            ("/?x=1", "/overview/", "POST", 302, True, True),
+            ("/", "/overview/", "GET", 302, True, True),
+            ("/", "/overview/", "POST", 303, True, True),
+            ("/", "/overview/", "POST", 302, False, True),
+            ("/", "/overview/", "POST", 302, True, False),
+        ):
+            with self.subTest(source=source, target=target, method=method, status=status):
+                route = self.auth_route(source, target)
+                route.request.method = method
+                route.request.is_navigation_request.return_value = navigation
+                route.request.frame = self.page.main_frame if main_frame else MagicMock()
+                route.fetch.return_value.status = status
+                self.login_route = route
+                self.login_button.evaluate.side_effect = ["plain", True, "outline"]
+                self.assert_failure("unexpected sandbox redirect")
+                route.fulfill.assert_not_called()
+                route.abort.assert_called_once_with()
+
+    def test_blocks_redirect_on_the_fresh_auth_landing_get(self) -> None:
+        route = self.auth_route("/overview/", f"https://example.invalid/{PRIVATE_DETAIL}")
+        route.request.method = "GET"
+        self.landing_route = route
+        self.assert_failure("unexpected sandbox redirect")
+        route.fetch.assert_called_once_with(max_redirects=0, timeout=5000)
         route.fulfill.assert_not_called()
-        route.abort.assert_called_once()
+        route.abort.assert_called_once_with()
+
+    def test_auth_post_cannot_pass_without_a_redirect(self) -> None:
+        self.login_route.fetch.return_value.status = 200
+        self.assert_failure("authentication redirect did not occur")
+        self.page.goto.assert_called_once_with(f"{ORIGIN}/", wait_until="load")
+
+    def test_rejects_focus_without_a_visible_style_change(self) -> None:
+        self.login_button.evaluate.side_effect = ["plain", True, "plain"]
+        self.assert_failure("keyboard focus")
+        self.login_route.fetch.assert_not_called()
+
+    def test_rejects_lost_filter_after_back(self) -> None:
+        self.query.input_value.return_value = ""
+        self.assert_failure("restore the role filter")
+        self.logout_route.fetch.assert_not_called()
+
+    def test_tabs_to_logout_and_activates_it_on_both_viewports(self) -> None:
+        self.assertEqual(self.run_cli(ADDRESS)[0], 0)
+        for width, expected in (
+            (390, ["Tab", "Enter", "Tab", "Tab", "Tab", "Enter"]),
+            (1440, ["Tab", "Tab", "Tab", "Enter"]),
+        ):
+            self.assertEqual(
+                [key for w, url, key in self.keys if w == width and url == f"{ORIGIN}/samples/"],
+                expected,
+            )
+        self.logout.press.assert_not_called()
+        self.assertEqual(self.logout_route.fetch.call_count, 2)
+
+    def test_rejects_logout_not_reachable_by_tab(self) -> None:
+        self.logout.evaluate.side_effect = None
+        self.logout.evaluate.return_value = False
+        self.assert_failure("Tab did not reach Abmelden")
+        self.logout_route.fetch.assert_not_called()
+
+    def test_foreign_role_error_returns_to_overview_by_keyboard(self) -> None:
+        self.assertEqual(self.run_cli(ADDRESS)[0], 0)
+        board_url = f"{ORIGIN}/roles/board/"
+        for width in (390, 1440):
+            self.assertEqual(
+                [key for w, url, key in self.keys if w == width and url == board_url],
+                ["Tab", "Enter"],
+            )
+        self.home_link.press.assert_not_called()
+
+    def test_rejects_foreign_role_served_with_http_200(self) -> None:
+        self.not_found.status = 200
+        self.assert_failure("HTTP 404")
+
+    def test_rejects_missing_foreign_role_error_heading(self) -> None:
+        self.error_heading.is_visible.return_value = False
+        self.assert_failure("Nicht gefunden")
+
+    def test_rejects_wrong_foreign_role_return_link_target(self) -> None:
+        self.home_link.get_attribute.return_value = "/"
+        self.assert_failure("wrong target")

@@ -245,10 +245,12 @@ def test_production_urlconf_does_not_expose_sandbox(mounted_secrets: dict[Path, 
             patch.dict(sys.modules, {urlconf.__name__: urlconf}),
             override_settings(ROOT_URLCONF=urlconf.__name__),
         ):
+            assert resolve("/").url_name == "login"
+            assert reverse("overview") == "/overview/"
             with pytest.raises(Resolver404):
-                resolve("/")
+                resolve("/samples/")
             with pytest.raises(NoReverseMatch):
-                reverse("home")
+                reverse("samples")
 
 
 def test_wsgi_import_with_production_settings(mounted_secrets: dict[Path, str]) -> None:
