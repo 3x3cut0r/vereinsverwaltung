@@ -6,6 +6,7 @@ from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_safe
 
 from config.access import allows, roles_for
+from config.club.member_list import can_view as can_view_members
 from config.club.rosters import can_view
 
 
@@ -15,6 +16,7 @@ def environment(request: HttpRequest) -> dict[str, object]:
         return {
             "samples": allows(roles, "view_samples"),
             "accounts": allows(roles, "manage_accounts"),
+            "members": can_view_members(roles),
             "rosters": can_view(roles),
         }
 

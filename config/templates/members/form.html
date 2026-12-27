@@ -1,0 +1,21 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% if member %}{% translate "Mitglied bearbeiten" %}{% else %}{% translate "Mitglied aufnehmen" %}{% endif %}{% endblock %}
+{% block content %}
+  {% if member %}
+    <h1>{% translate "Mitglied bearbeiten" %}</h1>
+    <p>{{ member.person.first_name }} {{ member.person.last_name }}</p>
+    {% url 'member-detail' member.pk as cancel_url %}
+  {% else %}
+    <h1>{% translate "Mitglied aufnehmen" %}</h1>
+    {% url 'member-list' as cancel_url %}
+  {% endif %}
+  <form class="member-form" method="post" data-dirty>
+    {% csrf_token %}
+    {{ form.as_div }}
+    <div class="member-actions">
+      <button type="submit">{% translate "Speichern" %}</button>
+      <a href="{{ cancel_url }}{{ suffix }}" data-cancel>{% translate "Abbrechen" %}</a>
+    </div>
+  </form>
+{% endblock %}

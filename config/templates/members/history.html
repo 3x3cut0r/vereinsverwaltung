@@ -1,0 +1,38 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+
+{% block title %}{% translate "Mitgliedsverlauf" %} · {{ block.super }}{% endblock %}
+
+{% block content %}
+  <h1>{% translate "Mitgliedsverlauf" %}</h1>
+  <p>{{ member.person.first_name }} {{ member.person.last_name }} · {{ member.number }}</p>
+  {% if form %}
+    <h2>{{ action_title }}</h2>
+    {% if selected_period %}
+      <p>
+        {% translate "Mitgliedschaft seit" %} {{ selected_period.start|date:"SHORT_DATE_FORMAT" }}
+        {% if selected_affiliation %}· {{ selected_affiliation.department.name }}{% endif %}
+      </p>
+    {% endif %}
+    {% if action == "confirm-exit" %}
+      <p>{% translate "Trage das geprüfte Jahresende ausdrücklich ein. Offene Abteilungszeiträume enden dann ebenfalls an diesem Tag." %}</p>
+    {% elif action == "correct-period" %}
+      <p>{% translate "Nur automatisch beendete Abteilungszeiträume folgen dem korrigierten Vereinsende. Separat erfasste Abteilungsenden bleiben unverändert." %}</p>
+    {% elif action == "notice" %}
+      <p>{% translate "Die Mitteilung allein beendet weder die Mitgliedschaft noch die Abteilungszugehörigkeit." %}</p>
+    {% elif action == "join-department" and selected_period.end %}
+      <p>{% translate "Die Abteilungszugehörigkeit endet mit dieser Mitgliedschaft und folgt Korrekturen des Vereinsendes." %}</p>
+    {% elif action == "correct-department" %}
+      <p>{% translate "Lass den letzten Tag leer, wenn die Abteilungszugehörigkeit mit der Mitgliedschaft enden soll. Ein eingetragenes Datum bleibt bei Korrekturen des Vereinsendes unverändert." %}</p>
+    {% endif %}
+    <form method="post" data-dirty>
+      {% csrf_token %}
+      {{ form.as_p }}
+      <button type="submit">{% translate "Speichern" %}</button>
+      <a href="{{ detail_url }}" data-cancel>{% translate "Abbrechen" %}</a>
+    </form>
+  {% else %}
+    <p><a href="{{ detail_url }}">{% translate "Zurück zum Mitglied" %}</a></p>
+  {% endif %}
+  {% include "members/periods.html" %}
+{% endblock %}

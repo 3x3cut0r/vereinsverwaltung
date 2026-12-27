@@ -11,6 +11,10 @@ from tools.browser_smoke import TIMEOUT_MS, main, origin_from_address
 ADDRESS = "127.0.0.1:49152"
 ORIGIN = f"http://{ADDRESS}"
 PRIVATE_DETAIL = "untrusted-response-detail"
+MEMBER_LIST = "/members/"
+MEMBER_NEW = "/members/new/"
+MEMBER_DETAIL = "/members/1/"
+MEMBER_EDIT = "/members/1/edit/"
 NEW_PAGES = {
     "/register/": "Registrierung",
     "/accounts/": "Konten",
@@ -72,7 +76,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.page.goto.return_value.status = 200
         self.page.goto.side_effect = self.goto
         self.page.url = f"{ORIGIN}/"
-        self.page.go_back.side_effect = lambda **_: self.goto(f"{ORIGIN}/overview/?q=Admin")
+        self.page.go_back.side_effect = self.go_back
         self.credential = secrets.token_urlsafe(32)
         self.login_route = self.auth_route("/", "/overview/")
         self.logout_route = self.auth_route("/logout/", "/")
@@ -133,10 +137,12 @@ class BrowserSmokeTests(unittest.TestCase):
         self.login_button.press.side_effect = lambda _: self.handle(self.login_route)
         self.logout = MagicMock()
         self.logout.press.side_effect = lambda _: self.handle(self.logout_route)
+        self.members_link = self.member_link(MEMBER_LIST)
         self.nav_order = [
             self.overview_link,
             self.samples_link,
             self.accounts_link,
+            self.members_link,
             self.rosters_link,
             self.logout,
         ]
@@ -149,13 +155,18 @@ class BrowserSmokeTests(unittest.TestCase):
             self.home_link,
             self.register_link,
         ):
-            control.evaluate.side_effect = lambda _, element=control: self.focus is element
+            control.evaluate.side_effect = lambda script, element=control: self.evaluate_focus(
+                element, script
+            )
         self.page.keyboard.press.side_effect = self.press_key
+        self.page.keyboard.insert_text.side_effect = self.insert_text
+        self.setup_member_controls()
         nav = MagicMock()
         nav.get_by_role.side_effect = lambda _, *, name, **__: {
             "Meine Rollen": self.overview_link,
             "Beispieldaten": self.samples_link,
             "Konten": self.accounts_link,
+            "Mitglieder": self.members_link,
             "Abteilungslisten": self.rosters_link,
         }[name]
         self.page.get_by_role.side_effect = lambda role, *, name=None, **_: {
@@ -166,6 +177,7 @@ class BrowserSmokeTests(unittest.TestCase):
             ("link", "Zur Startseite"): self.home_link,
             ("link", "Registrieren"): self.register_link,
             ("navigation", None): nav,
+            ("main", None): self.member_main,
             ("alert", None): MagicMock(inner_text=MagicMock(return_value="Synthetic alert")),
         }[role, name]
         self.page.expect_response.return_value.__enter__.return_value.value.status = 200
@@ -209,17 +221,124 @@ class BrowserSmokeTests(unittest.TestCase):
         modules = {"playwright": MagicMock(sync_api=self.api)}
         self.enterContext(patch.dict("sys.modules", modules))
 
+    def member_link(self, path: str) -> MagicMock:
+        link = MagicMock()
+        link.get_attribute.return_value = path
+        link.press.side_effect = lambda _: self.navigate_member_get(path)
+        link.evaluate.side_effect = lambda script: self.evaluate_focus(link, script)
+        return link
+
+    def evaluate_focus(self, control: MagicMock, script: str) -> bool | str:
+        focused = self.focus is control
+        if "getComputedStyle" in script:
+            return "outline" if focused else "plain"
+        return focused
+
+    def evaluate_member_field(self, control: MagicMock, script: str) -> bool | str:
+        if "valueMissing" in script:
+            return not self.member_inputs[control]
+        if "validationMessage" in script:
+            return not self.member_inputs[control] and self.focus is control
+        return self.evaluate_focus(control, script)
+
+    def setup_member_controls(self) -> None:
+        self.admit_link = self.member_link(MEMBER_NEW)
+        self.edit_link = self.member_link(MEMBER_EDIT)
+        self.cancel_link = self.member_link(MEMBER_DETAIL)
+        self.member_back_link = self.member_link(MEMBER_LIST)
+        self.admission_route = self.auth_route(MEMBER_NEW, MEMBER_DETAIL)
+        self.member_search_route = self.auth_route(MEMBER_LIST, "")
+        self.member_save = MagicMock()
+        self.member_search = MagicMock()
+        self.member_fields = {label: MagicMock() for label in ("Vorname", "Nachname", "Eintritt")}
+        self.member_query = MagicMock()
+        self.member_inputs = dict.fromkeys((*self.member_fields.values(), self.member_query), "")
+        self.saved_member: dict[MagicMock, str] = {}
+        self.member_search_terms: dict[str, str] = {}
+        for field in self.member_inputs:
+            field.evaluate.side_effect = lambda script, control=field: self.evaluate_member_field(
+                control, script
+            )
+            field.input_value.side_effect = lambda control=field: self.member_inputs[control]
+        joined = self.member_fields["Eintritt"]
+        joined.get_attribute.return_value = "date"
+        joined.fill.side_effect = lambda value: self.member_inputs.__setitem__(joined, value)
+        self.member_save.evaluate.side_effect = lambda script: (
+            len(self.member_fields)
+            if "button.form.elements" in script
+            else self.evaluate_focus(self.member_save, script)
+        )
+        self.member_search.evaluate.side_effect = lambda script: self.evaluate_focus(
+            self.member_search, script
+        )
+        self.member_main = MagicMock()
+        self.member_main.get_by_role.side_effect = lambda role, *, name, **_: {
+            ("link", "Mitglied aufnehmen"): self.admit_link,
+            ("link", "Bearbeiten"): self.edit_link,
+            ("link", "Abbrechen"): self.cancel_link,
+            ("link", "Zur Liste"): self.member_back_link,
+            ("button", "Speichern"): self.member_save,
+            ("button", "Suchen"): self.member_search,
+        }[role, name]
+        self.member_main.get_by_label.side_effect = lambda label, **_: {
+            **{f"{name}:": field for name, field in self.member_fields.items()},
+            "Name": self.member_query,
+        }[label]
+        self.member_main.inner_text.side_effect = lambda: " ".join(self.saved_member.values())
+        self.member_main.get_by_text.side_effect = self.member_search_result
+
+    def member_search_result(self, pattern: re.Pattern[str]) -> MagicMock:
+        result = MagicMock()
+        result.first = result
+
+        def is_visible() -> bool:
+            last_name = self.saved_member.get(self.member_fields["Nachname"], "")
+            term = self.member_search_terms.get(self.page.url.removeprefix(ORIGIN), "")
+            text = last_name if term in last_name else "Keine Treffer"
+            return pattern.search(text) is not None
+
+        result.is_visible.side_effect = is_visible
+        return result
+
+    def navigate_member_get(self, path: str) -> None:
+        self.navigate(path)
+        self.record_navigation_response(MagicMock(url=self.page.url, method="GET"))
+
+    def record_navigation_response(self, request: MagicMock, status: int = 200) -> None:
+        request.is_navigation_request.return_value = True
+        response = self.page.expect_response.return_value.__enter__.return_value.value
+        response.url = request.url
+        response.request = request
+        response.status = status
+        self.assertTrue(self.page.expect_response.call_args.args[0](response))
+
+    def submit_admission(self) -> None:
+        for field in self.member_fields.values():
+            if not self.member_inputs[field]:
+                self.focus = field
+                return
+        self.saved_member = {
+            field: self.member_inputs[field] for field in self.member_fields.values()
+        }
+        self.handle(self.admission_route)
+        self.record_navigation_response(self.admission_route.request)
+
+    def insert_text(self, text: str) -> None:
+        if self.focus is not None and self.focus in self.member_inputs:
+            self.member_inputs[self.focus] += text
+
+    def go_back(self, **_: object) -> None:
+        self.goto(f"{ORIGIN}/overview/?q=Admin")
+
     def submit_registration(self, _: str) -> None:
         self.assertEqual(self.page.url, f"{ORIGIN}/register/")
         self.assertEqual(self.email.fill.call_args, call("example@outside.invalid"))
         width = self.page.set_viewport_size.call_args.args[0]["width"]
         self.registration_submissions.append((width, self.login_route.fetch.call_count))
         self.handle(self.register_route)
-        response = self.page.expect_response.return_value.__enter__.return_value.value
-        response.url = self.register_route.request.url
-        response.request = self.register_route.request
-        response.status = self.register_route.fetch.return_value.status
-        self.assertTrue(self.page.expect_response.call_args.args[0](response))
+        self.record_navigation_response(
+            self.register_route.request, self.register_route.fetch.return_value.status
+        )
 
     def navigate(self, path: str) -> None:
         self.page.url = f"{ORIGIN}{path}"
@@ -235,12 +354,26 @@ class BrowserSmokeTests(unittest.TestCase):
                 self.samples_link.is_visible.return_value = False
             else:
                 self.tab_order = self.nav_order.copy()
+        elif path == MEMBER_NEW:
+            self.tab_order = [*self.member_fields.values(), self.member_save]
+            for field in self.member_fields.values():
+                self.member_inputs[field] = ""
+        elif path == MEMBER_EDIT:
+            self.tab_order = [*self.member_fields.values(), self.member_save, self.cancel_link]
+            self.member_inputs.update(self.saved_member)
+        elif path == MEMBER_DETAIL:
+            self.tab_order = [self.edit_link, self.member_back_link]
+        elif path.partition("?")[0] == MEMBER_LIST:
+            self.tab_order = [self.member_query, self.member_search, self.admit_link]
+            self.member_inputs[self.member_query] = self.member_search_terms.get(path, "")
 
     def press_key(self, key: str) -> None:
         width = self.page.set_viewport_size.call_args.args[0]["width"]
         self.keys.append((width, self.page.url, key))
         if key == "Tab" and self.tab_order:
             self.focus = self.tab_order.pop(0)
+            if self.page.url.startswith(f"{ORIGIN}{MEMBER_LIST}"):
+                self.tab_order.append(self.focus)
         elif key == "Shift+Tab" and self.focus is self.register_link:
             self.focus = self.login_button
         elif key == "Enter" and self.focus is self.menu:
@@ -250,6 +383,22 @@ class BrowserSmokeTests(unittest.TestCase):
             self.handle(self.logout_route)
         elif key == "Enter" and self.focus is self.home_link:
             self.navigate("/overview/")
+        elif (
+            key == "ControlOrMeta+a" and self.focus is not None and self.focus in self.member_inputs
+        ):
+            self.member_inputs[self.focus] = ""
+        elif (
+            key == "Enter" and self.focus is self.member_save and self.page.url.endswith(MEMBER_NEW)
+        ):
+            self.submit_admission()
+        elif key == "Enter" and self.focus is self.member_search:
+            handle = f"{len(self.member_search_terms):043d}"
+            target = f"{MEMBER_LIST}?date=2025-06-15&sort=number&search={handle}"
+            self.member_search_terms[target] = self.member_inputs[self.member_query]
+            route = self.member_search_route
+            route.fetch.return_value.headers = {"location": target}
+            self.handle(route)
+            self.record_navigation_response(route.request)
 
     def record_layout(self, _: str) -> object:
         width = self.page.set_viewport_size.call_args.args[0]["width"]
@@ -312,7 +461,7 @@ class BrowserSmokeTests(unittest.TestCase):
             [entry.args[0]["width"] for entry in self.page.set_viewport_size.call_args_list],
             [390, 1440],
         )
-        paths = (
+        before_search = (
             "/register/",
             "/",
             "/overview/",
@@ -321,11 +470,20 @@ class BrowserSmokeTests(unittest.TestCase):
             "/accounts/new/",
             "/rosters/",
             "/overview/",
+            MEMBER_DETAIL,
+        )
+        after_search = (
+            "/samples/",
             "/",
         )
+        expected_paths: list[str] = []
+        searches = list(self.member_search_terms)
+        for match, no_match in zip(searches[::2], searches[1::2], strict=True):
+            expected_paths.extend((*before_search, match, no_match, match, *after_search))
+        self.assertEqual(len(searches), 4)
         self.assertEqual(
             self.page.goto.call_args_list,
-            [call(f"{ORIGIN}{path}", wait_until="load") for path in paths] * 2,
+            [call(f"{ORIGIN}{path}", wait_until="load") for path in expected_paths],
         )
         self.assertEqual(
             [
@@ -468,14 +626,21 @@ class BrowserSmokeTests(unittest.TestCase):
             route.fulfill.assert_not_called()
             route.abort.assert_called_once()
 
-    def test_auth_redirects_are_consumed_instead_of_fulfilled_as_redirects(self) -> None:
+    def test_post_redirects_are_consumed_instead_of_fulfilled_as_redirects(self) -> None:
         self.assertEqual(self.run_cli(ADDRESS)[0], 0)
-        for route in (self.login_route, self.logout_route):
-            self.assertEqual(route.fetch.call_args_list, [call(max_redirects=0, timeout=5000)] * 2)
-            self.assertEqual(route.fulfill.call_args_list, [call(status=200, body="")] * 2)
-            self.assertEqual(route.fetch.return_value.dispose.call_count, 2)
+        for route, count in (
+            (self.login_route, 2),
+            (self.admission_route, 2),
+            (self.member_search_route, 4),
+            (self.logout_route, 2),
+        ):
+            self.assertEqual(
+                route.fetch.call_args_list, [call(max_redirects=0, timeout=5000)] * count
+            )
+            self.assertEqual(route.fulfill.call_args_list, [call(status=200, body="")] * count)
+            self.assertEqual(route.fetch.return_value.dispose.call_count, count)
 
-    def test_auth_landing_waits_for_exact_main_frame_post_navigation(self) -> None:
+    def test_redirect_landing_waits_for_exact_main_frame_post_navigation(self) -> None:
         pending_url: str | None = None
         committed_urls: list[str] = []
 
@@ -500,16 +665,22 @@ class BrowserSmokeTests(unittest.TestCase):
 
         def goto(url: str, **kwargs: object) -> object:
             if pending_url is not None:
-                raise BrowserError("Authentication navigation is still pending")
+                raise BrowserError("POST navigation is still pending")
             return self.goto(url, **kwargs)
 
         self.page.expect_event.side_effect = expect_event
         self.page.goto.side_effect = goto
         self.login_route.fulfill.side_effect = lambda **_: finish_response("/")
+        self.admission_route.fulfill.side_effect = lambda **_: finish_response(MEMBER_NEW)
+        self.member_search_route.fulfill.side_effect = lambda **_: finish_response(MEMBER_LIST)
         self.logout_route.fulfill.side_effect = lambda **_: finish_response("/logout/")
         status, _, stderr = self.run_cli(ADDRESS)
         self.assertEqual((status, stderr), (0, ""))
-        self.assertEqual(committed_urls, [f"{ORIGIN}/", f"{ORIGIN}/logout/"] * 2)
+        self.assertEqual(
+            committed_urls,
+            [f"{ORIGIN}{path}" for path in ("/", MEMBER_NEW, MEMBER_LIST, MEMBER_LIST, "/logout/")]
+            * 2,
+        )
 
     def test_checks_protected_overview_with_shared_cookies_after_each_logout(self) -> None:
         def get_overview(*args: object, **kwargs: object) -> MagicMock:
@@ -574,7 +745,7 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def test_auth_post_cannot_pass_without_a_redirect(self) -> None:
         self.login_route.fetch.return_value.status = 200
-        self.assert_failure("authentication redirect did not occur")
+        self.assert_failure("expected sandbox POST redirect did not occur")
         self.assertEqual(
             self.page.goto.call_args_list,
             [call(f"{ORIGIN}{path}", wait_until="load") for path in ("/register/", "/")],
@@ -593,11 +764,13 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_tabs_to_logout_and_activates_it_on_both_viewports(self) -> None:
         self.assertEqual(self.run_cli(ADDRESS)[0], 0)
         for width, expected in (
-            (390, ["Tab", "Enter", *["Tab"] * 5, "Enter"]),
-            (1440, [*["Tab"] * 5, "Enter"]),
+            (390, ["Tab", "Enter", *["Tab"] * 6, "Enter"]),
+            (1440, [*["Tab"] * 6, "Enter"]),
         ):
             self.assertEqual(
-                [key for w, url, key in self.keys if w == width and url == f"{ORIGIN}/samples/"],
+                [key for w, url, key in self.keys if w == width and url == f"{ORIGIN}/samples/"][
+                    -len(expected) :
+                ],
                 expected,
             )
         self.logout.press.assert_not_called()

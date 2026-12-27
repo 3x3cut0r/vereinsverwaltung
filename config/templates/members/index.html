@@ -1,0 +1,80 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Mitglieder" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Mitglieder" %}</h1>
+  {% if can_edit %}
+    <p><a href="{% url 'member-new' %}{{ list_query_suffix }}">{% translate "Mitglied aufnehmen" %}</a></p>
+  {% endif %}
+  {% if can_manage_fields %}
+    <p><a href="{% url 'member-fields' %}{{ list_query_suffix }}">{% translate "Mitgliedsfelder verwalten" %}</a></p>
+  {% endif %}
+
+  <form method="post" action="{% url 'member-list' %}">
+    {% csrf_token %}
+    <div style="display: grid; gap: 0 1rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));">
+      <div>
+        <label for="member-name">{% translate "Name" %}</label>
+        <input id="member-name" name="q" type="search" value="{{ query }}" maxlength="80">
+      </div>
+      <div>
+        <label for="member-number">{% translate "Mitgliedsnummer" %}</label>
+        <input id="member-number" name="number" type="text" value="{{ number }}" maxlength="80">
+      </div>
+      <div>
+        <label for="member-status">{% translate "Status" %}</label>
+        <select id="member-status" name="status">
+          <option value="">{% translate "Alle" %}</option>
+          <option value="active"{% if status == "active" %} selected{% endif %}>{% translate "Aktiv" %}</option>
+          <option value="inactive"{% if status == "inactive" %} selected{% endif %}>{% translate "Nicht aktiv" %}</option>
+        </select>
+      </div>
+      <div>
+        <label for="member-department">{% translate "Abteilung" %}</label>
+        <select id="member-department" name="department" style="max-width: 100%;">
+          <option value="">{% translate "Alle" %}</option>
+          {% for item in departments %}
+            <option value="{{ item.pk }}"{% if department == item.pk|stringformat:"s" %} selected{% endif %}>{{ item.name }}</option>
+          {% endfor %}
+        </select>
+      </div>
+      <div>
+        <label for="member-date">{% translate "Stichtag" %}</label>
+        <input id="member-date" name="date" type="date" value="{{ date }}">
+      </div>
+      <div>
+        <label for="member-sort">{% translate "Sortieren nach" %}</label>
+        <select id="member-sort" name="sort">
+          <option value="number"{% if sort == "number" %} selected{% endif %}>{% translate "Mitgliedsnummer" %}</option>
+          <option value="name"{% if sort == "name" %} selected{% endif %}>{% translate "Name" %}</option>
+        </select>
+      </div>
+    </div>
+    <p><button type="submit">{% translate "Suchen" %}</button> <a href="{% url 'member-list' %}">{% translate "Filter zurücksetzen" %}</a></p>
+  </form>
+
+  {% if page_obj.paginator.count %}
+    <p>{% blocktranslate count count=page_obj.paginator.count %}{{ count }} Treffer{% plural %}{{ count }} Treffer{% endblocktranslate %}</p>
+    <ul>
+      {% for member in page_obj %}
+        <li>
+          <a href="{% url 'member-detail' member.pk %}{{ list_query_suffix }}">{{ member.person.last_name }}, {{ member.person.first_name }}</a><br>
+          {{ member.number }} · {% if member.list_active %}{% translate "Aktiv" %}{% else %}{% translate "Nicht aktiv" %}{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+    {% if page_obj.has_other_pages %}
+      <p>
+        {% if page_obj.has_previous %}
+          <a rel="prev" href="{% url 'member-list' %}{% querystring list_params page=page_obj.previous_page_number %}">{% translate "Vorherige Seite" %}</a>
+        {% endif %}
+        {% blocktranslate with number=page_obj.number total=page_obj.paginator.num_pages %}Seite {{ number }} von {{ total }}{% endblocktranslate %}
+        {% if page_obj.has_next %}
+          <a rel="next" href="{% url 'member-list' %}{% querystring list_params page=page_obj.next_page_number %}">{% translate "Nächste Seite" %}</a>
+        {% endif %}
+      </p>
+    {% endif %}
+  {% else %}
+    <p>{% translate "Keine Treffer. Ändere die Filter oder setze sie zurück." %}</p>
+  {% endif %}
+{% endblock %}

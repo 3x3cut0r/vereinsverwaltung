@@ -35,6 +35,17 @@ These are acceptance criteria, not test results. See the [T00 reference analysis
 - **A05:** `app_tests/test_rosters.py` covers `test_list_and_direct_urls_share_role_scope`, `test_department_search_and_counts_use_only_visible_departments`, `test_detail_search_counts_and_fields_are_scoped_to_one_department`, `test_open_session_rechecks_assignment_release_and_roles` and `test_rosters_are_read_only_uncached_and_have_no_export`. No T03 records or export functionality are needed.
 - **U01:** `tools/browser_smoke.py` checks the account, creation, registration and roster entry pages, rejection of an external signup address, keyboard order and layout at both widths. Successful confirmation, account changes and roster data scope use the Django test client.
 
+### T03 membership test mapping
+
+The following links map existing test cases to acceptance areas; they do not establish execution results or complete acceptance.
+
+- **M01:** `app_tests/test_member_lists.py::test_paginates_650_members_in_stable_number_and_name_order`.
+- **M02:** `app_tests/test_member_edits.py::test_admission_allocates_numbers_and_preserves_imported_member`; `app_tests/test_member_numbers.py` covers number allocation and concurrent admission cases.
+- **M03, M05:** `app_tests/test_member_history.py::test_department_exit_notice_confirmation_and_reentry`; other cases in the same file address corrections, overlapping periods and cancellation.
+- **M04:** `app_tests/test_member_lists.py` contains filter, empty-state and return-navigation cases. The matrix also requires checking that URLs contain no bank data.
+- **M06:** `app_tests/test_member_numbers.py` contains imported-number and note-field cases; `app_tests/test_member_edits.py` includes free-text and history preservation cases.
+- **A02, A03:** `app_tests/test_member_lists.py`, `app_tests/test_member_edits.py` and `app_tests/test_member_history.py` contain role, direct-access, revocation and write-access cases.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |
