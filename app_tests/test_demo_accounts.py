@@ -59,6 +59,86 @@ def assert_password_not_disclosed(password: str, *texts: str) -> None:
         pytest.fail("The demo password was disclosed")
 
 
+def bootstrap_demo_accounts() -> str:
+    password = token_urlsafe(24)
+    with patch(PASSWORD_READER, side_effect=[password, password]):
+        call_command("demo_accounts")
+    return password
+
+
+@pytest.mark.usefixtures("local_demo_db")
+def test_reset_password_changes_only_demo_logins(capsys: pytest.CaptureFixture[str]) -> None:
+    old_password = bootstrap_demo_accounts()
+    new_password = token_urlsafe(24)
+    unrelated = User.objects.create_user(username="unrelated", password=old_password)
+    User.objects.get(username="administrator@example.invalid").groups.add(
+        Group.objects.get(name="department")
+    )
+    unrelated_rows = User.objects.filter(pk=unrelated.pk)
+    unrelated_before = list(unrelated_rows.values())
+    before = demo_state()
+
+    with patch(PASSWORD_READER, side_effect=[new_password, new_password]) as read:
+        call_command("demo_accounts", "--reset-password")
+
+    assert read.call_count == 2
+    output = capsys.readouterr()
+    assert_password_not_disclosed(new_password, output.out, output.err)
+    assert list(unrelated_rows.values()) == unrelated_before
+    assert demo_state()[1:] == before[1:]
+    for role in ROLES:
+        username = f"{role}@example.invalid"
+        assert Client().login(username=username, password=new_password)
+        assert not Client().login(username=username, password=old_password)
+
+
+@pytest.mark.usefixtures("local_demo_db")
+@pytest.mark.parametrize("flag", ["is_active", "is_staff", "is_superuser"])
+def test_reset_password_rolls_back_for_unsafe_account(flag: str) -> None:
+    bootstrap_demo_accounts()
+    last = User.objects.latest("pk")
+    setattr(last, flag, flag != "is_active")
+    last.save(update_fields=[flag])
+    before = demo_state()
+    password = token_urlsafe(24)
+    with patch(PASSWORD_READER, side_effect=[password, password]), pytest.raises(CommandError):
+        call_command("demo_accounts", "--reset-password")
+    assert_demo_state_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db")
+@pytest.mark.parametrize("invalid", ["blank", "mismatch", "weak"])
+def test_reset_password_rejects_invalid_input_without_changes(invalid: str) -> None:
+    bootstrap_demo_accounts()
+    password = token_urlsafe(24)
+    answers = {"blank": ["", ""], "mismatch": [password, password + "!"], "weak": ["qZ4!"] * 2}
+    before = demo_state()
+
+    with patch(PASSWORD_READER, side_effect=answers[invalid]) as read, pytest.raises(CommandError):
+        call_command("demo_accounts", "--reset-password")
+
+    read.assert_called()
+    assert_demo_state_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db")
+@pytest.mark.parametrize("incomplete", [False, True], ids=["uninitialized", "incomplete"])
+def test_reset_password_does_not_bootstrap_missing_demo_logins(incomplete: bool) -> None:
+    if incomplete:
+        bootstrap_demo_accounts()
+        User.objects.get(username="administrator@example.invalid").delete()
+    before = demo_state()
+
+    with (
+        patch(PASSWORD_READER, side_effect=AssertionError("Unexpected password prompt")) as read,
+        pytest.raises(CommandError),
+    ):
+        call_command("demo_accounts", "--reset-password")
+
+    read.assert_not_called()
+    assert_demo_state_unchanged(before)
+
+
 @pytest.mark.usefixtures("local_demo_db")
 def test_demo_accounts_can_log_in_and_rerun_is_a_noop(
     capsys: pytest.CaptureFixture[str],
@@ -175,12 +255,15 @@ def test_demo_accounts_rejects_weak_password_and_rolls_back(
 
 
 @pytest.mark.parametrize("environment", ["ci", "dev", "prod"])
-def test_demo_accounts_rejects_nonlocal_before_database_access(environment: str) -> None:
+@pytest.mark.parametrize("args", [(), ("--reset-password",)], ids=["bootstrap", "reset"])
+def test_demo_accounts_rejects_nonlocal_before_database_access(
+    environment: str, args: tuple[str, ...]
+) -> None:
     # Without the db fixture, pytest-django fails on any database access.
     with (
         override_settings(ENVIRONMENT=environment),
         patch(PASSWORD_READER, side_effect=AssertionError("Unexpected password prompt")) as read,
         pytest.raises(CommandError),
     ):
-        call_command("demo_accounts")
+        call_command("demo_accounts", *args)
     read.assert_not_called()

@@ -3,7 +3,7 @@ BIN := .venv-tools/bin
 LOCAL := bash tools/local_compose.sh
 .DEFAULT_GOAL := setup
 
-.PHONY: dev dev-stop dev-reset test-app test-local-stack test-environments
+.PHONY: dev dev-stop dev-reset dev-password test-app test-local-stack test-environments
 
 dev:
 	$(LOCAL) up --build --wait --wait-timeout 120
@@ -15,6 +15,9 @@ dev-stop:
 
 dev-reset:
 	$(LOCAL) exec -T web python manage.py seed_local --reset
+
+dev-password:
+	$(LOCAL) exec web python manage.py demo_accounts --reset-password
 
 test-app:
 	$(LOCAL) exec -T web python manage.py check
