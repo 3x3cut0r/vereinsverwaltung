@@ -14,7 +14,7 @@ On macOS, start Docker Desktop first. If `docker` is missing from `PATH`, the pr
 
 Run `make dev` in an interactive terminal. On first setup per local database, enter a new shared demo password twice; input is hidden. Never use a real password or put it in a command or file. Subsequent starts leave the existing demo accounts and roster unchanged and do not prompt for a password.
 
-Sign in at `/` with one of these synthetic addresses; each account has exactly the named application role:
+Sign in at `/` with one of these synthetic addresses; each account starts with exactly the named application role. Reserve these addresses for demo use: the reset identifies accounts by login and email, not original database ID.
 
 | Login | Role |
 |---|---|
@@ -30,6 +30,8 @@ Sign in at `/` with one of these synthetic addresses; each account has exactly t
 Setup also creates the synthetic department `Demo Volleyball`, its roster person `Alex Example`, and assigns the department account as its head. The department is released to the board. These are read-only roster projections, not T03 membership records. Only `administrator` grants access to `/samples/`; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
 
 Setup is local only and leaves unrelated accounts unaffected. Partial or conflicting demo logins, or an already occupied demo department name on initial setup, stop setup rather than overwrite existing data. Inspect and resolve the conflict before retrying.
+
+To reset the shared password, rebuild with `make dev` after updating the code, then run `make dev-password` in an interactive terminal while the stack is running. Enter the new password twice (hidden). Only the initialized local demo accounts are updated, all or none. Missing, inactive, Django staff or superuser accounts in the demo set block the reset. Roles and other accounts stay unchanged. Sign back in after the reset.
 
 Manage accounts, roles, department assignments, activation and passwords at `/accounts/`. An administrator must create accounts for external addresses. New accounts use a trimmed, lowercase ASCII email address for login; it cannot be edited. For an address change, create a new account and perform a fresh access check. Account forms apply the configured password validators.
 

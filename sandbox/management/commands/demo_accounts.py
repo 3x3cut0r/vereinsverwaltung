@@ -2,6 +2,7 @@
 
 import sys
 import warnings
+from argparse import ArgumentParser
 from getpass import GetPassWarning, getpass
 from typing import Any
 
@@ -22,7 +23,7 @@ SETUP_MARKER = "sandbox:demo-accounts:v1"
 
 def read_password(prompt: str) -> str:
     if not sys.stdin.isatty():
-        raise CommandError("Run make dev in an interactive terminal to set the demo password.")
+        raise CommandError("Use an interactive terminal to set the demo password.")
     with warnings.catch_warnings():
         warnings.simplefilter("error", GetPassWarning)
         try:
@@ -31,8 +32,28 @@ def read_password(prompt: str) -> str:
             raise CommandError("Secure password input unavailable. Retry in a terminal.") from exc
 
 
+def confirmed_password() -> str:
+    password = read_password("New shared local demo password (do not reuse): ")
+    if not password.strip() or password != read_password("Confirm demo password: "):
+        raise CommandError("Empty or mismatched password. No changes made.")
+    return password
+
+
+def set_validated_password(user: User, password: str) -> None:
+    try:
+        validate_password(password, user)
+    except ValidationError as exc:
+        raise CommandError(" ".join(exc.messages)) from exc
+    user.set_password(password)
+
+
 class Command(BaseCommand):
     help = "Create one local demo login per club role on first start."
+
+    def add_arguments(self, parser: ArgumentParser) -> None:
+        parser.add_argument(
+            "--reset-password", action="store_true", help="Reset all local demo passwords."
+        )
 
     def handle(self, *args: Any, **options: Any) -> None:
         if settings.ENVIRONMENT != "local" or connection.settings_dict["NAME"] not in {
@@ -45,12 +66,14 @@ class Command(BaseCommand):
         matches = Q()
         for address in addresses.values():
             matches |= Q(username__iexact=address) | Q(email__iexact=address)
-        existing = list(User.objects.filter(matches).values_list("username", "email"))
+        existing = list(User.objects.filter(matches).order_by("pk"))
         initialized = Group.objects.filter(name=SETUP_MARKER).exists()
-        if existing or initialized:
+        if existing or initialized or options["reset_password"]:
             expected = sorted((email, email) for email in addresses.values())
-            if not initialized or sorted(existing) != expected:
+            if not initialized or sorted((u.username, u.email) for u in existing) != expected:
                 raise CommandError("Conflicting or incomplete demo logins. No accounts changed.")
+            if options["reset_password"]:
+                self.reset_passwords(matches, existing)
         else:
             if Department.objects.filter(name__iexact=DEPARTMENT).exists():
                 raise CommandError("Demo department name already in use. No accounts changed.")
@@ -60,10 +83,23 @@ class Command(BaseCommand):
         for role, address in addresses.items():
             self.stdout.write(f"  {address}  ({ROLES[role].label})")
 
+    def reset_passwords(self, matches: Q, existing: list[User]) -> None:
+        password = confirmed_password()
+        with transaction.atomic():
+            users = list(User.objects.select_for_update().filter(matches).order_by("pk"))
+            if users != existing or not Group.objects.filter(name=SETUP_MARKER).exists():
+                raise CommandError("Demo setup changed. No passwords reset.")
+            for user, original in zip(users, existing, strict=True):
+                if user.username != original.username or user.email != original.email:
+                    raise CommandError("Demo login changed. No passwords reset.")
+                if not user.is_active or user.is_staff or user.is_superuser:
+                    raise CommandError("Inactive or privileged demo login. No passwords reset.")
+                set_validated_password(user, password)
+                user.save(update_fields=["password"])
+        self.stdout.write("Local demo passwords updated. Sign in again.")
+
     def create_accounts(self, addresses: dict[str, str]) -> None:
-        password = read_password("New shared local demo password (do not reuse): ")
-        if not password.strip() or password != read_password("Confirm demo password: "):
-            raise CommandError("Empty or mismatched password. Run make dev again.")
+        password = confirmed_password()
         with transaction.atomic():
             Group.objects.create(name=SETUP_MARKER)
             department = Department.objects.create(name=DEPARTMENT, released_to_board=True)
@@ -71,11 +107,7 @@ class Command(BaseCommand):
             person.departments.add(department)
             for role, address in addresses.items():
                 user = User(username=address, email=address)
-                try:
-                    validate_password(password, user)
-                except ValidationError as exc:
-                    raise CommandError(" ".join(exc.messages)) from exc
-                user.set_password(password)
+                set_validated_password(user, password)
                 user.save()
                 group, _ = Group.objects.get_or_create(name=role)
                 user.groups.add(group)
