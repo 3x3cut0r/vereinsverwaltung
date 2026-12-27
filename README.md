@@ -15,9 +15,9 @@ T03 covers member lists, search, details and membership changes. Administrators 
 ## Start mit OpenCode
 
 1. ZIP inklusive versteckter Ordner im Repo-Root entpacken. OpenCode dort mit `opencode` starten. Ein eigenes Modell ist nicht vorgegeben.
-2. Im Build-Modus `/tsv-start` ausführen. Der Auftrag erlaubt nur Analyse und Dokumentation. Alternativ PROMPT.md als Nachricht einfügen. Für die Demo ist ein interaktiver Browser nötig. Webfetch allein reicht nicht. Vorgehen in docs/DEMO.md.
-3. Ergebnis in docs/DEMO.md und TASKS.md prüfen. Erst `/tsv-next` beauftragt Entwicklung für genau eine Aufgabe. Alternativ `/tsv-next T01`. Nach Kontextwechsel erneut aufrufen.
-4. Mit `/tsv-check` Tests und Änderungen prüfen. Die Befehle brauchen keine Erweiterung für die Projektsteuerung. Browserwerkzeuge werden separat bereitgestellt.
+2. Restart OpenCode after command changes. For T00 analysis and documentation only, run `/project-start` or paste `PROMPT.md`. The external demo requires an interactive browser; see [demo research](docs/DEMO.md).
+3. Review `docs/DEMO.md` and `TASKS.md`. Run `/project-next` for one ready task or specify its ID, for example `/project-next G02`.
+4. Run `/project-check` to review changes and tests without editing project files.
 
 ## Development and release plan
 

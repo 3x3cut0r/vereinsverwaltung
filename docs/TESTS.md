@@ -4,6 +4,8 @@ Jedes ausgelieferte Verhalten erhält automatisierte Tests einschließlich Fehle
 
 ## Generic club acceptance
 
+G01 covers the command and prompt subset of GC01 with `ProjectCommandsTest.test_project_commands_match_developer_instructions`. The broader core check remains scheduled for G14.
+
 Planned for G01–G15. Run both paths on the same build with separate disposable databases.
 
 - **GC01:** Check core identifiers, templates, settings and tooling for unexpected reference-club names. Allow documented examples, historical records, dedicated profiles and their tests. Do not flag tab-separated file formats.

@@ -28,9 +28,10 @@ Local Docker and disposable environment isolation checks passed. No remote appli
 
 27.12.2026: [Product decision](docs/ARCHITECTURE.md#one-club-per-installation) approved. Work in order; [acceptance cases](docs/TESTS.md#generic-club-acceptance) are planned, not test results.
 
-Planning verified: `git diff --check` passed. `make check` passed on retry after a timeout, including strict docs and browser checks. Next: G01.
+Planning verified: `git diff --check` passed. `make check` passed on retry after a timeout, including strict docs and browser checks.
 
-- [ ] **G01 · Product terminology** – Audit remaining club references in prompts, command names and developer instructions. Update callers together. GC01.
+- [x] **G01 · Product terminology** – Replaced club-specific commands and updated prompts and callers. GC01 (developer instructions only).
+  - 27.12.2026: `.venv-tools/bin/python -m unittest tests.test_project_commands` failed on missing `project-start`, then passed. `make check` passed. Restart OpenCode to load the commands; interactive invocation not tested. Next: G02.
 - [ ] **G02 · Documentation** – Separate general guides from reference workflows and preserve links. GC01.
 - [ ] **G03 · Deployment configuration** – Support neutral identifiers and configurable hosts without disconnecting existing storage. GC02.
 - [ ] **G04 · Upgrade** – Rehearse backup, migration and rollback before switching database, role, volume and stack defaults. GC02.
