@@ -29,6 +29,8 @@ See the [environment and release design](docs/ARCHITECTURE.md), [implementation 
 
 DEV image builds require `DEV_REVISION` (the full tested commit ID). Local development needs no revision setting.
 
+DEV and production require distinct `CLUB_DEV_HOST` and `CLUB_PROD_HOST` values and existing project-specific volumes. Check the [upgrade and isolation requirements](docs/DEVELOPMENT.md#remote-configuration-and-storage) before starting either stack.
+
 ## Documentation quickstart
 
 Start with the [member guide](docs/MEMBERS.md) for current features. The [reference examples](docs/index.md#reference-examples) document club policies and external workflow research separately.
