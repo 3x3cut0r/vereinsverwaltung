@@ -1,5 +1,7 @@
 # Fachliche Grundlage
 
+This document records reference policies and decisions, not a guide to implemented behavior. For implemented membership workflows, see the [membership guide](MEMBERS.md).
+
 **Scope decision (27.12.2026, project owner):** TSV Aschach provides reference cases. Its rates, dates, eligibility rules and import codes are not defaults for other clubs. Preserve the source and effective date when separating these cases from [general application behavior](ARCHITECTURE.md#one-club-per-installation). Never infer a missing financial rule from the demo.
 
 Quelle sind die [Beitrittsseite](https://www.tsv-aschach.de/mitglied-werden-neu/) und die Datei „Beitragsordnung TSV Aschach 2025.pdf“ vom 29.03.2025 im [Vereinsordner](https://drive.google.com/drive/folders/19C8NaNvjKsmgEOYXC9oAHCC1oSzHFVZz). Vor dem ersten echten Lauf den aktuellen Beschlussstand prüfen. Keine Beträge im Quellcode festschreiben.

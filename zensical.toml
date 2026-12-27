@@ -3,7 +3,12 @@ site_name = "Vereinsverwaltung"
 site_url = "https://3x3cut0r.github.io/vereinsverwaltung/"
 docs_dir = "docs"
 site_dir = "site"
-nav = ["index.md", "RULES.md", "ARCHITECTURE.md", "TESTS.md", "DEMO.md", "DEVELOPMENT.md", "GUIDELINES.md"]
+nav = [
+  "index.md",
+  { "Anleitungen" = ["MEMBERS.md"] },
+  { "Entwicklung" = ["DEVELOPMENT.md", "ARCHITECTURE.md", "GUIDELINES.md", "TESTS.md"] },
+  { "Praxisbeispiele" = ["RULES.md", "DEMO.md"] },
+]
 
 [project.theme]
 language = "de"

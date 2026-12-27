@@ -4,6 +4,8 @@ Jedes ausgelieferte Verhalten erhält automatisierte Tests einschließlich Fehle
 
 ## Generic club acceptance
 
+G02 covers guide and reference navigation, stable source paths and index links with `DocumentationTest.test_reference_pages_are_separate_and_reachable` (GC01).
+
 G01 covers the command and prompt subset of GC01 with `ProjectCommandsTest.test_project_commands_match_developer_instructions`. The broader core check remains scheduled for G14.
 
 Planned for G01–G15. Run both paths on the same build with separate disposable databases.

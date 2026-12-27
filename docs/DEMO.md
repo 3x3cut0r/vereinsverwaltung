@@ -1,5 +1,7 @@
 # Referenzanalyse von DFBnet Verein
 
+This document records external research, not application behavior. For implemented membership workflows, see the [membership guide](MEMBERS.md).
+
 Am 21.12.2026 zeigte die öffentliche [Demo](https://verein.dfbnet.org/login/99999995) den Testverein „SV Beispiel“, Version 9.5.4 vom 26.11.2026. Nur die Anmeldeseite wurde im Browser gesehen. Keine Innenansicht ist bisher live bestätigt.
 
 ## Durchführung in OpenCode
