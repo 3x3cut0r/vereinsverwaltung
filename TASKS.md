@@ -32,7 +32,8 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 
 - [x] **G01 · Product terminology** – Replaced club-specific commands and updated prompts and callers. GC01 (developer instructions only).
   - 27.12.2026: `.venv-tools/bin/python -m unittest tests.test_project_commands` failed on missing `project-start`, then passed. `make check` passed. Restart OpenCode to load the commands; interactive invocation not tested. Next: G02.
-- [ ] **G02 · Documentation** – Separate general guides from reference workflows and preserve links. GC01.
+- [x] **G02 · Documentation** – Separate the [member guide](docs/MEMBERS.md) from [reference workflows](docs/index.md#reference-examples) while preserving existing paths and headings. GC01.
+  - 27.12.2026: `.venv-tools/bin/python -m unittest tests.test_documentation` failed on the original flat navigation, then passed. `make docs` and `make check` passed. Published Pages navigation not checked. Next: G03.
 - [ ] **G03 · Deployment configuration** – Support neutral identifiers and configurable hosts without disconnecting existing storage. GC02.
 - [ ] **G04 · Upgrade** – Rehearse backup, migration and rollback before switching database, role, volume and stack defaults. GC02.
 - [ ] **G05 · Club profile** – Persist one profile and distinguish fresh, existing and configured installations. GC03.
