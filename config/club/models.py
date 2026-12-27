@@ -1,4 +1,5 @@
 from datetime import date
+from enum import StrEnum
 
 from django.contrib.auth.models import User
 from django.db import models
@@ -89,3 +90,43 @@ class MemberNote(models.Model):
         constraints = [
             models.UniqueConstraint(fields=["member", "field"], name="club_membernote_member_field")
         ]
+
+
+# Explicit whitespace ranges keep the check independent of the database locale.
+_NONBLANK_NAME = "[^\t-\r\x1c-\x20\x85\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000]"
+
+
+class ClubProfile(models.Model):
+    id: models.IntegerField[int, int] = models.IntegerField(primary_key=True, default=1)
+    name: models.CharField[str, str] = models.CharField(max_length=200, blank=True)
+    short_name: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
+    fresh_marker: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(pk=1), name="club_clubprofile_singleton"),
+            models.CheckConstraint(
+                condition=models.Q(fresh_marker=True, name="", short_name="")
+                | models.Q(
+                    fresh_marker=False, name__regex=_NONBLANK_NAME, short_name__regex=_NONBLANK_NAME
+                ),
+                name="club_clubprofile_valid_names",
+            ),
+        ]
+
+
+class InstallationState(StrEnum):
+    FRESH = "fresh"
+    EXISTING = "existing"
+    CONFIGURED = "configured"
+
+
+def installation_state() -> InstallationState:
+    profile = ClubProfile.objects.filter(pk=1).first()
+    if profile is None:
+        return InstallationState.EXISTING
+    if not profile.fresh_marker:
+        return InstallationState.CONFIGURED
+    if any(model.objects.exists() for model in (User, Person, Department, RosterPerson)):
+        return InstallationState.EXISTING
+    return InstallationState.FRESH

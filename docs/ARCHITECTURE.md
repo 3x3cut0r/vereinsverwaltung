@@ -15,6 +15,8 @@
 
 On a fresh installation, require operator authorization before creating the first administrator. Review the profile and administrator together, then complete setup once. An existing database without a profile is an upgrade, not an invitation to register. Preserve its accounts and records; require an authorized administrator to finish configuration.
 
+G05 is limited to a singleton `ClubProfile` with `name` and `short_name` and installation-state classification. Create a `fresh_marker=True` row only after one full initial Django migration, including auth, sessions, contenttypes and club through `0003`. It is fresh only while there are no accounts, people or departments. No row, including empty upgrades and partial installations, means existing; a named profile is configured. State never grants authorization. GC03 wizard concurrency and authorization belong to G07; profile display and logo belong to G06. These are not implemented. Rolling back the profile migration drops the profile table; back up first.
+
 LOCAL offers empty setup or an explicit demo import. Protected DEV may provision the demo explicitly. CI uses isolated fixtures. PROD allows only protected club setup and rejects demo operations, including command-line calls. The wizard and operator command share one atomic importer. Never reseed on ordinary restart.
 
 The environment names and access rules below describe the existing implementation until migrated. See [planned acceptance cases](TESTS.md#generic-club-acceptance).

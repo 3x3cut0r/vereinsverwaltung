@@ -42,7 +42,9 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
   - Direct `Project.rehearse_upgrade` runs passed for DEV and PROD (PROD retried after startup failure) before switching remote defaults to `club`. Next: `make check` with explicit legacy sources and default targets.
   - Review follow-up: added rollback on restore and migration errors, and require successful target shutdown before source restart. All 14 focused harness tests passed. An intermittent DEV run failure did not reproduce in isolation. Next: repeat the full suite.
   - Final `PYTHONUNBUFFERED=1 make check` passed: 96 repository tests, 387 application tests per profile, strict docs, browser smoke and both synthetic identity migrations and rollbacks. No live deployment or schema change. Next: G05.
-- [ ] **G05 · Club profile** – Persist one profile and distinguish fresh, existing and configured installations. GC03.
+- [x] **G05 · Club profile** – Persist one profile and distinguish fresh, existing and configured installations. GC03.
+  - 27.12.2026: `make test-environments` initially failed 17 new cases before the model and migration existed. Added singleton constraints, fresh-install detection and migration tests. Next: review and `make check`.
+  - `PYTHONUNBUFFERED=1 make check` passed including synthetic fresh, empty and populated upgrade checks, strict docs and browser smoke at 390/1440 px. Mapped the G05 tests in GC03 after review. State grants no access. Next: G06 branding; wizard authorization and concurrency remain G07.
 - [ ] **G06 · Branding** – Render the profile and validated optional logo with a neutral fallback. GC04.
 - [ ] **G07 · Setup wizard** – Protect first-admin creation, review and completion. GC03.
 - [ ] **G08 · Administration** – Allow authorized profile and logo changes after setup. GC04.
