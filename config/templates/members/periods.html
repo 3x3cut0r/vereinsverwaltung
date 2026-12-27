@@ -1,0 +1,59 @@
+{% load i18n %}
+<section aria-labelledby="membership-periods-heading">
+  <h2 id="membership-periods-heading">{% translate "Mitgliedschaftszeiträume" %}</h2>
+  {% if editable_history and periods and not form %}
+    {% with latest=periods|last %}
+      {% if latest.end %}
+        <p><a href="{{ action_url }}action=reentry">{% translate "Wiedereintritt erfassen" %}</a></p>
+      {% endif %}
+    {% endwith %}
+  {% endif %}
+
+  {% for period in periods|default:member.periods.all %}
+    <article>
+      <h3>{% translate "Mitgliedschaft seit" %} {{ period.start|date:"SHORT_DATE_FORMAT" }}</h3>
+      <dl>
+        <dt>{% translate "Eingang der Austrittsmitteilung" %}</dt>
+        <dd>{{ period.notice|date:"SHORT_DATE_FORMAT"|default:_("Nicht erfasst") }}</dd>
+        <dt>{% translate "Bestätigtes Vereinsende" %}</dt>
+        <dd>{{ period.end|date:"SHORT_DATE_FORMAT"|default:_("Nicht bestätigt") }}</dd>
+      </dl>
+      {% if period.pk in warnings %}
+        <p><strong>{% translate "Frist prüfen:" %}</strong> {% translate "Die Mitteilung oder der Abstand zum Jahresende muss geprüft werden. Es wird kein Austrittsdatum automatisch festgelegt." %}</p>
+      {% endif %}
+      {% if editable_history and not form %}
+        <ul>
+          <li><a href="{{ action_url }}action=correct-period&amp;period={{ period.pk }}">{% translate "Mitgliedschaftsdaten korrigieren" %}</a></li>
+          <li><a href="{{ action_url }}action=notice&amp;period={{ period.pk }}">{% translate "Austrittsmitteilung erfassen oder korrigieren" %}</a></li>
+          {% if not period.end %}
+            <li><a href="{{ action_url }}action=confirm-exit&amp;period={{ period.pk }}">{% translate "Vereinsaustritt bestätigen" %}</a></li>
+          {% endif %}
+          <li><a href="{{ action_url }}action=join-department&amp;period={{ period.pk }}">{% translate "Abteilungsbeitritt erfassen" %}</a></li>
+        </ul>
+      {% endif %}
+      <h4>{% translate "Abteilungen" %}</h4>
+      <ul>
+        {% for affiliation in period.affiliations.all %}
+          <li>
+            {{ affiliation.department.name }}:
+            {{ affiliation.start|date:"SHORT_DATE_FORMAT" }} –
+            {{ affiliation.end|date:"SHORT_DATE_FORMAT"|default:_("offen") }}
+            {% if affiliation.end and affiliation.end_at_club_exit %}
+              <span>({% translate "Endet mit der Mitgliedschaft" %})</span>
+            {% endif %}
+            {% if editable_history and not form %}
+              {% if not affiliation.end %}
+                <a href="{{ action_url }}action=exit-department&amp;period={{ period.pk }}&amp;affiliation={{ affiliation.pk }}">{% translate "Austritt erfassen" %}</a>
+              {% endif %}
+              <a href="{{ action_url }}action=correct-department&amp;period={{ period.pk }}&amp;affiliation={{ affiliation.pk }}">{% translate "Zeitraum korrigieren" %}</a>
+            {% endif %}
+          </li>
+        {% empty %}
+          <li>{% translate "Keine Abteilungen erfasst." %}</li>
+        {% endfor %}
+      </ul>
+    </article>
+  {% empty %}
+    <p>{% translate "Keine Mitgliedschaftszeiträume erfasst." %}</p>
+  {% endfor %}
+</section>

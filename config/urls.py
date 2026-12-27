@@ -1,7 +1,12 @@
+from pathlib import Path
+
 from django.conf import settings
+from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.views import LoginView, LogoutView
-from django.urls import path
-from django.urls.resolvers import URLPattern
+from django.http import FileResponse, HttpRequest
+from django.urls import include, path
+from django.urls.resolvers import URLPattern, URLResolver
+from django.views.decorators.http import require_safe
 
 from config import views
 from config.club import accounts, registration, rosters
@@ -9,7 +14,16 @@ from config.club import accounts, registration, rosters
 handler400 = views.bad_request
 handler500 = views.server_error
 
-urlpatterns: list[URLPattern] = [
+
+@login_not_required
+@require_safe
+def dirty_form_script(request: HttpRequest) -> FileResponse:
+    script = Path(__file__).with_name("static") / "dirty-form.js"
+    return FileResponse(script.open("rb"), content_type="text/javascript")
+
+
+urlpatterns: list[URLPattern | URLResolver] = [
+    path("static/dirty-form.js", dirty_form_script, name="dirty-form-script"),
     path("", LoginView.as_view(template_name="login.html"), name="login"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("overview/", views.overview, name="overview"),
@@ -22,6 +36,7 @@ urlpatterns: list[URLPattern] = [
     path("accounts/<int:pk>/password/", accounts.password, name="account_password"),
     path("rosters/", rosters.index, name="rosters"),
     path("rosters/<int:pk>/", rosters.detail, name="roster"),
+    path("members/", include("config.club.member_urls")),
 ]
 if settings.ENVIRONMENT != "prod":
     from sandbox.views import samples

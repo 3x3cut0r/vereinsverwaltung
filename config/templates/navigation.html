@@ -7,6 +7,9 @@
   {% if navigation.accounts %}
     <a href="{% url 'accounts' %}">{% translate "Konten" %}</a>
   {% endif %}
+  {% if navigation.members %}
+    <a href="{% url 'member-list' %}">{% translate "Mitglieder" %}</a>
+  {% endif %}
   {% if navigation.rosters %}
     <a href="{% url 'rosters' %}">{% translate "Abteilungslisten" %}</a>
   {% endif %}

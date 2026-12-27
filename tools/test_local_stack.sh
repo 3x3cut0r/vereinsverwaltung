@@ -66,10 +66,11 @@ if not re.fullmatch(r"[A-Za-z0-9_-]{43}\n?", credential):
     sys.exit(1)
 with transaction.atomic():
     group, _ = Group.objects.get_or_create(name="administrator")
+    membership, _ = Group.objects.get_or_create(name="membership")
     user = get_user_model().objects.create_user(
         username="smoke", password=credential.rstrip("\n"), is_staff=False, is_superuser=False
     )
-    user.groups.add(group)
+    user.groups.add(group, membership)
 ' >/dev/null 2>&1; then
         fail 'Could not create the disposable browser smoke user.'
     fi

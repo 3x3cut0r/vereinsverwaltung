@@ -4,6 +4,8 @@ Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sand
 
 T02 adds session login and role-scoped navigation. Bootstrap a local synthetic account as described in the [development guide](docs/DEVELOPMENT.md#local-synthetic-account), then manage accounts at `/accounts/`. T02a adds scoped, read-only roster projections, not the T03 membership model; see [access boundaries](docs/ARCHITECTURE.md#t02-access-boundaries). Use synthetic data only. Production self-signup is disabled pending mail authorization and delivery throttling.
 
+T03 covers member lists, search, details and membership changes. Administrators have read access and manage fields; membership users edit members. Restricted access requires both membership and treasurer roles. See the [T03 scope](docs/ARCHITECTURE.md#t03-membership-scope) and [test mapping](docs/TESTS.md#t03-membership-test-mapping).
+
 ## Start mit OpenCode
 
 1. ZIP inklusive versteckter Ordner im Repo-Root entpacken. OpenCode dort mit `opencode` starten. Ein eigenes Modell ist nicht vorgegeben.

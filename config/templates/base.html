@@ -38,6 +38,20 @@
       li { border-top: 1px solid #bbcec5; padding: .8rem 0; }
       code { margin-right: 1rem; }
       details { display: none; }
+      .member-record { border-inline-start: .25rem solid #10624f; padding-inline-start: 1rem; }
+      .member-record h1 { margin-bottom: .35rem; }
+      .member-record p { margin: 0; font-variant-numeric: tabular-nums; }
+      .member-section { margin-block: 2rem; }
+      .member-section h2 { font-size: 1.25rem; }
+      .member-notes dt { border-top: 1px solid #bbcec5; padding-top: .75rem; font-weight: 650; }
+      .member-notes dd { margin: .25rem 0 .75rem; white-space: pre-wrap; }
+      .member-form :is(select, textarea) {
+        width: 100%; min-width: 0; padding: .65rem .9rem; font: inherit;
+        border: 1px solid #54766b; border-radius: .3rem; background: white; color: inherit;
+      }
+      .member-form textarea { resize: vertical; }
+      .member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-block: 1.25rem; }
+      .member-actions a { display: inline-flex; align-items: center; min-height: 2.75rem; }
       @media (max-width: 46rem) {
         .layout { display: block; }
         aside { padding: 1rem 5%; }
@@ -46,7 +60,11 @@
         details { display: block; }
         summary { display: list-item; }
       }
+      @media (max-width: 30rem) {
+        .member-actions { flex-direction: column; align-items: stretch; }
+      }
     </style>
+    <script defer src="{% url 'dirty-form-script' %}"></script>
   </head>
   <body>
     {% if environment == "local" %}

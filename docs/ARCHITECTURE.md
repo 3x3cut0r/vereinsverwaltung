@@ -12,6 +12,10 @@ T02a account management is available at `/accounts/`; external addresses require
 
 The read-only roster projection in `config/club/models.py` is separate from accounts and is not the T03 membership model. Administrators and membership managers see all departments, board users only departments released to the board, and department heads only assigned departments. List, search and detail use that scope; roster exports are not provided. See the [access rules](RULES.md) and [synthetic local setup](DEVELOPMENT.md#local-synthetic-account).
 
+## T03 membership scope
+
+T03 covers member lists, search, details, admission, corrections, exits and department history, including member numbers and configurable note fields. Administrators have read access and manage fields; membership users edit members. Restricted access requires both membership and treasurer roles. The T02a roster projection remains separate from the T03 membership model.
+
 ## Environments
 
 | Environment | Purpose and revision | Isolation and access |

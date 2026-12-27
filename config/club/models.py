@@ -1,3 +1,5 @@
+from datetime import date
+
 from django.contrib.auth.models import User
 from django.db import models
 
@@ -29,3 +31,61 @@ class RosterPerson(models.Model):
     departments: models.ManyToManyField[Department, models.Model] = models.ManyToManyField(
         Department, related_name="people"
     )
+
+
+class Person(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    first_name: models.CharField[str, str] = models.CharField(max_length=100)
+    last_name: models.CharField[str, str] = models.CharField(max_length=100)
+
+
+class Member(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    number: models.CharField[str, str] = models.CharField(max_length=64, unique=True)
+    person: models.OneToOneField[Person, Person] = models.OneToOneField(
+        Person, on_delete=models.CASCADE
+    )
+    revision: models.PositiveBigIntegerField[int, int] = models.PositiveBigIntegerField(default=1)
+
+
+class Membership(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    member: models.ForeignKey[Member, Member] = models.ForeignKey(
+        Member, on_delete=models.CASCADE, related_name="periods"
+    )
+    start: models.DateField[date, date] = models.DateField()
+    notice: models.DateField[date | None, date | None] = models.DateField(null=True, blank=True)
+    end: models.DateField[date | None, date | None] = models.DateField(null=True, blank=True)
+
+
+class Affiliation(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    membership: models.ForeignKey[Membership, Membership] = models.ForeignKey(
+        Membership, on_delete=models.CASCADE, related_name="affiliations"
+    )
+    department: models.ForeignKey[Department, Department] = models.ForeignKey(
+        Department, on_delete=models.PROTECT
+    )
+    start: models.DateField[date, date] = models.DateField()
+    end: models.DateField[date | None, date | None] = models.DateField(null=True, blank=True)
+    end_at_club_exit: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+
+
+class NoteField(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    label: models.CharField[str, str] = models.CharField(max_length=100, unique=True)
+    restricted: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+
+
+class MemberNote(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    member: models.ForeignKey[Member, Member] = models.ForeignKey(Member, on_delete=models.CASCADE)
+    field: models.ForeignKey[NoteField, NoteField] = models.ForeignKey(
+        NoteField, on_delete=models.PROTECT
+    )
+    text: models.TextField[str, str] = models.TextField()
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["member", "field"], name="club_membernote_member_field")
+        ]

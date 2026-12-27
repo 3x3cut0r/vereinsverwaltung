@@ -1,0 +1,28 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Notizfelder" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Notizfelder" %}</h1>
+  <ul>
+    {% for definition in definitions %}
+      <li>
+        <strong>{{ definition.label }}</strong>
+        {% if definition.restricted %}({% translate "Zugriff eingeschränkt" %}){% endif %}
+      </li>
+    {% empty %}
+      <li>{% translate "Keine Notizfelder vorhanden." %}</li>
+    {% endfor %}
+  </ul>
+
+  <section class="member-section" aria-labelledby="member-field-title">
+    <h2 id="member-field-title">{% translate "Notizfeld hinzufügen" %}</h2>
+    <form class="member-form" method="post" data-dirty>
+      {% csrf_token %}
+      {{ form.as_div }}
+      <div class="member-actions">
+        <button type="submit">{% translate "Speichern" %}</button>
+        <a href="{% url 'member-list' %}{{ suffix }}" data-cancel>{% translate "Abbrechen" %}</a>
+      </div>
+    </form>
+  </section>
+{% endblock %}
