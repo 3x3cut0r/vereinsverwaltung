@@ -31,6 +31,8 @@ DEV image builds require `DEV_REVISION` (the full tested commit ID). Local devel
 
 DEV and production require distinct `CLUB_DEV_HOST` and `CLUB_PROD_HOST` values and existing project-specific volumes. Check the [upgrade and isolation requirements](docs/DEVELOPMENT.md#remote-configuration-and-storage) before starting either stack.
 
+Remote defaults use `club-dev` and `club-prod`; existing `tsv` installations need explicit compatibility settings. The backup, migration and rollback rehearsal uses synthetic data only and is not a live operation. See the [migration guidance](docs/DEVELOPMENT.md#remote-configuration-and-storage).
+
 ## Documentation quickstart
 
 Start with the [member guide](docs/MEMBERS.md) for current features. The [reference examples](docs/index.md#reference-examples) document club policies and external workflow research separately.

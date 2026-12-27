@@ -9,7 +9,7 @@ from django.core.exceptions import ImproperlyConfigured
 
 
 def deployment_prefix(name: str) -> str:
-    value = os.environ.get(name, "tsv")
+    value = os.environ.get(name, "club")
     if value == "pg" or not re.fullmatch(r"[a-z][a-z0-9]{0,30}", value):
         raise ImproperlyConfigured(f"Invalid {name}.")
     return value

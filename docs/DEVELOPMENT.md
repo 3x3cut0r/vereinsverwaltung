@@ -54,10 +54,14 @@ Changing environment or project identity can point at a different database or vo
 #### Remote configuration and storage
 
 - DEV and PROD must each receive the same pair `CLUB_DEV_HOST` and `CLUB_PROD_HOST`. Use distinct lowercase ASCII DNS names with at least two labels, a letters-only final label and no trailing dot. IP addresses, localhost, URLs and wildcards are not allowed. The internal redirect check does not verify the proxy: confirm HTTPS reaches the login page separately.
-- `CLUB_PROJECT_PREFIX` and `CLUB_DB_PREFIX` are independently optional and each defaults to `tsv`. Each must match `[a-z][a-z0-9]{0,30}` and must not equal `pg`. Set the Compose project explicitly with `-p prefix-env`; the database and role are `prefix_env`. For example, with both prefixes set to `club`, DEV uses `club-dev` and `club_dev`. Leave both unset for existing `tsv` stacks.
+- `CLUB_PROJECT_PREFIX` and `CLUB_DB_PREFIX` are independently optional and each defaults to `club`. Each must match `[a-z][a-z0-9]{0,30}` and must not equal `pg`. The remote Compose top-level `name` selects `prefix-env`; the database and role are `prefix_env`. With defaults, DEV uses `club-dev` and `club_dev`.
 - The external database and files volumes are named `${COMPOSE_PROJECT_NAME}_database` and `${COMPOSE_PROJECT_NAME}_files`; the socket volume remains unchanged. Never share volumes between environments or installations.
 
+Remote Compose defaults to `club-dev` or `club-prod`, with database and role `club_dev` or `club_prod`. Local and CI remain unchanged. For an existing `tsv` installation, explicitly set both `CLUB_PROJECT_PREFIX=tsv` and `CLUB_DB_PREFIX=tsv` and retain its original Compose project name. Any `-p` override must match that intended project name.
+
 For an existing installation, record its current project, database, role and volume identities and verify a recoverable backup before changing configuration. Keep the existing data mapped to the intended stack; stop if the expected volumes are missing rather than creating an empty installation. Provision a new installation with its own distinct identities and volumes. Rehearse upgrade and recovery on an isolated synthetic copy. If an upgrade fails, stop and restore the backup or return to the previous image only when its schema is compatible; never attach another stack's volumes as a shortcut.
+
+For GC02, rehearse backup, migration and rollback only on disposable populated synthetic stacks. Check record counts, ownership, storage and host isolation after recovery; refuse missing expected volumes. This rehearsal does not authorize or demonstrate operations on real installations or data.
 
 For disposable `tsv-check-...` DEV and production test projects, `make test-environments` runs migrations as a separate one-shot before starting Gunicorn. The runtime requires `migrate --check`; readiness checks database access and the HTTP redirect. A networkless Django runtime preflight must succeed before the database starts. The local nginx gateway removes its default route before listening and drops privileges; the web bridge is internal and PostgreSQL has no TCP network.
 

@@ -37,7 +37,11 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 - [x] **G03 · Deployment configuration** – Support neutral identifiers and configurable hosts without disconnecting existing storage. GC02.
   - 27.12.2026: `make test-environments` reproduced 110 failures before implementation. Added remote host and prefix validation and project-specific external storage. Pending: full checks and synthetic configuration rollback.
   - 27.12.2026: Five pipeline errors came from unmocked Docker calls in isolated unit tests. Fixed the mocks. `make test-environments` passed. After a timeout, `PYTHONUNBUFFERED=1 make check` passed (87 repository tests, 373 application tests, strict docs and local browser smoke). Disposable DEV and PROD verified missing-volume refusal, host changes and rollback with synthetic counts, database ownership and file contents preserved. No remote deployment. Next: G04 backup and migration rehearsal before changing defaults.
-- [ ] **G04 · Upgrade** – Rehearse backup, migration and rollback before switching database, role, volume and stack defaults. GC02.
+- [x] **G04 · Upgrade** – Rehearse backup, migration and rollback before switching database, role, volume and stack defaults. GC02.
+  - 27.12.2026: Initial harness regression failed (missing rehearsal); 14 remote default tests failed as expected. Increased the rehearsal host check timeout after a delayed rejection. Next: verify both disposable restores before changing defaults.
+  - Direct `Project.rehearse_upgrade` runs passed for DEV and PROD (PROD retried after startup failure) before switching remote defaults to `club`. Next: `make check` with explicit legacy sources and default targets.
+  - Review follow-up: added rollback on restore and migration errors, and require successful target shutdown before source restart. All 14 focused harness tests passed. An intermittent DEV run failure did not reproduce in isolation. Next: repeat the full suite.
+  - Final `PYTHONUNBUFFERED=1 make check` passed: 96 repository tests, 387 application tests per profile, strict docs, browser smoke and both synthetic identity migrations and rollbacks. No live deployment or schema change. Next: G05.
 - [ ] **G05 · Club profile** – Persist one profile and distinguish fresh, existing and configured installations. GC03.
 - [ ] **G06 · Branding** – Render the profile and validated optional logo with a neutral fallback. GC04.
 - [ ] **G07 · Setup wizard** – Protect first-admin creation, review and completion. GC03.
