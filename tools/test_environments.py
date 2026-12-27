@@ -20,6 +20,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 VARIANTS = ("local", "ci", "dev", "prod")
 FILES = ("compose.yaml", *(f"compose.{variant}.yaml" for variant in VARIANTS))
+SYNTHETIC_DEV_REVISION = "0123456789abcdef0123456789abcdef01234567"
 Model = dict[str, Any]
 
 
@@ -107,7 +108,6 @@ class Project:
         guard = services["preflight"]
         verify(guard.get("network_mode") == "none" and not guard.get("volumes"), "unsafe guard")
         verify(guard["environment"] == web["environment"], "inconsistent preflight settings")
-        verify(guard["build"]["target"] == "runtime", "wrong preflight image")
         verify(
             db["depends_on"]["preflight"]["condition"] == "service_completed_successfully",
             "database can start before preflight",
@@ -154,13 +154,30 @@ class Project:
         data, files = db_mounts.get("/var/lib/postgresql"), web_mounts.get("/app/files")
         verify(data and files and len({data, files, socket}) == 3, "volumes must be distinct")
         verify(data not in web_mounts.values() and files not in db_mounts.values(), "shared data")
-        build = web.get("build", {})
-        target = "local" if local or self.variant == "ci" else "runtime"
-        verify(build.get("target") == target, "wrong web build target")
-        verify(not web.get("image") and not db.get("build"), "unsafe build or image override")
-        verify(Path(build["context"]).resolve() == ROOT, "non-repository build context")
-        verify(set(build) <= {"context", "target", "dockerfile"}, "unexpected web build options")
-        verify(build.get("dockerfile", "Dockerfile") == "Dockerfile", "unexpected Dockerfile")
+        dev = self.variant == "dev"
+        guard_target = "dev" if dev else "runtime"
+        web_target = "local" if local or self.variant == "ci" else guard_target
+        verify(not db.get("build"), "unexpected database build")
+        for name, target in (("preflight", guard_target), ("web", web_target)):
+            service = services[name]
+            build = service.get("build", {})
+            allowed = {"context", "target", "dockerfile"}
+            if dev:
+                allowed.add("args")
+                verify(
+                    build.get("args") == {"DEV_REVISION": SYNTHETIC_DEV_REVISION},
+                    f"wrong {name} build arguments",
+                )
+            verify(set(build) <= allowed, f"unexpected {name} build options")
+            verify(not service.get("image"), f"unexpected {name} image override")
+            verify(build.get("target") == target, f"wrong {name} build target")
+            verify(Path(build["context"]).resolve() == ROOT, "non-repository build context")
+            verify(build.get("dockerfile", "Dockerfile") == "Dockerfile", "unexpected Dockerfile")
+            verify(
+                "DEV_REVISION" not in service["environment"]
+                and "DEV_REVISION" not in preview["services"][name]["environment"],
+                f"{name} must not override DEV_REVISION at runtime",
+            )
         safe_configs = {ROOT / "docker" / f for f in ("local/pg_hba.conf", "local/init.sql")}
         safe_configs.add(ROOT / "docker/init_runtime.sh")
         for config in model.get("configs", {}).values():
@@ -227,6 +244,11 @@ class Project:
                     "run", "--build", "--rm", "web", "python", "manage.py", "migrate", "--noinput"
                 )
             self.run("up", "--build", "--wait", "--wait-timeout", "120")
+            if self.variant == "dev":
+                revision_check = REVISION_PROBE.format(revision=SYNTHETIC_DEV_REVISION)
+                shell = ("python", "manage.py", "shell", "-c", revision_check)
+                self.run("run", "--no-deps", "--rm", "-T", "preflight", *shell)
+                self.run("exec", "-T", "web", *shell)
             self.run(*manage, "shell", "-c", PROBE.format(variant=self.variant))
             reset = self.run(*manage, "seed_local", "--reset", check=False)
             expected = rb"(?m)^(CommandError:|Unknown command: 'seed_local')"
@@ -271,6 +293,13 @@ with socket.socket() as probe:
         raise RuntimeError('Expected an unreachable isolated test network')
 """
 
+REVISION_PROBE = """\
+import os
+from django.conf import settings
+if os.environ.get('DEV_REVISION') != {revision!r} or settings.DEV_REVISION != {revision!r}:
+    raise RuntimeError('Unexpected DEV image revision')
+"""
+
 PROBE = """\
 from pathlib import Path
 from django.conf import settings
@@ -311,12 +340,25 @@ def main() -> None:
 
 
 def check_projects(env: dict[str, str], config_only: bool) -> None:
-    projects = [Project(variant, env) for variant in VARIANTS]
+    dev_env = env | {"DEV_REVISION": SYNTHETIC_DEV_REVISION}
+    projects = [Project(variant, dev_env if variant == "dev" else env) for variant in VARIANTS]
     for project in projects:
         project.validate()
         print(f"{project.variant}: configuration OK")
+    for revision in (None, ""):
+        invalid_env = dev_env.copy()
+        if revision is None:
+            del invalid_env["DEV_REVISION"]
+        else:
+            invalid_env["DEV_REVISION"] = revision
+        project = Project("dev", invalid_env)
+        result = project.run("config", "--quiet", check=False)
+        project.verify(
+            result.returncode and b"DEV_REVISION is required for DEV builds" in result.stderr,
+            "missing or empty DEV_REVISION was not rejected by Compose",
+        )
     if not config_only:
-        invalid = Project("dev", env | {"TSV_DEV_DJANGO_KEY": "invalid"})
+        invalid = Project("dev", dev_env | {"TSV_DEV_DJANGO_KEY": "invalid"})
         invalid.validate()
         invalid.reject_bad_secret()
         print("dev: invalid key rejected before database startup")

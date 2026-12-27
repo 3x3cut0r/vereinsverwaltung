@@ -19,7 +19,9 @@ The club selected Django, PostgreSQL and Docker Compose. Test new features local
 
 Run `make tools PYTHON=python3.14` to install the test tools. `make check` also needs Docker and Google Chrome stable. It builds disposable stacks, checks migrations and exercises the sandbox in a browser. Use `make check-repo` for a quick check without Docker; this is not full acceptance.
 
-See the [environment and release design](docs/ARCHITECTURE.md), [implementation plan](TASKS.md), [acceptance criteria](docs/TESTS.md), [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). The protected DEV proxy (T01c) and release rehearsal (T01d) remain planned.
+See the [environment and release design](docs/ARCHITECTURE.md), [implementation plan](TASKS.md), [acceptance criteria](docs/TESTS.md), [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). The [T01c runbook](docs/DEVELOPMENT.md#t01c-pr-and-release-runbook) separates local rehearsal from operator verification of branch protection and HTTPS DEV. The release rehearsal (T01d) remains planned.
+
+DEV image builds require `DEV_REVISION` (the full tested commit ID). Local development needs no revision setting.
 
 ## Documentation quickstart
 

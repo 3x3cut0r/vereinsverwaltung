@@ -1,6 +1,7 @@
-"""ENV02: exercise Django environment isolation without external services."""
+"""ENV02 and ENV03: exercise environment isolation and DEV revision reporting."""
 
 import os
+import re
 import runpy
 import secrets
 import sys
@@ -19,8 +20,9 @@ from django.core.exceptions import ImproperlyConfigured
 from django.core.handlers.wsgi import WSGIHandler
 from django.core.management import call_command, get_commands
 from django.core.management.base import CommandError
-from django.test import override_settings
+from django.test import Client, override_settings
 from django.urls import NoReverseMatch, Resolver404, resolve, reverse
+from django.utils.html import strip_tags
 
 PROJECTS = {"local": "tsv-local", "ci": "tsv-ci-123-1", "dev": "tsv-dev", "prod": "tsv-prod"}
 REMOTE_HOSTS = {
@@ -30,10 +32,14 @@ REMOTE_HOSTS = {
 SECRET_NAMES = ("django_key", "db_password")
 NONPROD = ("local", "ci", "dev")
 SETTINGS_PATH = Path(__file__).resolve().parents[1] / "config" / "settings.py"
+DEV_REVISIONS = ("0123456789abcdef0123" * 2, "fedcba9876543210" * 4)
 
 
 def environment_vars(environment: str) -> dict[str, str]:
-    return {"TSV_ENVIRONMENT": environment, "TSV_PROJECT": PROJECTS[environment]}
+    environ = {"TSV_ENVIRONMENT": environment, "TSV_PROJECT": PROJECTS[environment]}
+    if environment == "dev":
+        environ["DEV_REVISION"] = DEV_REVISIONS[0]
+    return environ
 
 
 def secret_path(environment: str, name: str) -> Path:
@@ -75,6 +81,52 @@ def test_environment_settings(environment: str, mounted_secrets: dict[Path, str]
     assert database["ENGINE"] == "django.db.backends.postgresql"
     assert database["NAME"] == database["USER"] == f"tsv_{environment}"
     assert Path(database["HOST"]).is_absolute() and "," not in database["HOST"]
+
+
+@pytest.mark.parametrize("revision", DEV_REVISIONS, ids=("40-hex", "64-hex"))
+def test_env03_dev_login_banner_shows_full_revision(client: Client, revision: str) -> None:
+    with override_settings(ENVIRONMENT="dev", DEV_REVISION=revision):
+        response = client.get("/", HTTP_HOST="localhost")
+    assert response.status_code == 200
+    header = re.search(r"<header\b[^>]*>(.*?)</header>", response.content.decode(), re.DOTALL)
+    assert header is not None
+    assert re.search(rf"\b{revision}\b", strip_tags(header[1]))
+
+
+@pytest.mark.parametrize("environment", ("local", "ci", "prod"))
+def test_env03_nondev_login_does_not_show_revision(client: Client, environment: str) -> None:
+    revision = DEV_REVISIONS[0]
+    with override_settings(ENVIRONMENT=environment, DEV_REVISION=revision):
+        response = client.get("/", HTTP_HOST="localhost")
+    assert response.status_code == 200
+    assert revision.encode() not in response.content
+
+
+@pytest.mark.parametrize(
+    "revision",
+    (None, "", "a" * 39, "a" * 41, "a" * 63, "a" * 65, "A" * 40, "g" * 40, "a" * 40 + "\n"),
+    ids=(
+        "missing",
+        "empty",
+        "39-hex",
+        "41-hex",
+        "63-hex",
+        "65-hex",
+        "uppercase",
+        "nonhex",
+        "newline",
+    ),
+)
+def test_env03_dev_settings_reject_invalid_revision(
+    revision: str | None, mounted_secrets: dict[Path, str]
+) -> None:
+    environ = environment_vars("dev")
+    if revision is None:
+        del environ["DEV_REVISION"]
+    else:
+        environ["DEV_REVISION"] = revision
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environ, mounted_secrets)
 
 
 def test_native_local_settings_allow_omitting_project() -> None:

@@ -116,6 +116,37 @@ The `commit-msg` hook and CI enforce the header format described in the [guideli
 
 **Known limits:** The required `ci-gate` check is defined in this repository, so a pull request can propose changes to the gate itself. Branch protection, required checks and review are the enforcement boundary; treat the workflow as detection, not as a standalone security control. Development dependencies in `requirements-dev.txt` are version-pinned but not hash-pinned; application dependencies use a separate uv lockfile.
 
+### T01c PR and release runbook
+
+**DEV build input:** For a candidate build, use a clean checkout of the CI-approved `develop` commit. Compare `git rev-parse HEAD` with the CI record and supply that full ID as `DEV_REVISION` to DEV Compose (preflight and web). Never override the image value at runtime. DEV rejects missing or malformed IDs (40 or 64 lowercase hexadecimal characters required). The banner reports build metadata, not proof of origin: compare it with the independent CI record and tested image digest. Disposable tests use a synthetic ID, never a release candidate.
+
+**Local synthetic rehearsal** (CI02, ENV03):
+
+1. Record `git rev-parse HEAD` and `git status --short --branch`. Disclose local differences; a dirty checkout is not proof of a released revision.
+2. Run `make test-local-stack` with disposable synthetic data. Record the browser results at 390 and 1440 px. The local banner identifies the sandbox, not the commit.
+3. Simulate stale evidence: compare a previous record (use `git rev-parse HEAD^` as a stand-in) with the full current ID. Reject a mismatch without changing branches. Do not copy the previous approval.
+4. Run `make check` for the current candidate. This repeats the browser smoke and exercises the CI gate with invalid sources and unsuccessful jobs. Recheck the ID and working tree afterwards; discard results if the candidate changed. Neither the local gate tests nor the checkout ID prove remote enforcement or the deployed revision.
+
+**External operator checks:** An authorized operator must verify CI02 server-side protection using the [administrator setup](#github-administrator-setup). Confirm that a direct push to `main` and a PR with a failing `ci-gate` are blocked. Separately, verify ENV03 on the isolated DEV host: HTTPS, isolated cookies, debug disabled, synthetic data and a banner matching the full candidate commit ID. Perform and record the affected browser acceptance against that revision. Stop on a mismatch or revision change and repeat acceptance against the new candidate; local rehearsal is not evidence of these external checks.
+
+Select a `develop` revision with green CI before DEV acceptance. A missing banner revision blocks acceptance just like a mismatch. After acceptance, open the same-repository `develop` to `main` PR and require green CI on its current merge result. After green `main` CI, compare the source tree to be released with the accepted candidate; if it differs, retest before release. Merging does not deploy the application. Image digest, backup, migration and rollback belong to the separate manual T01d release process; do not rehearse a live release.
+
+**Evidence template** (record outcomes, not secrets or real member data):
+
+```text
+Scope: local synthetic rehearsal / external operator check
+Candidate full commit ID:
+CI result and current PR merge result:
+Browser flows, environment and result:
+Mismatch or revision change and retest result:
+CI02 protection verification and result:
+ENV03 HTTPS, cookies, debug, synthetic data and banner verification:
+Operator, date and evidence reference:
+Open blockers and next action:
+```
+
+Leave external fields unverified until an authorized operator actually checks them.
+
 ## GitHub administrator setup
 
 These are manual configuration steps, not a statement that the settings are already active. Confirm that the repository's GitHub plan supports the required branch protection features for a private repository.
