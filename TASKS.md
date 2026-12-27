@@ -34,7 +34,9 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
   - 27.12.2026: `.venv-tools/bin/python -m unittest tests.test_project_commands` failed on missing `project-start`, then passed. `make check` passed. Restart OpenCode to load the commands; interactive invocation not tested. Next: G02.
 - [x] **G02 · Documentation** – Separate the [member guide](docs/MEMBERS.md) from [reference workflows](docs/index.md#reference-examples) while preserving existing paths and headings. GC01.
   - 27.12.2026: `.venv-tools/bin/python -m unittest tests.test_documentation` failed on the original flat navigation, then passed. `make docs` and `make check` passed. Published Pages navigation not checked. Next: G03.
-- [ ] **G03 · Deployment configuration** – Support neutral identifiers and configurable hosts without disconnecting existing storage. GC02.
+- [x] **G03 · Deployment configuration** – Support neutral identifiers and configurable hosts without disconnecting existing storage. GC02.
+  - 27.12.2026: `make test-environments` reproduced 110 failures before implementation. Added remote host and prefix validation and project-specific external storage. Pending: full checks and synthetic configuration rollback.
+  - 27.12.2026: Five pipeline errors came from unmocked Docker calls in isolated unit tests. Fixed the mocks. `make test-environments` passed. After a timeout, `PYTHONUNBUFFERED=1 make check` passed (87 repository tests, 373 application tests, strict docs and local browser smoke). Disposable DEV and PROD verified missing-volume refusal, host changes and rollback with synthetic counts, database ownership and file contents preserved. No remote deployment. Next: G04 backup and migration rehearsal before changing defaults.
 - [ ] **G04 · Upgrade** – Rehearse backup, migration and rollback before switching database, role, volume and stack defaults. GC02.
 - [ ] **G05 · Club profile** – Persist one profile and distinguish fresh, existing and configured installations. GC03.
 - [ ] **G06 · Branding** – Render the profile and validated optional logo with a neutral fallback. GC04.

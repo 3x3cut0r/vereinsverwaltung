@@ -42,6 +42,8 @@ T03 covers member lists, search, details, admission, corrections, exits and depa
 | Remote DEV (`tsv-dev`) | Test a green `develop` revision with synthetic data. Show `DEV` and the commit SHA in a persistent banner. | Proposed `https://dev.vereinsverwaltung.tsv-aschach.de` on an isolated test host. Restricted testers, separate accounts, no debug output. |
 | Production (`tsv-prod`) | Run an explicitly released, tested `main` image on the club VPS at `https://vereinsverwaltung.tsv-aschach.de`. | Only environment with live data. HTTPS reverse proxy, no debug or source mounts, independent backups and restricted operator access. |
 
+Remote project names in the table are compatibility defaults and URLs are reference examples. For DEV and production, use the [remote configuration](DEVELOPMENT.md#remote-configuration-and-storage): `<project-prefix>-dev` or `<project-prefix>-prod`, database and role `<db-prefix>_<env>`. Both prefixes default to `tsv`. The names below describe these defaults.
+
 ### One build definition, separate stacks
 
 - One [multi-stage Dockerfile](https://docs.docker.com/build/building/multi-stage/) shares the locked runtime dependencies. Development and test targets add their own tools. Remote DEV and production use the same minimal non-root runtime target. Keep secrets, local environments, examples, exports and database dumps out of the build context.

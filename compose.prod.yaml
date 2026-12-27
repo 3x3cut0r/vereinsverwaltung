@@ -3,13 +3,17 @@ services:
     environment: &prod
       TSV_ENVIRONMENT: prod
       TSV_PROD_STACK: "1"
+      CLUB_DEV_HOST: ${CLUB_DEV_HOST:?CLUB_DEV_HOST is required}
+      CLUB_PROD_HOST: ${CLUB_PROD_HOST:?CLUB_PROD_HOST is required}
+      CLUB_PROJECT_PREFIX: ${CLUB_PROJECT_PREFIX-tsv}
+      CLUB_DB_PREFIX: ${CLUB_DB_PREFIX-tsv}
     secrets: &prod_secrets [prod_django_key, prod_db_password]
   db:
     configs:
       - source: bootstrap
         target: /docker-entrypoint-initdb.d/init.sh
     environment:
-      POSTGRES_DB: tsv_prod
+      POSTGRES_DB: ${CLUB_DB_PREFIX-tsv}_prod
     secrets: [prod_db_password]
   web:
     environment: *prod
@@ -19,7 +23,7 @@ configs:
   access:
     content: |
       local all postgres peer
-      local tsv_prod tsv_prod scram-sha-256
+      local ${CLUB_DB_PREFIX-tsv}_prod ${CLUB_DB_PREFIX-tsv}_prod scram-sha-256
   bootstrap:
     file: ./docker/init_runtime.sh
 
@@ -28,3 +32,11 @@ secrets:
     environment: TSV_PROD_DJANGO_KEY
   prod_db_password:
     environment: TSV_PROD_DB_PASSWORD
+
+volumes:
+  database:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}_database
+  files:
+    external: true
+    name: ${COMPOSE_PROJECT_NAME}_files

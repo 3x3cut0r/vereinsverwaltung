@@ -7,12 +7,37 @@ from pathlib import Path
 
 from django.core.exceptions import ImproperlyConfigured
 
+
+def deployment_prefix(name: str) -> str:
+    value = os.environ.get(name, "tsv")
+    if value == "pg" or not re.fullmatch(r"[a-z][a-z0-9]{0,30}", value):
+        raise ImproperlyConfigured(f"Invalid {name}.")
+    return value
+
+
+def deployment_host(name: str) -> str:
+    host = os.environ.get(name, "")
+    labels = host.split(".")
+    if (
+        len(host) > 253
+        or len(labels) < 2
+        or labels[-1] == "localhost"
+        or not labels[-1].isalpha()
+        or not all(re.fullmatch(r"[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?", part) for part in labels)
+    ):
+        raise ImproperlyConfigured(f"Invalid {name}.")
+    return host
+
+
 ENVIRONMENT = os.environ.get("TSV_ENVIRONMENT", "")
+REMOTE = ENVIRONMENT in {"dev", "prod"}
+PROJECT_PREFIX = deployment_prefix("CLUB_PROJECT_PREFIX") if REMOTE else "tsv"
+DB_PREFIX = deployment_prefix("CLUB_DB_PREFIX") if REMOTE else "tsv"
 PROJECTS = {
     "local": r"tsv-local|tsv-smoke-[0-9]+-[0-9]+",
     "ci": r"tsv-ci-[0-9]+-[0-9]+",
-    "dev": "tsv-dev",
-    "prod": "tsv-prod",
+    "dev": f"{PROJECT_PREFIX}-dev",
+    "prod": f"{PROJECT_PREFIX}-prod",
 }
 PROJECT = os.environ.get("TSV_PROJECT", "tsv-local" if ENVIRONMENT == "local" else "")
 if ENVIRONMENT not in PROJECTS or not re.fullmatch(
@@ -51,18 +76,19 @@ def read_secret(name: str, minimum: int) -> str:
     return value
 
 
-REMOTE = ENVIRONMENT in {"dev", "prod"}
 SECRET_KEY = read_secret("django_key", 50) if REMOTE else secrets.token_urlsafe(64)
 DB_PASSWORD = read_secret("db_password", 32) if REMOTE else ""
 if SECRET_KEY == DB_PASSWORD:
     raise ImproperlyConfigured("Signing and database secrets must differ.")
 
 DEBUG = False
-HOST = (
-    "dev.vereinsverwaltung.tsv-aschach.de"
-    if ENVIRONMENT == "dev"
-    else "vereinsverwaltung.tsv-aschach.de"
-)
+HOST = "localhost"
+if REMOTE:
+    dev_host = deployment_host("CLUB_DEV_HOST")
+    prod_host = deployment_host("CLUB_PROD_HOST")
+    if dev_host == prod_host:
+        raise ImproperlyConfigured("DEV and production hosts must differ.")
+    HOST = dev_host if ENVIRONMENT == "dev" else prod_host
 ALLOWED_HOSTS = [HOST] if REMOTE else ["localhost", "127.0.0.1", "[::1]"]
 CSRF_TRUSTED_ORIGINS = [f"https://{HOST}"] if REMOTE else []
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT = REMOTE
@@ -111,8 +137,8 @@ TEMPLATES = [
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": f"tsv_{ENVIRONMENT}",
-        "USER": f"tsv_{ENVIRONMENT}",
+        "NAME": f"{DB_PREFIX}_{ENVIRONMENT}",
+        "USER": f"{DB_PREFIX}_{ENVIRONMENT}",
         "PASSWORD": DB_PASSWORD,
         "HOST": SOCKET_DIR,
         "PORT": "5432",

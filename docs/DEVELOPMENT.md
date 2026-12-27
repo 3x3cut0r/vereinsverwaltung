@@ -51,6 +51,14 @@ Each stack combines `compose.yaml` with exactly one environment override; see th
 
 Changing environment or project identity can point at a different database or volume; migrations can make rollback incompatible. For synthetic tests, verify the target and a recoverable backup before migration. On failure, stop and inspect the target; restore an isolated synthetic copy or return to a previous image only if its schema is compatible. Do not operate or reset real systems as part of these checks.
 
+#### Remote configuration and storage
+
+- DEV and PROD must each receive the same pair `CLUB_DEV_HOST` and `CLUB_PROD_HOST`. Use distinct lowercase ASCII DNS names with at least two labels, a letters-only final label and no trailing dot. IP addresses, localhost, URLs and wildcards are not allowed. The internal redirect check does not verify the proxy: confirm HTTPS reaches the login page separately.
+- `CLUB_PROJECT_PREFIX` and `CLUB_DB_PREFIX` are independently optional and each defaults to `tsv`. Each must match `[a-z][a-z0-9]{0,30}` and must not equal `pg`. Set the Compose project explicitly with `-p prefix-env`; the database and role are `prefix_env`. For example, with both prefixes set to `club`, DEV uses `club-dev` and `club_dev`. Leave both unset for existing `tsv` stacks.
+- The external database and files volumes are named `${COMPOSE_PROJECT_NAME}_database` and `${COMPOSE_PROJECT_NAME}_files`; the socket volume remains unchanged. Never share volumes between environments or installations.
+
+For an existing installation, record its current project, database, role and volume identities and verify a recoverable backup before changing configuration. Keep the existing data mapped to the intended stack; stop if the expected volumes are missing rather than creating an empty installation. Provision a new installation with its own distinct identities and volumes. Rehearse upgrade and recovery on an isolated synthetic copy. If an upgrade fails, stop and restore the backup or return to the previous image only when its schema is compatible; never attach another stack's volumes as a shortcut.
+
 For disposable `tsv-check-...` DEV and production test projects, `make test-environments` runs migrations as a separate one-shot before starting Gunicorn. The runtime requires `migrate --check`; readiness checks database access and the HTTP redirect. A networkless Django runtime preflight must succeed before the database starts. The local nginx gateway removes its default route before listening and drops privileges; the web bridge is internal and PostgreSQL has no TCP network.
 
 The following separate setup is for repository developer tools, not for starting the application:

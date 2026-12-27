@@ -1,4 +1,4 @@
-"""ENV02 and ENV03: exercise environment isolation and DEV revision reporting."""
+"""Exercise environment isolation, DEV revision reporting, and remote configuration."""
 
 import os
 import re
@@ -26,8 +26,8 @@ from django.utils.html import strip_tags
 
 PROJECTS = {"local": "tsv-local", "ci": "tsv-ci-123-1", "dev": "tsv-dev", "prod": "tsv-prod"}
 REMOTE_HOSTS = {
-    "dev": "dev.vereinsverwaltung.tsv-aschach.de",
-    "prod": "vereinsverwaltung.tsv-aschach.de",
+    "dev": "club-dev.example.invalid",
+    "prod": "club-prod.example.invalid",
 }
 SECRET_NAMES = ("django_key", "db_password")
 NONPROD = ("local", "ci", "dev")
@@ -37,6 +37,8 @@ DEV_REVISIONS = ("0123456789abcdef0123" * 2, "fedcba9876543210" * 4)
 
 def environment_vars(environment: str) -> dict[str, str]:
     environ = {"TSV_ENVIRONMENT": environment, "TSV_PROJECT": PROJECTS[environment]}
+    if environment in REMOTE_HOSTS:
+        environ.update(CLUB_DEV_HOST=REMOTE_HOSTS["dev"], CLUB_PROD_HOST=REMOTE_HOSTS["prod"])
     if environment == "dev":
         environ["DEV_REVISION"] = DEV_REVISIONS[0]
     return environ
@@ -81,6 +83,9 @@ def test_environment_settings(environment: str, mounted_secrets: dict[Path, str]
     assert database["ENGINE"] == "django.db.backends.postgresql"
     assert database["NAME"] == database["USER"] == f"tsv_{environment}"
     assert Path(database["HOST"]).is_absolute() and "," not in database["HOST"]
+    if environment in ("local", "ci"):
+        assert set(config["ALLOWED_HOSTS"]) == {"localhost", "127.0.0.1", "[::1]"}
+        assert not config["CSRF_TRUSTED_ORIGINS"]
 
 
 @pytest.mark.parametrize("revision", DEV_REVISIONS, ids=("40-hex", "64-hex"))
@@ -158,7 +163,9 @@ def test_ephemeral_signing_key_does_not_need_mounted_secrets(environment: str) -
 
 
 @pytest.mark.parametrize(("environment", "host"), REMOTE_HOSTS.items())
-def test_remote_settings(environment: str, host: str, mounted_secrets: dict[Path, str]) -> None:
+def test_g03_remote_settings_use_configured_host(
+    environment: str, host: str, mounted_secrets: dict[Path, str]
+) -> None:
     config = load_settings(environment_vars(environment), mounted_secrets)
     assert config["SECRET_KEY"] == mounted_secrets[secret_path(environment, "django_key")]
     assert (
@@ -170,6 +177,126 @@ def test_remote_settings(environment: str, host: str, mounted_secrets: dict[Path
     for cookie in ("SESSION", "CSRF"):
         assert config[f"{cookie}_COOKIE_SECURE"] is True
         assert config.get(f"{cookie}_COOKIE_DOMAIN") is None
+
+
+@pytest.mark.parametrize("environment", REMOTE_HOSTS)
+@pytest.mark.parametrize("name", ("CLUB_DEV_HOST", "CLUB_PROD_HOST"))
+@pytest.mark.parametrize(
+    "host",
+    (
+        None,
+        "",
+        "Club.example.invalid",
+        "localhost",
+        "club",
+        "192.0.2.1",
+        "2001:db8::1",
+        "https://club.example.invalid",
+        "club.example.invalid:443",
+        "*.example.invalid",
+        ".example.invalid",
+        "club..example.invalid",
+        "-club.example.invalid",
+        "club_.example.invalid",
+        f"{'a' * 64}.example.invalid",
+        "club.example.invalid\n",
+    ),
+)
+def test_g03_remote_settings_require_two_valid_hosts(
+    environment: str, name: str, host: str | None, mounted_secrets: dict[Path, str]
+) -> None:
+    environ = environment_vars(environment)
+    if host is None:
+        del environ[name]
+    else:
+        environ[name] = host
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environ, mounted_secrets)
+
+
+@pytest.mark.parametrize("environment", REMOTE_HOSTS)
+def test_g03_remote_settings_reject_shared_host(
+    environment: str, mounted_secrets: dict[Path, str]
+) -> None:
+    environ = environment_vars(environment) | {"CLUB_PROD_HOST": REMOTE_HOSTS["dev"]}
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environ, mounted_secrets)
+
+
+@pytest.mark.parametrize("environment", REMOTE_HOSTS)
+@pytest.mark.parametrize(
+    ("project_prefix", "db_prefix"),
+    (("c", None), (None, "d"), ("c" + "1" * 30, "d" + "2" * 30)),
+    ids=("project-only", "db-only", "both-at-max-length"),
+)
+def test_g03_remote_prefixes_default_independently(
+    environment: str,
+    project_prefix: str | None,
+    db_prefix: str | None,
+    mounted_secrets: dict[Path, str],
+) -> None:
+    environ = environment_vars(environment) | {
+        "TSV_PROJECT": f"{project_prefix or 'tsv'}-{environment}",
+    }
+    if project_prefix is not None:
+        environ["CLUB_PROJECT_PREFIX"] = project_prefix
+    if db_prefix is not None:
+        environ["CLUB_DB_PREFIX"] = db_prefix
+    database = load_settings(environ, mounted_secrets)["DATABASES"]["default"]
+    assert database["NAME"] == database["USER"] == f"{db_prefix or 'tsv'}_{environment}"
+
+
+@pytest.mark.parametrize("environment", REMOTE_HOSTS)
+@pytest.mark.parametrize("name", ("CLUB_PROJECT_PREFIX", "CLUB_DB_PREFIX"))
+@pytest.mark.parametrize(
+    "prefix", ("", "pg", "Club", "1club", "club-name", "club_name", "a" * 32, "club\n")
+)
+def test_g03_remote_settings_reject_invalid_prefix(
+    environment: str, name: str, prefix: str, mounted_secrets: dict[Path, str]
+) -> None:
+    environ = environment_vars(environment) | {
+        "TSV_PROJECT": f"tsv-check-{environment}-123",
+        name: prefix,
+    }
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environ, mounted_secrets)
+
+
+@pytest.mark.parametrize("environment", REMOTE_HOSTS)
+def test_g03_disposable_project_keeps_configured_database_identity(
+    environment: str, mounted_secrets: dict[Path, str]
+) -> None:
+    environ = environment_vars(environment) | {
+        "CLUB_PROJECT_PREFIX": "club",
+        "CLUB_DB_PREFIX": "data",
+        "TSV_PROJECT": f"tsv-check-{environment}-123",
+    }
+    database = load_settings(environ, mounted_secrets)["DATABASES"]["default"]
+    assert database["NAME"] == database["USER"] == f"data_{environment}"
+
+
+@pytest.mark.parametrize(("environment", "other"), (("dev", "prod"), ("prod", "dev")))
+@pytest.mark.parametrize(
+    "project_pattern",
+    (
+        "tsv-{env}",
+        "data-{env}",
+        "club-{other}",
+        "club-check-{env}-123",
+        "tsv-check-{other}-123",
+        "tsv-check-{env}-abc",
+    ),
+)
+def test_g03_remote_settings_reject_mismatched_project(
+    environment: str, other: str, project_pattern: str, mounted_secrets: dict[Path, str]
+) -> None:
+    environ = environment_vars(environment) | {
+        "CLUB_PROJECT_PREFIX": "club",
+        "CLUB_DB_PREFIX": "data",
+        "TSV_PROJECT": project_pattern.format(env=environment, other=other),
+    }
+    with pytest.raises(ImproperlyConfigured):
+        load_settings(environ, mounted_secrets)
 
 
 @pytest.mark.parametrize("environment", REMOTE_HOSTS)
@@ -221,8 +348,14 @@ def test_reject_invalid_environment_or_project(
 ) -> None:
     environ = {}
     if environment is not None:
-        environ["TSV_ENVIRONMENT"] = environment
-    if project is not None:
+        environ = (
+            environment_vars(environment)
+            if environment in PROJECTS
+            else {"TSV_ENVIRONMENT": environment}
+        )
+    if project is None:
+        environ.pop("TSV_PROJECT", None)
+    else:
         environ["TSV_PROJECT"] = project
     with pytest.raises(ImproperlyConfigured):
         load_settings(environ, mounted_secrets)
