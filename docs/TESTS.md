@@ -2,6 +2,19 @@
 
 Jedes ausgelieferte Verhalten erhält automatisierte Tests einschließlich Fehlerpfaden. Diese Liste ist die Mindestabnahme. Ergänze bei jedem neuen Feld, Filter, Recht, Fehler und bei jeder Änderung passende Tests. Dokumentiere je ID die tatsächlichen Testnamen. Keine Testausführung gegen DFBnet, Bank, Produktivsystem oder reale Mitgliederdaten.
 
+## Generic club acceptance
+
+Planned for G01–G15. Run both paths on the same build with separate disposable databases.
+
+- **GC01:** Check core identifiers, templates, settings and tooling for unexpected reference-club names. Allow documented examples, historical records, dedicated profiles and their tests. Do not flag tab-separated file formats.
+- **GC02:** Upgrade a populated synthetic stack and rehearse rollback. Verify record counts, ownership, storage and host isolation. A missing expected volume must not silently start a blank installation.
+- **GC03:** Set up a fictional music club without source edits. Reject unauthorized, concurrent and repeated completion. A failed setup leaves no partial administrator. An upgrade never opens first-admin registration.
+- **GC04:** Verify neutral fallback, valid logo, rejected invalid uploads and administrator-only changes. Rename and restart: titles, navigation and logo persist, storage and memberships remain unchanged.
+- **GC05:** Registration starts disabled. Under an explicitly enabled test policy, accept only the configured domain, reject lookalikes and check the club name in captured mail. Keep production signup blocked.
+- **GC06:** Load the reference package on the second installation. Verify synthetic memberships and a visible demo indicator. Reject incompatible packages, duplicate imports and non-demo resets. Inject a mid-import failure and verify rollback. No external delivery.
+- **GC07:** Verify LOCAL choice, explicit protected DEV provisioning and isolated CI fixtures. Reject demo import and reset through both UI and command in simulated PROD. Restart neither reseeds nor resets accounts.
+- **GC08:** Verify the music club has no reference departments, fee rules or import mappings. Require explicit configuration for club-specific policy; unresolved financial cases remain blocked.
+
 ## Prüfungen ab T01
 
 Lokale und GitHub-Actions-Prüfungen mit identischen Befehlen über Make-Targets für Lint, Typprüfung, Migrationen, Unit-, PostgreSQL-Integrations- und Playwright-Tests sowie einen Gesamtcheck. pytest, pytest-django und Branch-Coverage mit Bericht fehlender Zweige. Ziel für Beitragsrechnung, Freigabe und XML sind 100 % Anweisungs- und Zweigabdeckung. Zusätzlich fachliche Assertions gegen unabhängige Erwartungswerte. Tests mit fester Uhr, isolierter Datenbank und synthetischen Daten. CI auf Push und Pull Requests einschließlich Dependabot ohne Produktionssecrets. Keine externen Zugriffe während der Fachtests.

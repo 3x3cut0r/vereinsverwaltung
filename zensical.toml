@@ -1,5 +1,5 @@
 [project]
-site_name = "TSV Aschach 1946 e. V."
+site_name = "Vereinsverwaltung"
 site_url = "https://3x3cut0r.github.io/vereinsverwaltung/"
 docs_dir = "docs"
 site_dir = "site"

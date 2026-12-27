@@ -2,6 +2,23 @@
 
 **Decision, 22.12.2026:** Use one modular Django application, PostgreSQL, uv, Django Templates, locally served HTMX and CSS. Use Docker Compose on the club's VPS. No Node build required. T01 provides a sandbox foundation with Python 3.14.11, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies; see the [development guide](DEVELOPMENT.md). The sandbox is not a membership model. CI automation (T01b), the protected DEV proxy (T01c) and releases (T01d) remain planned.
 
+## One club per installation
+
+**Decision (27.12.2026):** Each installation manages one club. Other clubs run the same application with their own database and configuration. There is no tenant selector. The following is the target for G01–G15, not the current startup behavior.
+
+| Owner | Responsibility |
+| --- | --- |
+| Operator | Configure hosts, trusted origins, database and storage independently of the club name. Preserve environment isolation. |
+| Club administrator | Manage one persistent profile (name, short name, optional logo), registration policy and, as features ship, fee schedules and other club rules. |
+| Application | Enforce permissions and validation. Render the profile in navigation, titles and mail, with neutral branding before setup. |
+| Reference package | Supply versioned synthetic examples for TSV Aschach. Keep legacy file mappings separate from demo provisioning. |
+
+On a fresh installation, require operator authorization before creating the first administrator. Review the profile and administrator together, then complete setup once. An existing database without a profile is an upgrade, not an invitation to register. Preserve its accounts and records; require an authorized administrator to finish configuration.
+
+LOCAL offers empty setup or an explicit demo import. Protected DEV may provision the demo explicitly. CI uses isolated fixtures. PROD allows only protected club setup and rejects demo operations, including command-line calls. The wizard and operator command share one atomic importer. Never reseed on ordinary restart.
+
+The environment names and access rules below describe the existing implementation until migrated. See [planned acceptance cases](TESTS.md#generic-club-acceptance).
+
 ## T02 access boundaries
 
 T02 adds session authentication to the sandbox foundation, not a membership application. Active users receive roles through Django groups. `/overview/` lists and filters only their own recognised roles; direct requests for unassigned or unknown role details return 404. The non-production `/samples/` view requires `view_samples`, granted only by `administrator`.
