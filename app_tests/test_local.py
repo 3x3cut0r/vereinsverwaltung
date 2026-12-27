@@ -50,7 +50,7 @@ def test_sandbox_start_page(client: Client, sandbox_environment: str) -> None:
     response = client.get("/samples/")
     assert response.status_code == 200
     assert b"DEV" in response.content
-    assert b"TSV Aschach" in response.content
+    assert b"TSV Aschach" not in response.content
     assert Sample.objects.count() == 3
     for row in Sample.objects.all():
         assert row.label.encode() in response.content
@@ -95,7 +95,9 @@ def test_seed_refuses_non_local_target() -> None:
 
 
 def test_untrusted_host_is_rejected(client: Client) -> None:
-    assert client.get("/", HTTP_HOST="not-local.invalid").status_code == 400
+    response = client.get("/", HTTP_HOST="not-local.invalid")
+    assert response.status_code == 400
+    assert b"Anfrage" in response.content
 
 
 @pytest.mark.parametrize(

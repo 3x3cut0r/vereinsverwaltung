@@ -45,7 +45,9 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 - [x] **G05 · Club profile** – Persist one profile and distinguish fresh, existing and configured installations. GC03.
   - 27.12.2026: `make test-environments` initially failed 17 new cases before the model and migration existed. Added singleton constraints, fresh-install detection and migration tests. Next: review and `make check`.
   - `PYTHONUNBUFFERED=1 make check` passed including synthetic fresh, empty and populated upgrade checks, strict docs and browser smoke at 390/1440 px. Mapped the G05 tests in GC03 after review. State grants no access. Next: G06 branding; wizard authorization and concurrency remain G07.
-- [ ] **G06 · Branding** – Render the profile and validated optional logo with a neutral fallback. GC04.
+- [x] **G06 · Branding** – Render the profile and validated optional logo with a neutral fallback. GC04.
+  - 28.12.2026: `make test-environments` reproduced six branding failures. Added profile rendering, administrator-only internal logo writes and a disposable restart check. Fixed two test typing errors from `make check`; pending full verification.
+  - Fixed historical migration tests and database access during error rendering. `PYTHONUNBUFFERED=1 make check` passed: 97 repository tests, 438 application tests per profile, disposable restart and rollback, strict docs and browser smoke at 390/1440 px. Track Pillow advisory GHSA-rr9w-vmjp-9cg9 (ImageMath is not used). Next: G07. Profile editing UI remains G08.
 - [ ] **G07 · Setup wizard** – Protect first-admin creation, review and completion. GC03.
 - [ ] **G08 · Administration** – Allow authorized profile and logo changes after setup. GC04.
 - [ ] **G09 · Registration** – Configure allowed domains and derive mail text from the profile. Preserve production signup restrictions. GC05.

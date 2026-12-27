@@ -101,6 +101,7 @@ class ClubProfile(models.Model):
     name: models.CharField[str, str] = models.CharField(max_length=200, blank=True)
     short_name: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
     fresh_marker: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+    logo_png: models.BinaryField[bytes, bytes] = models.BinaryField(default=bytes, blank=True)
 
     class Meta:
         constraints = [
@@ -111,6 +112,10 @@ class ClubProfile(models.Model):
                     fresh_marker=False, name__regex=_NONBLANK_NAME, short_name__regex=_NONBLANK_NAME
                 ),
                 name="club_clubprofile_valid_names",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(fresh_marker=False) | models.Q(logo_png=b""),
+                name="club_clubprofile_no_marker_logo",
             ),
         ]
 

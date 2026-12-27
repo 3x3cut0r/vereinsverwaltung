@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% load i18n %}
+{% block document_title %}{{ club_branding.name|default:default_club_name }}{% endblock %}
 {% block content %}
-  <h1>{% translate "Vereinsverwaltung" %}</h1>
+  <h1>{{ club_branding.name|default:default_club_name }}</h1>
   <form class="login" method="post" action="{% url 'login' %}">
     {% csrf_token %}
     {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}

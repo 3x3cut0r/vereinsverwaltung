@@ -1,5 +1,6 @@
 """Exercise the club profile and distinguish fresh installs from upgrades."""
 
+from base64 import b64decode
 from datetime import date
 
 import pytest
@@ -26,6 +27,7 @@ pytestmark = pytest.mark.django_db
 
 OLD_MIGRATION = "0002_members"
 PROFILE_MIGRATION = "0003_club_profile"
+LOGO_MIGRATION = "0004_logo"
 MUSIC_CLUB = "Musikverein Morgenklang"
 SHORT_NAME = "MVM"
 
@@ -39,10 +41,14 @@ def isolated_migration_db(db: None) -> None:
     assert connection.in_atomic_block
 
 
+def migrate_to_historical_club_schema(migration: str) -> Apps:
+    call_command("migrate", "club", migration, interactive=False, verbosity=0)
+    return MigrationExecutor(connection).loader.project_state([("club", migration)]).apps
+
+
 @pytest.fixture
 def previous_club_schema(isolated_migration_db: None) -> Apps:
-    call_command("migrate", "club", OLD_MIGRATION, interactive=False, verbosity=0)
-    return MigrationExecutor(connection).loader.project_state([("club", OLD_MIGRATION)]).apps
+    return migrate_to_historical_club_schema(OLD_MIGRATION)
 
 
 def assert_no_club_activity() -> None:
@@ -179,7 +185,10 @@ def test_empty_upgrade_is_existing(previous_club_schema: Apps) -> None:
     for model in ("Person", "Member", "Department"):
         assert not previous_club_schema.get_model("club", model)._default_manager.exists()
 
-    call_command("migrate", "club", PROFILE_MIGRATION, interactive=False, verbosity=0)
+    profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
+    assert not profile_schema.get_model("club", "ClubProfile")._default_manager.exists()
+
+    call_command("migrate", "club", LOGO_MIGRATION, interactive=False, verbosity=0)
 
     assert_no_club_activity()
     assert not ClubProfile.objects.exists()
@@ -205,7 +214,10 @@ def test_populated_upgrade_preserves_account_and_club_records(previous_club_sche
         membership_id=membership.pk, department_id=department.pk, start=joined
     )
 
-    call_command("migrate", "club", PROFILE_MIGRATION, interactive=False, verbosity=0)
+    profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
+    assert not profile_schema.get_model("club", "ClubProfile")._default_manager.exists()
+
+    call_command("migrate", "club", LOGO_MIGRATION, interactive=False, verbosity=0)
 
     assert list(User.objects.values_list("pk", "username", "email")) == [
         (user.pk, "upgrade-account", "upgrade@example.invalid"),
@@ -227,3 +239,31 @@ def test_populated_upgrade_preserves_account_and_club_records(previous_club_sche
     ]
     assert not ClubProfile.objects.exists()
     assert installation_state() is InstallationState.EXISTING
+
+
+def test_reversing_logo_migration_preserves_profile_names(isolated_migration_db: None) -> None:
+    call_command("migrate", "club", LOGO_MIGRATION, interactive=False, verbosity=0)
+    # A synthetic 1×1 navy PNG.
+    logo_png = b64decode(
+        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGgAAACEAIHJde6SAAAAAElFTkSuQmCC"
+    )
+    ClubProfile.objects.update_or_create(
+        pk=1,
+        defaults={
+            "name": MUSIC_CLUB,
+            "short_name": SHORT_NAME,
+            "fresh_marker": False,
+            "logo_png": logo_png,
+        },
+    )
+    assert bytes(ClubProfile.objects.get(pk=1).logo_png) == logo_png
+
+    profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
+    historical_profile = profile_schema.get_model("club", "ClubProfile")._default_manager.get(pk=1)
+    assert (historical_profile.name, historical_profile.short_name) == (MUSIC_CLUB, SHORT_NAME)
+    assert historical_profile.fresh_marker is False
+
+    call_command("migrate", "club", LOGO_MIGRATION, interactive=False, verbosity=0)
+    restored_profile = ClubProfile.objects.get(pk=1)
+    assert (restored_profile.name, restored_profile.short_name) == (MUSIC_CLUB, SHORT_NAME)
+    assert bytes(restored_profile.logo_png) == b""
