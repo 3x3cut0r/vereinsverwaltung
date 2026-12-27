@@ -23,11 +23,9 @@ FILES = ("compose.yaml", *(f"compose.{variant}.yaml" for variant in VARIANTS))
 SYNTHETIC_DEV_REVISION = "0123456789abcdef0123456789abcdef01234567"
 REMOTE_VARIANTS = ("dev", "prod")
 HOST_INPUTS = {variant: f"CLUB_{variant.upper()}_HOST" for variant in REMOTE_VARIANTS}
-CLUB_INPUTS = {
-    **{key: f"{variant}.club.example.invalid" for variant, key in HOST_INPUTS.items()},
-    "CLUB_PROJECT_PREFIX": "tsv",
-    "CLUB_DB_PREFIX": "tsv",
-}
+CLUB_INPUTS = {key: f"{variant}.club.example.invalid" for variant, key in HOST_INPUTS.items()}
+REMOTE_PREFIX_DEFAULTS = {"CLUB_PROJECT_PREFIX": "club", "CLUB_DB_PREFIX": "club"}
+LEGACY_PREFIXES = dict.fromkeys(REMOTE_PREFIX_DEFAULTS, "tsv")
 VOLUME_KEYS = ("database", "files", "socket")
 EXTERNAL_KEYS = VOLUME_KEYS[:2]
 OWNER_LABEL = "org.vereinsverwaltung.environment-harness"
@@ -75,18 +73,28 @@ class Project:
     def __init__(self, variant: str, env: dict[str, str]) -> None:
         self.variant, self.env = variant, CLUB_INPUTS | env
         self.remote = variant in REMOTE_VARIANTS
-        self.database = f"{self.env['CLUB_DB_PREFIX'] if self.remote else 'tsv'}_{variant}"
+        db_prefix = self.club_input("CLUB_DB_PREFIX") if self.remote else "tsv"
+        self.database = f"{db_prefix}_{variant}"
         self.name = f"tsv-check-{variant}-{secrets.randbelow(10**24):024d}"
         self.volume_owner = secrets.token_hex(16)
         self.external_attempts: set[str] = set()
-        prefix = ["docker", "compose", "--env-file", "/dev/null", "-p", self.name]
-        self.command = [*prefix, "-f", "compose.yaml", "-f", f"compose.{variant}.yaml"]
+        self.compose = ["docker", "compose", "--env-file", "/dev/null"]
+        self.compose_files = ["-f", "compose.yaml", "-f", f"compose.{variant}.yaml"]
+        self.command = [*self.compose, "-p", self.name, *self.compose_files]
+
+    def club_input(self, key: str) -> str:
+        if key in self.env:
+            return self.env[key]
+        return REMOTE_PREFIX_DEFAULTS[key]
 
     def run(
-        self, *args: str, check: bool = True, report: bool = False
+        self, *args: str, check: bool = True, report: bool = False, input_data: bytes | None = None
     ) -> subprocess.CompletedProcess[bytes]:
         command = [*self.command, *args]
-        result = subprocess.run(command, cwd=ROOT, env=self.env, capture_output=not report)
+        self.verify(input_data is None or not report, "binary input requires captured output")
+        result = subprocess.run(
+            command, cwd=ROOT, env=self.env, capture_output=not report, input=input_data
+        )
         self.verify(not check or result.returncode == 0, f"{args[0]} failed ({result.returncode})")
         return result
 
@@ -97,6 +105,28 @@ class Project:
         model: Model = json.loads(self.run("config", "--format", "json", *flags).stdout)
         return model
 
+    def validate_remote_identity(self) -> None:
+        self.verify(self.remote, "remote identity check requires DEV or PROD")
+        # Only config may resolve the deployment name; runtime commands use the disposable name.
+        env = {key: value for key, value in self.env.items() if key != "COMPOSE_PROJECT_NAME"}
+        result = subprocess.run(
+            [*self.compose, *self.compose_files, "config", "--format", "json"],
+            cwd=ROOT,
+            env=env,
+            capture_output=True,
+        )
+        name = f"{self.club_input('CLUB_PROJECT_PREFIX')}-{self.variant}"
+        self.verify(result.returncode == 0, f"config failed for {name} ({result.returncode})")
+        model = json.loads(result.stdout)
+        self.verify(model["name"] == name, f"expected resolved project name {name}")
+        web = model["services"]["web"]["environment"]
+        self.verify(web["TSV_PROJECT"] == name, "wrong resolved application project")
+        for key in REMOTE_PREFIX_DEFAULTS:
+            self.verify(web.get(key) == self.club_input(key), f"wrong resolved {key}")
+        db = model["services"]["db"]["environment"]
+        self.verify(db["POSTGRES_DB"] == self.database, "wrong resolved database")
+        self.verify_volumes(model["volumes"], project_name=name)
+
     def verify_network(self, network: Model) -> None:
         self.verify(network.get("internal") is True, "web network not internal")
         self.verify(
@@ -105,10 +135,11 @@ class Project:
             "private bridge must be isolated",
         )
 
-    def verify_volumes(self, volumes: Model) -> None:
+    def verify_volumes(self, volumes: Model, *, project_name: str | None = None) -> None:
         self.verify(set(volumes) == set(VOLUME_KEYS), "wrong volumes")
+        name = self.name if project_name is None else project_name
         for key, volume in volumes.items():
-            self.verify(volume["name"] == self.volume_name(key), "unscoped volume name")
+            self.verify(volume["name"] == f"{name}_{key}", "unscoped volume name")
             external = self.remote and key in EXTERNAL_KEYS
             self.verify(bool(volume.get("external")) == external, f"wrong external flag: {key}")
             self.verify(
@@ -142,8 +173,8 @@ class Project:
         verify(web["environment"][f"TSV_{self.variant.upper()}_STACK"] == "1", "missing marker")
         verify(db["environment"]["POSTGRES_DB"] == self.database, "wrong database")
         if self.remote:
-            for key in CLUB_INPUTS:
-                verify(web["environment"].get(key) == self.env[key], f"wrong {key}")
+            for key in (*CLUB_INPUTS, *REMOTE_PREFIX_DEFAULTS):
+                verify(web["environment"].get(key) == self.club_input(key), f"wrong {key}")
         verify(db.get("network_mode") == "none", "db must have no network")
         attached = web.get("networks", {})
         verify(len(attached) == 1 and not web.get("network_mode"), "wrong web network attachment")
@@ -324,6 +355,11 @@ class Project:
         )
         self.verify(name not in self.volume_names(), "Compose created a missing external volume")
 
+    def prepare_remote_volumes(self) -> None:
+        self.create_external_volume("files")
+        self.reject_missing_volume("database")
+        self.create_external_volume("database")
+
     def reject_bad_secret(self) -> None:
         self.verify(self.variant == "dev", "wrong negative test project")
         with self.cleanup_on_exit():
@@ -373,9 +409,7 @@ class Project:
         manage = ("exec", "-T", "web", "python", "manage.py")
         with self.cleanup_on_exit():
             if self.remote:
-                self.create_external_volume("files")
-                self.reject_missing_volume("database")
-                self.create_external_volume("database")
+                self.prepare_remote_volumes()
                 self.run(
                     "run", "--build", "--rm", "web", "python", "manage.py", "migrate", "--noinput"
                 )
@@ -396,6 +430,109 @@ class Project:
             if self.remote:
                 self.check_persistence()
             yield
+
+    def rehearse_upgrade(self, target: Project) -> None:
+        self.verify(self.remote and target.variant == self.variant, "wrong rehearsal variants")
+        self.verify(self.name != target.name, "rehearsal projects must be separate")
+        self.verify(
+            (self.database, target.database) == (f"tsv_{self.variant}", f"club_{self.variant}"),
+            "wrong rehearsal database identities",
+        )
+        for key in EXTERNAL_KEYS:
+            self.verify(
+                key in self.external_attempts
+                and self.volume_labels(self.volume_name(key)).get(OWNER_LABEL) == self.volume_owner,
+                f"source rehearsal volume is not owned: {key}",
+            )
+
+        host_key = HOST_INPUTS[self.variant]
+        old_host, new_host = self.env[host_key], target.env[host_key]
+        self.verify(old_host != new_host, "rehearsal hosts must be separate")
+        target.validate()
+        shell = ("exec", "-T", "web", "python", "manage.py", "shell", "-c")
+        admin = ("exec", "-T", "--user", "postgres", "db")
+        one_off = ("run", "--rm", "-T", "web")
+        wait = ("up", "--wait", "--wait-timeout", "120")
+        baseline = VERIFY_UPGRADE.format(database=self.database, host=old_host, rejected=new_host)
+
+        with target.cleanup_on_exit():
+            target.prepare_remote_volumes()
+            self.run(*shell, SEED_UPGRADE)
+            self.run(*shell, baseline)
+            target_start_attempted = False
+            try:
+                # Stop the application writer before taking either snapshot.
+                self.run("stop", "web")
+                dump = self.run(
+                    *admin, "pg_dump", "-U", "postgres", "-d", self.database, "--format=custom"
+                ).stdout
+                files = self.run("cp", "web:/app/files/.", "-").stdout
+                self.verify(dump.startswith(b"PGDMP") and files, "missing rehearsal backups")
+                self.run("stop")
+
+                target_start_attempted = True
+                target.run(*wait, "--build", "db")
+                clean = target.run(
+                    *admin,
+                    "psql",
+                    "-U",
+                    "postgres",
+                    "-d",
+                    target.database,
+                    "-XAt",
+                    "-c",
+                    "SELECT NOT EXISTS (SELECT FROM pg_tables WHERE schemaname = 'public')",
+                )
+                target.verify(clean.stdout.strip() == b"t", "target database is not empty")
+                target.run(
+                    "run",
+                    "--build",
+                    "--rm",
+                    "-T",
+                    "web",
+                    "python",
+                    "-c",
+                    "from pathlib import Path; "
+                    "assert not any(Path('/app/files').iterdir()), 'Target files are not empty'",
+                )
+                target.run(
+                    *admin,
+                    "pg_restore",
+                    "-U",
+                    "postgres",
+                    "-d",
+                    target.database,
+                    "--no-owner",
+                    "--no-acl",
+                    "--role",
+                    target.database,
+                    "--single-transaction",
+                    input_data=dump,
+                )
+                target.run("create", "web")
+                target.run("cp", "--archive", "-", "web:/app/files", input_data=files)
+                # The rehearsal changes identities; no schema change is expected.
+                target.run(*one_off, "python", "manage.py", "migrate", "--noinput")
+                target.run(*wait)
+                target.run(
+                    *shell,
+                    VERIFY_UPGRADE.format(
+                        database=target.database, host=new_host, rejected=old_host
+                    ),
+                )
+                # Diverge the target so rollback cannot pass by reading its restored copy.
+                target.run(*shell, DIVERGE_UPGRADE)
+            finally:
+                primary = sys.exception()
+                try:
+                    if target_start_attempted:
+                        target.run("stop")
+                    self.run(*wait)
+                    self.run(*shell, baseline)
+                except CheckError, OSError:
+                    if primary is None:
+                        raise
+                    print(f"Rollback also failed for {self.name}.", file=sys.stderr)
 
     def check_boundary(self, other: Project) -> None:
         # Verify the disposable target is listening before testing the boundary.
@@ -491,6 +628,55 @@ if (Path(settings.MEDIA_ROOT) / 'synthetic-probe').read_text() != 'synthetic':
     raise RuntimeError('Unexpected retained file contents')
 """
 
+SEED_UPGRADE = """\
+from pathlib import Path
+from django.conf import settings
+from config.club.models import Member, Person
+for index in (1, 2):
+    person = Person.objects.create(first_name='Synthetic', last_name=f'Probe {index}')
+    Member.objects.create(number=f'GC02-{index}', person=person)
+with (Path(settings.MEDIA_ROOT) / 'synthetic-upload').open('xb') as output:
+    output.write(b'upload\\x00probe')
+"""
+
+VERIFY_UPGRADE = (
+    PERSISTENCE
+    + """\
+from http.client import HTTPConnection
+from config.club.models import Member, Person
+rows = list(Member.objects.order_by('number').values_list('number', 'person__first_name', 'person__last_name'))
+if rows != [('GC02-1', 'Synthetic', 'Probe 1'), ('GC02-2', 'Synthetic', 'Probe 2')] or Person.objects.count() != 2:
+    raise RuntimeError('Unexpected rehearsal records or counts')
+with connection.cursor() as cursor:
+    cursor.execute('SELECT current_database(), current_user, inet_server_addr() IS NULL')
+    if cursor.fetchone() != ({database!r}, {database!r}, True):
+        raise RuntimeError('Unexpected rehearsal database connection')
+    cursor.execute("SELECT DISTINCT tableowner FROM pg_tables WHERE schemaname = 'public'")
+    if cursor.fetchall() != [({database!r},)]:
+        raise RuntimeError('Unexpected rehearsal table ownership')
+if (Path(settings.MEDIA_ROOT) / 'synthetic-upload').read_bytes() != b'upload\\x00probe':
+    raise RuntimeError('Unexpected rehearsal upload contents')
+for host, status, location in (({host!r}, 301, 'https://' + {host!r} + '/'), ({rejected!r}, 400, None)):
+    client = HTTPConnection('127.0.0.1', 8000, timeout=10)
+    try:
+        client.request('HEAD', '/', headers={{'Host': host}})
+        response = client.getresponse()
+        if (response.status, response.getheader('Location')) != (status, location):
+            raise RuntimeError('Unexpected rehearsal host response')
+    finally:
+        client.close()
+"""
+)
+
+DIVERGE_UPGRADE = """\
+from pathlib import Path
+from django.conf import settings
+from config.club.models import Member
+if Member.objects.filter(number='GC02-1').update(number='GC02-TARGET-ONLY') != 1:
+    raise RuntimeError('Could not write target-only record')
+(Path(settings.MEDIA_ROOT) / 'synthetic-upload').write_bytes(b'target only')
+"""
+
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
@@ -506,7 +692,18 @@ def check_projects(env: dict[str, str], config_only: bool) -> None:
     dev_env = env | {"DEV_REVISION": SYNTHETIC_DEV_REVISION}
     prefix_env = dev_env | {"CLUB_PROJECT_PREFIX": "club", "CLUB_DB_PREFIX": "data"}
     prefixed = Project("dev", prefix_env)
-    projects = [Project(variant, dev_env if variant == "dev" else env) for variant in VARIANTS]
+    projects = [
+        Project(
+            variant,
+            (dev_env if variant == "dev" else env)
+            | (LEGACY_PREFIXES if variant in REMOTE_VARIANTS else {}),
+        )
+        for variant in VARIANTS
+    ]
+    ci, dev, prod = projects[1:]
+    dev_target, prod_target = upgrade_target(dev), upgrade_target(prod)
+    for project in (dev_target, prod_target, dev, prod):
+        project.validate_remote_identity()
     for project in [*projects, prefixed]:
         project.validate()
         print(f"{project.variant}: configuration OK")
@@ -527,15 +724,25 @@ def check_projects(env: dict[str, str], config_only: bool) -> None:
         invalid.validate()
         invalid.reject_bad_secret()
         print("dev: invalid key rejected before database startup")
-        ci, dev, prod = projects[1:]
         with ci.probe(), dev.probe():
             ci.check_boundary(dev)
             dev.check_boundary(ci)
             print("ci and dev: disposable probes and bidirectional isolation OK")
+            dev.rehearse_upgrade(dev_target)
+            print("dev: synthetic upgrade and rollback OK")
         with prod.probe():
             print("prod: missing volume refusal and host rollback persistence OK")
+            prod.rehearse_upgrade(prod_target)
+            print("prod: synthetic upgrade and rollback OK")
         with prefixed.probe():
             print("dev: neutral database prefix and host rollback persistence OK")
+
+
+def upgrade_target(source: Project) -> Project:
+    key = HOST_INPUTS[source.variant]
+    env = {key: value for key, value in source.env.items() if key not in REMOTE_PREFIX_DEFAULTS}
+    env[key] = f"upgrade-{source.env[key]}"
+    return Project(source.variant, env)
 
 
 if __name__ == "__main__":

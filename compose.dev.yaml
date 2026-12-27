@@ -1,3 +1,5 @@
+name: ${CLUB_PROJECT_PREFIX-club}-dev
+
 services:
   preflight:
     build: &dev_build
@@ -9,15 +11,15 @@ services:
       TSV_DEV_STACK: "1"
       CLUB_DEV_HOST: ${CLUB_DEV_HOST:?CLUB_DEV_HOST is required}
       CLUB_PROD_HOST: ${CLUB_PROD_HOST:?CLUB_PROD_HOST is required}
-      CLUB_PROJECT_PREFIX: ${CLUB_PROJECT_PREFIX-tsv}
-      CLUB_DB_PREFIX: ${CLUB_DB_PREFIX-tsv}
+      CLUB_PROJECT_PREFIX: ${CLUB_PROJECT_PREFIX-club}
+      CLUB_DB_PREFIX: ${CLUB_DB_PREFIX-club}
     secrets: &dev_secrets [dev_django_key, dev_db_password]
   db:
     configs:
       - source: bootstrap
         target: /docker-entrypoint-initdb.d/init.sh
     environment:
-      POSTGRES_DB: ${CLUB_DB_PREFIX-tsv}_dev
+      POSTGRES_DB: ${CLUB_DB_PREFIX-club}_dev
     secrets: [dev_db_password]
   web:
     build: *dev_build
@@ -28,7 +30,7 @@ configs:
   access:
     content: |
       local all postgres peer
-      local ${CLUB_DB_PREFIX-tsv}_dev ${CLUB_DB_PREFIX-tsv}_dev scram-sha-256
+      local ${CLUB_DB_PREFIX-club}_dev ${CLUB_DB_PREFIX-club}_dev scram-sha-256
   bootstrap:
     file: ./docker/init_runtime.sh
 

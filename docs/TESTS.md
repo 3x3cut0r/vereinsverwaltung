@@ -11,7 +11,7 @@ G01 covers the command and prompt subset of GC01 with `ProjectCommandsTest.test_
 Planned for G01–G15. Run both paths on the same build with separate disposable databases.
 
 - **GC01:** Check core identifiers, templates, settings and tooling for unexpected reference-club names. Allow documented examples, historical records, dedicated profiles and their tests. Do not flag tab-separated file formats.
-- **GC02:** Upgrade a populated synthetic stack and rehearse rollback. Verify record counts, ownership, storage and host isolation. A missing expected volume must not silently start a blank installation.
+- **GC02:** Back up and migrate a populated disposable synthetic stack, then rehearse rollback and recovery. Verify record counts, ownership, storage and host isolation; a missing expected volume must not silently start a blank installation. Check the `club` remote defaults and legacy `tsv` compatibility, including both explicit prefixes, the original project name and matching `-p` overrides. Local and CI names remain unchanged. This is not a real-system operation or evidence of one.
 - **GC03:** Set up a fictional music club without source edits. Reject unauthorized, concurrent and repeated completion. A failed setup leaves no partial administrator. An upgrade never opens first-admin registration.
 - **GC04:** Verify neutral fallback, valid logo, rejected invalid uploads and administrator-only changes. Rename and restart: titles, navigation and logo persist, storage and memberships remain unchanged.
 - **GC05:** Registration starts disabled. Under an explicitly enabled test policy, accept only the configured domain, reject lookalikes and check the club name in captured mail. Keep production signup blocked.
