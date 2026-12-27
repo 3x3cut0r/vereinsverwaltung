@@ -2,7 +2,7 @@
 
 Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sandbox](http://127.0.0.1:8000/). It shows three synthetic examples, not real members. See [local setup and checks](docs/DEVELOPMENT.md#local-setup) for prerequisites, reset and shutdown.
 
-T02 adds session login and role-scoped navigation. Bootstrap a local synthetic account as described in the [development guide](docs/DEVELOPMENT.md#local-synthetic-account), then manage accounts at `/accounts/`. T02a adds scoped, read-only roster projections, not the T03 membership model; see [access boundaries](docs/ARCHITECTURE.md#t02-access-boundaries). Use synthetic data only. Production self-signup is disabled pending mail authorization and delivery throttling.
+T02 adds session login and role-scoped navigation. On the first local `make dev` run for a database, enter a new synthetic demo password twice when prompted; never reuse a real password. Later starts do not change the demo accounts or prompt for a password. See the [demo accounts](docs/DEVELOPMENT.md#local-synthetic-account), then manage accounts at `/accounts/`. T02a adds scoped, read-only roster projections, not the T03 membership model; see [access boundaries](docs/ARCHITECTURE.md#t02-access-boundaries). Use synthetic data only. Production self-signup is disabled pending mail authorization and delivery throttling.
 
 T03 covers member lists, search, details and membership changes. Administrators have read access and manage fields; membership users edit members. Restricted access requires both membership and treasurer roles. See the [T03 scope](docs/ARCHITECTURE.md#t03-membership-scope) and [test mapping](docs/TESTS.md#t03-membership-test-mapping).
 

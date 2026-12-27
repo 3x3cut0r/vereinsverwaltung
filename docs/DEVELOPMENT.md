@@ -12,28 +12,24 @@ On macOS, start Docker Desktop first. If `docker` is missing from `PATH`, the pr
 
 ### Local synthetic account
 
-After `make dev`, create a nonstaff, non-superuser account in the local stack only. Use synthetic data, never real member data. In the interactive shell, enter:
+Run `make dev` in an interactive terminal. On first setup per local database, enter a new shared demo password twice; input is hidden. Never use a real password or put it in a command or file. Subsequent starts leave the existing demo accounts and roster unchanged and do not prompt for a password.
 
-```bash
-bash tools/local_compose.sh exec web python manage.py shell
-```
+Sign in at `/` with one of these synthetic addresses; each account has exactly the named application role:
 
-```python
-from django.contrib.auth.models import Group, User
+| Login | Role |
+|---|---|
+| `administrator@example.invalid` | `administrator` |
+| `membership@example.invalid` | `membership` |
+| `treasurer@example.invalid` | `treasurer` |
+| `board@example.invalid` | `board` |
+| `department@example.invalid` | `department` |
+| `preview@example.invalid` | `preview` |
+| `importer@example.invalid` | `importer` |
+| `exporter@example.invalid` | `exporter` |
 
-user = User.objects.create_user(username="local-example")
-group, _ = Group.objects.get_or_create(name="administrator")
-user.groups.add(group)
-exit()
-```
+Setup also creates the synthetic department `Demo Volleyball`, its roster person `Alex Example`, and assigns the department account as its head. The department is released to the board. These are read-only roster projections, not T03 membership records. Only `administrator` grants access to `/samples/`; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
 
-Choose a password interactively; do not put it in a command or file:
-
-```bash
-bash tools/local_compose.sh exec web python manage.py changepassword local-example
-```
-
-Sign in at `/`. This application role is not Django staff or superuser status. Only `administrator` grants access to `/samples/`; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
+Setup is local only and leaves unrelated accounts unaffected. Partial or conflicting demo logins, or an already occupied demo department name on initial setup, stop setup rather than overwrite existing data. Inspect and resolve the conflict before retrying.
 
 Manage accounts, roles, department assignments, activation and passwords at `/accounts/`. An administrator must create accounts for external addresses. New accounts use a trimmed, lowercase ASCII email address for login; it cannot be edited. For an address change, create a new account and perform a fresh access check. Account forms apply the configured password validators.
 
@@ -41,18 +37,7 @@ Deactivating an account invalidates its password and sessions. Set a new passwor
 
 Outside production, `/register/` accepts only the exact `tsv-aschach.de` domain. Confirmation at `/register/confirm/` requires the original browser session and a random code valid for 15 minutes; five failed attempts submitted with an otherwise valid form end the attempt. A confirmed account starts without roles. Mail uses the fake in-memory backend only; it does not reach a mailbox. Production signup remains disabled pending mail authorization and delivery throttling. Never use real member data for these flows.
 
-To populate a small synthetic roster, use the same local shell as above:
-
-```python
-from config.club.models import Department, RosterPerson
-
-first = Department.objects.create(name="Example One")
-second = Department.objects.create(name="Example Two", released_to_board=True)
-person = RosterPerson.objects.create(display_name="Example Person")
-person.departments.add(first, second)
-```
-
-Assign department heads through `/accounts/` to exercise their scope. These rows are a read-only projection, not T03 membership records. Before migrations, verify the target and a recoverable backup as described under [stack isolation](#stack-isolation).
+Assign additional department heads through `/accounts/` to exercise their scope. Before migrations, verify the target and a recoverable backup as described under [stack isolation](#stack-isolation).
 
 ### Stack isolation
 
