@@ -6,7 +6,7 @@ Use English for all file and directory names, code, identifiers, comments, test 
 
 Follow the [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs/GUIDELINES.md). Use Conventional Commits and run `make check`. Never commit or push directly to `main`. Do not bypass hooks.
 
-**Task completion:** Unless the user opts out, after a task with repository changes passes its checks, commit only the reviewed task files, push to `develop` and open or update the same-repository `develop` → `main` pull request. This is a standing user request; no additional confirmation is needed. Verify CI and report the PR link, checks and any blockers. Leave merging and application deployment to the user.
+**Task completion:** Unless the user opts out, commit reviewed task files directly on `develop` after checks pass and push without asking again. Immediately open or update one same-repository `develop` → `main` pull request covering all completed work since the last merge. Keep its summary cumulative and list pending acceptance checks; do not wait for a DEV host to open the PR. Verify CI and report the PR link, checks and blockers. Leave merging and application deployment to the user.
 
 ## Produktgrenzen
 

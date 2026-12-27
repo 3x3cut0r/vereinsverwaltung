@@ -26,6 +26,10 @@ USER 10001:10001
 HEALTHCHECK --interval=10s --timeout=5s --retries=6 CMD ["python", "-m", "config.readiness"]
 CMD ["sh", "-ec", "python manage.py migrate --check && exec gunicorn --preload --bind 0.0.0.0:8000 config.wsgi:application"]
 
+FROM runtime AS dev
+ARG DEV_REVISION
+ENV DEV_REVISION=${DEV_REVISION}
+
 FROM runtime AS local
 COPY --from=development-dependencies /opt/venv /opt/venv
 COPY pyproject.toml ./

@@ -20,7 +20,11 @@ def environment(request: HttpRequest) -> dict[str, object]:
             "rosters": can_view(roles),
         }
 
-    return {"environment": settings.ENVIRONMENT, "navigation": SimpleLazyObject(navigation)}
+    return {
+        "environment": settings.ENVIRONMENT,
+        "dev_revision": settings.DEV_REVISION,
+        "navigation": SimpleLazyObject(navigation),
+    }
 
 
 def bad_request(request: HttpRequest, exception: Exception) -> HttpResponse:

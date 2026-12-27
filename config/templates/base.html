@@ -8,7 +8,7 @@
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; background: #f5f8f6; color: #12362f; font: 1rem/1.55 system-ui, sans-serif; }
-      header { padding: .6rem 5%; background: #ffda64; }
+      header { padding: .6rem 5%; background: #ffda64; overflow-wrap: anywhere; }
       .layout { display: grid; grid-template-columns: 17rem 1fr; min-height: 90vh; }
       aside { background: #103f36; color: white; padding: 2rem; }
       .club { display: block; font-size: 1.2rem; margin-bottom: 2rem; }
@@ -70,7 +70,9 @@
     {% if environment == "local" %}
       <header><strong>DEV</strong> &middot; {% translate "Lokale Entwicklung" %} &middot; {% translate "Nur Testdaten" %}</header>
     {% elif environment == "dev" or environment == "ci" %}
-      <header><strong>DEV</strong> &middot; {% translate "Nur Testdaten" %}</header>
+      <header><strong>DEV</strong> &middot; {% translate "Nur Testdaten" %}
+        {% if environment == "dev" %}&middot; <code>{{ dev_revision }}</code>{% endif %}
+      </header>
     {% endif %}
     <div class="layout">
       <aside>

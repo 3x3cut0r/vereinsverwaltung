@@ -1,5 +1,9 @@
 services:
   preflight:
+    build: &dev_build
+      target: dev
+      args:
+        DEV_REVISION: ${DEV_REVISION:?DEV_REVISION is required for DEV builds}
     environment: &dev
       TSV_ENVIRONMENT: dev
       TSV_DEV_STACK: "1"
@@ -12,6 +16,7 @@ services:
       POSTGRES_DB: tsv_dev
     secrets: [dev_db_password]
   web:
+    build: *dev_build
     environment: *dev
     secrets: *dev_secrets
 
