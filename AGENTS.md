@@ -10,6 +10,8 @@ Follow the [development guide](docs/DEVELOPMENT.md) and [coding guidelines](docs
 
 ## Produktgrenzen
 
+Build for [one club per installation](docs/ARCHITECTURE.md#one-club-per-installation). Keep club names, domains, branding and policy values out of core defaults. Use the reference club only in examples, dedicated profiles and their tests. The external demo restriction below does not exclude our own synthetic demo package.
+
 Eine selbst gehostete Webanwendung für einen Verein. Mitglieder, Abteilungen, Familien, Beitragslogik, dateibasierter Umzug und SEPA-XML zum manuellen Download. Keine Finanzbuchhaltung, Rechnungsverwaltung, offenen Posten, Mahnungen, Rücklastschriften, Kontoumsätze, Bankübermittlung oder direkte DFBnet-Verbindung. Keine öffentliche API, kein DRF, keine Tokens, keine Webhooks und kein WordPress-Connector. Demo nur als Arbeitsreferenz außerhalb der Anwendung. Keine Übernahme von Code, Assets oder Markenauftritt.
 
 Product clarification (21.12.2026, [club decisions](docs/RULES.md)): the general invoicing exclusion does not cover numbered membership-fee invoices and their optional individual delivery. Manual payment confirmation with exceptions and voucher submission status are limited to club fees. They do not include accounting entries, bank access, automated submissions or handling returned debits. This scope clarification does not authorise implementation or sending real messages.

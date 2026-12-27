@@ -24,7 +24,31 @@ Local Docker and disposable environment isolation checks passed. No remote appli
 - [x] **T03 · Mitglieder** – Nach T02 Liste, Suche, Detailansicht, Aufnahme, Korrektur, Austritt und Abteilungsverlauf. M01–M06, U01.
   - 27.12.2026: Initial `make test-environments` failed on missing models. Fixed typing and browser label mismatches; covered expired search handles and corrected exit dates. After interrupted runs, `PYTHONUNBUFFERED=1 make check` passed including PostgreSQL, Chrome at 390/1440 px, strict docs and cleanup. Synthetic data only. Review the promotion PR next; legacy import remains T06.
   - Allocate sequential numbers, configure custom fields and record re-entry intervals. Preserve ambiguous legacy notes for review in T06. M06, I05.
-- [ ] **T04 · Familien und Mandate** – Nach T03 Zahler unabhängig von Mitgliedern, Familienhistorie, Mandatswechsel, gesonderte Rechte. F01, F02, A02.
+### Generic club foundation · after T03, before T04
+
+27.12.2026: [Product decision](docs/ARCHITECTURE.md#one-club-per-installation) approved. Work in order; [acceptance cases](docs/TESTS.md#generic-club-acceptance) are planned, not test results.
+
+Planning verified: `git diff --check` passed. `make check` passed on retry after a timeout, including strict docs and browser checks. Next: G01.
+
+- [ ] **G01 · Product terminology** – Audit remaining club references in prompts, command names and developer instructions. Update callers together. GC01.
+- [ ] **G02 · Documentation** – Separate general guides from reference workflows and preserve links. GC01.
+- [ ] **G03 · Deployment configuration** – Support neutral identifiers and configurable hosts without disconnecting existing storage. GC02.
+- [ ] **G04 · Upgrade** – Rehearse backup, migration and rollback before switching database, role, volume and stack defaults. GC02.
+- [ ] **G05 · Club profile** – Persist one profile and distinguish fresh, existing and configured installations. GC03.
+- [ ] **G06 · Branding** – Render the profile and validated optional logo with a neutral fallback. GC04.
+- [ ] **G07 · Setup wizard** – Protect first-admin creation, review and completion. GC03.
+- [ ] **G08 · Administration** – Allow authorized profile and logo changes after setup. GC04.
+- [ ] **G09 · Registration** – Configure allowed domains and derive mail text from the profile. Preserve production signup restrictions. GC05.
+- [ ] **G10 · Demo package** – Version synthetic TSV Aschach departments, accounts and T03 memberships. Add future features only as they ship. GC06.
+- [ ] **G11 · Demo operations** – Share import logic between wizard and command; guard reset separately. GC06.
+- [ ] **G12 · Startup** – Replace unconditional local seeding and enforce environment-specific setup paths. GC07.
+- [ ] **G13 · Club policies** – Separate reference values and legacy mappings from general rules and unresolved decisions. GC08.
+- [ ] **G14 · Regression checks** – Automate the two-installation scenario and guard against new hard-coded club references. GC01–GC08.
+- [ ] **G15 · Handoff** – Map remaining feature tasks to configurable policies and reference cases; record verification before T04. GC08.
+
+### Membership features after G15
+
+- [ ] **T04 · Families and mandates** – After G15, support non-member payers, family history, mandate changes and separate permissions. F01, F02, A02.
   - Record dated family roles separately from payer links. Review unknown roles at import (T06). F04.
 - [ ] **T05 · Beiträge** – Nach T04 versionierte Tarife, Stichtage, begründete Ausnahmen, schreibfreie Berechnung. B01–B05.
 - [ ] **T05a · Collection schedule** – After T05, configurable second run (default 1 December), optional manual collections, separate late-entry follow-up and non-SEPA exclusion. B02, B09, P03.
