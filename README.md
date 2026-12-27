@@ -15,7 +15,7 @@ T03 covers member lists, search, details and membership changes. Administrators 
 
 ## Development and release plan
 
-The club selected Django, PostgreSQL and Docker Compose. Test new features locally and on a protected DEV URL with synthetic data. The T01b CI contract runs `make check` locally and in GitHub Actions using isolated synthetic environments. Promote accepted changes through a `develop` → `main` pull request. Production on the club VPS requires a separate manual release.
+Develop and test locally with synthetic data. Push checked changes to `develop` and maintain one cumulative `develop` → `main` pull request. GitHub Actions runs `make check` without deploying the application. The protected DEV host is for shared browser acceptance before merging, not for pushing code. Production on the club VPS requires a separate manual release.
 
 Run `make tools PYTHON=python3.14` to install the test tools. `make check` also needs Docker and Google Chrome stable. It builds disposable stacks, checks migrations and exercises the sandbox in a browser. Use `make check-repo` for a quick check without Docker; this is not full acceptance.
 
