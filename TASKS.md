@@ -51,7 +51,10 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 - [x] **G07 · Setup wizard** – Protect first-admin creation, review and completion. GC03.
   - 28.12.2026: `make test-environments` reproduced eight failures before `/setup/` existed. Implemented operator approval and transactional completion. Review added stale-tab protection, a 32-draft cap, fresh signup blocking and synchronized PostgreSQL race tests. Next: repeat `make check`.
   - `PYTHONUNBUFFERED=1 make check` passed (97 repository tests, 479 application tests, strict docs and stack smoke). The wizard was tested with Django clients, not end-to-end over HTTPS. Restrict initial access and throttle setup requests at the proxy to prevent draft exhaustion. Next: G08.
-- [ ] **G08 · Administration** – Allow authorized profile and logo changes after setup. GC04.
+- [x] **G08 · Administration** – Allow authorized profile and logo changes after setup. GC04.
+  - 28.12.2026: `make test-environments` reproduced 13 failures before implementation. Added atomic profile editing and corrected upload typing. `make test-local-stack` passed after fixing the local proxy's multipart limit. Next: repeat `make check`.
+  - `make check` passed 496 application tests but failed the DEV probe. Corrected its expected PNG bytes for an opaque RGB upload. Next: rerun the complete suite.
+  - Final `PYTHONUNBUFFERED=1 make check` passed: 97 repository tests, 496 application tests, disposable DEV profile persistence and local proxy/browser smoke. ShellCheck and Bash syntax checks passed. External HTTPS upload acceptance remains pending. Next: G09.
 - [ ] **G09 · Registration** – Configure allowed domains and derive mail text from the profile. Preserve production signup restrictions. GC05.
 - [ ] **G10 · Demo package** – Version synthetic TSV Aschach departments, accounts and T03 memberships. Add future features only as they ship. GC06.
 - [ ] **G11 · Demo operations** – Share import logic between wizard and command; guard reset separately. GC06.

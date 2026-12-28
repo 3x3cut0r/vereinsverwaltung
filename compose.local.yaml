@@ -90,6 +90,11 @@ configs:
         scgi_temp_path /tmp/scgi;
         server {
           listen 8080;
+          location = /club/profile/ {
+            client_max_body_size 2m;
+            proxy_set_header Host $$http_host;
+            proxy_pass http://web:8000;
+          }
           location / {
             proxy_set_header Host $$http_host;
             proxy_pass http://web:8000;

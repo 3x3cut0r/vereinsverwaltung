@@ -44,6 +44,13 @@ verify_marker() {
     manage shell -c 'from sandbox.models import Sample; Sample.objects.get(code="smoke", label="Restart probe")'
 }
 
+multipart_response() {
+    dd if=/dev/zero bs=1024 count="$1" 2>/dev/null |
+        curl -q --noproxy '*' --silent --show-error --max-time 10 --output /dev/null \
+            --write-out '%{http_code}:%{redirect_url}' --form 'logo=@-;filename=smoke.png;type=image/png' \
+            "http://$ADDRESS$2"
+}
+
 browser_smoke() (
     # Keep the disposable credential out of xtrace, process arguments and the environment.
     set +x
@@ -93,6 +100,13 @@ ADDRESS=$(compose port gateway 8080)
 BODY=$(curl -q --noproxy '*' --fail --silent --show-error --max-time 10 "http://$ADDRESS/")
 [[ $BODY == *DEV* && $BODY == *id_username* && $BODY == *id_password* && $BODY != *demo-3* ]] \
     || fail 'Expected a DEV login page without sample data.'
+RESPONSE=$(multipart_response 1025 /club/profile/)
+[[ $RESPONSE == 403: || $RESPONSE == "302:http://$ADDRESS/?next=/club/profile/" ]] \
+    || fail "Expected CSRF rejection or login redirect for profile multipart POST; got $RESPONSE"
+[[ $(multipart_response 1025 /club/profile/extra) == 413: ]] \
+    || fail 'Expected the default 1 MiB body limit outside the exact profile path.'
+[[ $(multipart_response 2049 /club/profile/) == 413: ]] \
+    || fail 'Expected the 2 MiB body limit on the profile path.'
 browser_smoke
 
 manage check

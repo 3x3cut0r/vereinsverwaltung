@@ -30,18 +30,21 @@ def _environment_context() -> dict[str, object]:
 
 
 def environment(request: HttpRequest) -> dict[str, object]:
+    branding = SimpleLazyObject(_club_branding)
+
     def navigation() -> dict[str, bool]:
         roles = roles_for(request.user)
         return {
             "samples": allows(roles, "view_samples"),
             "accounts": allows(roles, "manage_accounts"),
+            "profile_admin": "administrator" in roles and bool(branding),
             "members": can_view_members(roles),
             "rosters": can_view(roles),
         }
 
     return {
         **_environment_context(),
-        "club_branding": SimpleLazyObject(_club_branding),
+        "club_branding": branding,
         "fresh_installation": SimpleLazyObject(
             lambda: installation_state() == InstallationState.FRESH
         ),

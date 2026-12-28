@@ -397,7 +397,7 @@ class Project:
             self.run(*shell, PERSISTENCE.format(host=original, database=self.database))
             if self.variant == "dev":
                 logo_base64 = self.run(
-                    *shell[:-1], "--verbosity", "0", "-c", SEED_BRANDING
+                    *shell[:-1], "--verbosity", "0", "-c", SEED_BRANDING.format(host=original)
                 ).stdout.strip()
                 self.verify(logo_base64, "missing synthetic logo snapshot")
             for host in (changed, original):
@@ -639,34 +639,54 @@ if (Path(settings.MEDIA_ROOT) / 'synthetic-probe').read_text() != 'synthetic':
 """
 
 SEED_BRANDING = r"""
+import re
 from base64 import b64encode
 from datetime import date
 from io import BytesIO
 from django.contrib.auth.models import Group, User
+from django.core.files.uploadedfile import SimpleUploadedFile
+from django.test import Client
 from PIL import Image
-from config.club.logos import set_logo
 from config.club.models import ClubProfile, Member, Membership, Person
 
 profile, _ = ClubProfile.objects.update_or_create(
-    pk=1, defaults={'name': 'Synthetic Music Club', 'short_name': 'SMC', 'fresh_marker': False}
+    pk=1, defaults={{'name': 'Synthetic Music Club', 'short_name': 'SMC', 'fresh_marker': False}}
 )
-actor = User.objects.create_user(username='gc04-branding-admin')
+actor = User.objects.create_user(username='gc04-branding-admin', is_active=True)
 role, _ = Group.objects.get_or_create(name='administrator')
 actor.groups.add(role)
-with Image.new('RGB', (2, 2), 'navy') as image, BytesIO() as output:
-    image.save(output, format='PNG')
-    set_logo(actor, output.getvalue())
-profile.refresh_from_db()
-logo = bytes(profile.logo_png)
-if not logo.startswith(b'\x89PNG\r\n\x1a\n'):
-    raise RuntimeError('GC04: synthetic logo was not stored as PNG')
 
 person = Person.objects.create(first_name='Synthetic', last_name='Branding Probe')
 member = Member.objects.create(number='GC04-1', person=person)
 Membership.objects.create(member=member, start=date(2020, 1, 1))
-profile.name = 'Renamed Synthetic Music Club'
-profile.short_name = 'RSMC'
-profile.save(update_fields=['name', 'short_name'])
+
+client = Client()
+client.force_login(actor)
+url = '/club/profile/'
+request = dict(secure=True, HTTP_HOST={host!r})
+response = client.get(url, **request)
+if response.status_code != 200:
+    raise RuntimeError(f'GC04: profile GET returned {{response.status_code}}, expected 200')
+version = re.search(rb'<input type="hidden" name="version" value="([^"]+)"', response.content)
+if version is None:
+    raise RuntimeError('GC04: missing profile version')
+
+with Image.new('RGB', (2, 2), 'navy') as image, BytesIO() as output:
+    image.save(output, format='PNG')
+    expected_logo = output.getvalue()
+upload = SimpleUploadedFile('club.png', expected_logo, content_type='image/png')
+response = client.post(url, {{
+    'name': 'Renamed Synthetic Music Club',
+    'short_name': 'RSMC',
+    'version': version.group(1).decode('ascii'),
+    'logo': upload,
+}}, **request)
+if response.status_code != 302:
+    raise RuntimeError(f'GC04: profile POST returned {{response.status_code}}, expected 302')
+profile.refresh_from_db()
+logo = bytes(profile.logo_png)
+if not logo or logo != expected_logo:
+    raise RuntimeError('GC04: stored logo does not match the normalized PNG')
 print(b64encode(logo).decode('ascii'))
 """
 
