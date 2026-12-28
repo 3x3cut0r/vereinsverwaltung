@@ -2,7 +2,7 @@
 
 Self-hosted membership and department management for one club per installation. TSV Aschach 1946 e. V. is the reference club, not a requirement for using the software.
 
-**Development status:** Club branding and registration policy are configurable. The optional synthetic demo import remains planned.
+**Development status:** Club branding and registration policy are configurable. The [synthetic reference package](docs/ARCHITECTURE.md#synthetic-reference-package) is available as data only. Import remains planned; local startup is unchanged.
 
 G09 defaults registration to disabled, including on upgrades, with an optional single domain managed in the club profile. Production signup remains blocked; see the [decision and acceptance cases](docs/RULES.md#registration-policy-g09).
 
