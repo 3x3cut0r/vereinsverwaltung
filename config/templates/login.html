@@ -15,7 +15,7 @@
   </form>
   {% if fresh_installation %}
     <p><a href="{% url 'setup' %}">{% translate "Verein einrichten" %}</a></p>
-  {% elif environment != "prod" %}
+  {% elif signup_open %}
     <p><a href="{% url 'register' %}">{% translate "Registrieren" %}</a></p>
   {% endif %}
 {% endblock %}

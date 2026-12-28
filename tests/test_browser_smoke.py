@@ -16,7 +16,6 @@ MEMBER_NEW = "/members/new/"
 MEMBER_DETAIL = "/members/1/"
 MEMBER_EDIT = "/members/1/edit/"
 NEW_PAGES = {
-    "/register/": "Registrierung",
     "/accounts/": "Konten",
     "/accounts/new/": "Konto anlegen",
     "/rosters/": "Abteilungslisten",
@@ -98,13 +97,15 @@ class BrowserSmokeTests(unittest.TestCase):
         self.accounts_link = MagicMock(get_attribute=MagicMock(return_value="/accounts/"))
         self.rosters_link = MagicMock(get_attribute=MagicMock(return_value="/rosters/"))
         self.register_link = MagicMock(get_attribute=MagicMock(return_value="/register/"))
+        self.register_link.count.return_value = 0
+        self.register_path_response = MagicMock(status=404)
         self.register_route = self.auth_route("/register/", "/register/confirm/")
         self.register_route.fetch.return_value.status = 200
         self.register_button = MagicMock()
         self.register_button.press.side_effect = self.submit_registration
         self.email = MagicMock()
         self.registration_error = MagicMock(
-            inner_text=MagicMock(return_value="Nur Adressen mit @tsv-aschach.de")
+            inner_text=MagicMock(return_value="Nur Adressen mit @music.example")
         )
         self.registration_submissions: list[tuple[int, int]] = []
         self.home_link = MagicMock(get_attribute=MagicMock(return_value="/overview/"))
@@ -112,11 +113,12 @@ class BrowserSmokeTests(unittest.TestCase):
         self.error_heading = MagicMock()
         self.new_heading = MagicMock()
         heading = MagicMock()
+        page_headings = {**NEW_PAGES, "/register/": "Registrierung"}
 
         def filter_heading(*, has_text: re.Pattern[str]) -> MagicMock:
             path = self.page.url.removeprefix(ORIGIN)
-            if path in NEW_PAGES:
-                if has_text.fullmatch(NEW_PAGES[path]) is None:
+            if path in page_headings:
+                if has_text.fullmatch(page_headings[path]) is None:
                     return MagicMock(is_visible=MagicMock(return_value=False))
                 return self.new_heading
             return self.error_heading if has_text.search("Nicht gefunden") else MagicMock()
@@ -212,6 +214,7 @@ class BrowserSmokeTests(unittest.TestCase):
             "summary:visible": MagicMock(count=MagicMock(return_value=0)),
             "input[name=q]": self.query,
             "#id_email": self.email,
+            'a[href="/register/"]': self.register_link,
             ".errorlist": self.registration_error,
             "h1": heading,
         }
@@ -374,8 +377,6 @@ class BrowserSmokeTests(unittest.TestCase):
             self.focus = self.tab_order.pop(0)
             if self.page.url.startswith(f"{ORIGIN}{MEMBER_LIST}"):
                 self.tab_order.append(self.focus)
-        elif key == "Shift+Tab" and self.focus is self.register_link:
-            self.focus = self.login_button
         elif key == "Enter" and self.focus is self.menu:
             self.samples_link.is_visible.return_value = True
             self.tab_order = self.nav_order.copy()
@@ -409,6 +410,8 @@ class BrowserSmokeTests(unittest.TestCase):
         self.navigate(url.removeprefix(ORIGIN))
         if url == f"{ORIGIN}/roles/board/":
             return self.not_found
+        if url in (f"{ORIGIN}/register/", f"{ORIGIN}/register/confirm/"):
+            return self.register_path_response
         if self.landing_route is not None and url == f"{ORIGIN}/overview/":
             self.handle(self.landing_route)
             if self.landing_route.abort.called:
@@ -439,8 +442,8 @@ class BrowserSmokeTests(unittest.TestCase):
             status = main(args)
         return status, stdout.getvalue(), stderr.getvalue()
 
-    def assert_failure(self, detail: str) -> None:
-        status, stdout, stderr = self.run_cli(ADDRESS)
+    def assert_failure(self, detail: str, *args: str) -> None:
+        status, stdout, stderr = self.run_cli(ADDRESS, *args)
         self.assertNotEqual(status, 0)
         self.assertEqual(stdout, "")
         self.assertIn(detail, stderr)
@@ -463,6 +466,7 @@ class BrowserSmokeTests(unittest.TestCase):
         )
         before_search = (
             "/register/",
+            "/register/confirm/",
             "/",
             "/overview/",
             "/roles/board/",
@@ -500,11 +504,25 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertGreater(self.layout.evaluate.call_count, 2)
         self.browser.close.assert_called_once_with()
         self.context.close.assert_called_once_with()
+        self.register_route.fetch.assert_not_called()
 
-    def test_submits_invalid_registration_before_login_at_both_widths(self) -> None:
-        status, _, stderr = self.run_cli(ADDRESS)
+    def enable_registration_fixture(self) -> str:
+        self.register_link.count.return_value = 1
+        self.register_path_response.status = 200
+        return "--registration-enabled"
+
+    def test_default_rejects_a_signup_link_or_an_open_route(self) -> None:
+        self.register_link.count.return_value = 1
+        self.assert_failure("registration link")
+        self.register_link.count.return_value = 0
+        self.register_path_response.status = 200
+        self.assert_failure("HTTP 404")
+        self.register_route.fetch.assert_not_called()
+
+    def test_opt_in_submits_only_invalid_registration_at_both_widths(self) -> None:
+        status, _, stderr = self.run_cli(ADDRESS, self.enable_registration_fixture())
         self.assertEqual((status, stderr), (0, ""))
-        self.assertEqual(self.registration_submissions, [(390, 0), (1440, 1)])
+        self.assertEqual(self.registration_submissions, [(390, 0), (1440, 0)])
         self.assertEqual(self.register_button.press.call_args_list, [call("Enter")] * 2)
         self.assertEqual(self.register_route.fetch.call_count, 2)
         self.assertEqual(
@@ -513,12 +531,12 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def test_rejects_non_200_registration_post(self) -> None:
         self.register_route.fetch.return_value.status = 503
-        self.assert_failure("POST did not return HTTP 200")
+        self.assert_failure("POST did not return HTTP 200", self.enable_registration_fixture())
         self.login_route.fetch.assert_not_called()
 
     def test_requires_club_domain_in_registration_error(self) -> None:
         self.registration_error.inner_text.return_value = PRIVATE_DETAIL
-        self.assert_failure("@tsv-aschach.de")
+        self.assert_failure("@music.example", self.enable_registration_fixture())
         self.login_route.fetch.assert_not_called()
 
     def test_refuses_bad_input_before_loading_browser(self) -> None:
@@ -552,9 +570,12 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertEqual(self.page.goto.call_count, 1)
         self.page.goto.reset_mock()
         self.page.goto.side_effect = self.goto
+        self.register_path_response.status = 503
+        self.assert_failure("HTTP 404")
+        self.assertEqual(self.page.goto.call_count, 1)
+        self.register_path_response.status = 404
         self.page.goto.return_value.status = 503
         self.assert_failure("HTTP 200")
-        self.assertEqual(self.page.goto.call_count, 1)
         self.page.goto.return_value = None
         self.assert_failure("HTTP 200")
 
@@ -569,7 +590,7 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_rejects_mobile_and_desktop_overflow(self) -> None:
         self.layout.evaluate.return_value = False
         self.assert_failure("overflow at 390 px")
-        self.assertEqual(self.page.goto.call_count, 1)
+        self.assertEqual(self.page.goto.call_count, 3)
         self.layout.evaluate.side_effect = lambda _: (
             self.page.set_viewport_size.call_args.args[0]["width"] == 390
         )
@@ -615,7 +636,9 @@ class BrowserSmokeTests(unittest.TestCase):
         route.request.url = f"{ORIGIN}/"
         response = route.fetch.return_value
 
-        with patch("tools.browser_smoke.check_page", side_effect=lambda *_: self.handle(route)):
+        with patch(
+            "tools.browser_smoke.check_page", side_effect=lambda *_, **__: self.handle(route)
+        ):
             response.status = 200
             self.assertEqual(self.run_cli(ADDRESS)[0], 0)
             self.assertEqual(route.fulfill.call_args_list, [call(response=response)] * 2)
@@ -748,7 +771,10 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assert_failure("expected sandbox POST redirect did not occur")
         self.assertEqual(
             self.page.goto.call_args_list,
-            [call(f"{ORIGIN}{path}", wait_until="load") for path in ("/register/", "/")],
+            [
+                call(f"{ORIGIN}{path}", wait_until="load")
+                for path in ("/register/", "/register/confirm/", "/")
+            ],
         )
 
     def test_rejects_focus_without_a_visible_style_change(self) -> None:
@@ -779,7 +805,7 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_rejects_registration_link_out_of_tab_order(self) -> None:
         self.register_link.evaluate.side_effect = None
         self.register_link.evaluate.return_value = False
-        self.assert_failure("Tab did not reach Registrieren")
+        self.assert_failure("Tab did not reach Registrieren", self.enable_registration_fixture())
         self.login_route.fetch.assert_not_called()
 
     def test_rejects_missing_new_page_heading(self) -> None:
@@ -793,13 +819,14 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def test_rejects_wrong_new_link_targets(self) -> None:
         for label, link in (
-            ("Registrieren", self.register_link),
             ("Konten", self.accounts_link),
             ("Abteilungslisten", self.rosters_link),
+            ("Registrieren", self.register_link),
         ):
             with self.subTest(label=label), patch.object(link, "get_attribute", return_value="/"):
                 self.login_button.evaluate.side_effect = ["plain", True, "outline"]
-                self.assert_failure("wrong target")
+                args = (self.enable_registration_fixture(),) if link is self.register_link else ()
+                self.assert_failure("wrong target", *args)
 
     def test_rejects_logout_not_reachable_by_tab(self) -> None:
         self.logout.evaluate.side_effect = None

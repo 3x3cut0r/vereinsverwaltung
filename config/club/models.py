@@ -104,6 +104,12 @@ class ClubProfile(models.Model):
     short_name: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
     fresh_marker: models.BooleanField[bool, bool] = models.BooleanField(default=False)
     logo_png: models.BinaryField[bytes, bytes] = models.BinaryField(default=bytes, blank=True)
+    registration_domain: models.CharField[str, str] = models.CharField(
+        max_length=253, blank=True, default=""
+    )
+    registration_revision: models.PositiveBigIntegerField[int, int] = (
+        models.PositiveBigIntegerField(default=0)
+    )
 
     class Meta:
         constraints = [
@@ -118,6 +124,10 @@ class ClubProfile(models.Model):
             models.CheckConstraint(
                 condition=models.Q(fresh_marker=False) | models.Q(logo_png=b""),
                 name="club_clubprofile_no_marker_logo",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(fresh_marker=False) | models.Q(registration_domain=""),
+                name="club_clubprofile_no_marker_registration_domain",
             ),
         ]
 

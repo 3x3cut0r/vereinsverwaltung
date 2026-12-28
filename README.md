@@ -2,7 +2,9 @@
 
 Self-hosted membership and department management for one club per installation. TSV Aschach 1946 e. V. is the reference club, not a requirement for using the software.
 
-**Development status:** Branding and registration still contain club-specific values. The optional synthetic demo import remains planned.
+**Development status:** Club branding and registration policy are configurable. The optional synthetic demo import remains planned.
+
+G09 defaults registration to disabled, including on upgrades, with an optional single domain managed in the club profile. Production signup remains blocked; see the [decision and acceptance cases](docs/RULES.md#registration-policy-g09).
 
 Each installation can store one club name and short name. Titles and login use the name, navigation uses the short name, and unconfigured installations use neutral branding. After setup, active application administrators can edit the names and optional logo together in the German-language Vereinsprofil at `/club/profile/`; see [profile behavior](docs/ARCHITECTURE.md#one-club-per-installation). The `/setup/` wizard supports fresh installations and existing upgrades; see [setup and operator approval](docs/DEVELOPMENT.md#club-setup). Installation state grants no setup permissions.
 

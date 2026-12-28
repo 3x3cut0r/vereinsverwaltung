@@ -55,7 +55,9 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
   - 28.12.2026: `make test-environments` reproduced 13 failures before implementation. Added atomic profile editing and corrected upload typing. `make test-local-stack` passed after fixing the local proxy's multipart limit. Next: repeat `make check`.
   - `make check` passed 496 application tests but failed the DEV probe. Corrected its expected PNG bytes for an opaque RGB upload. Next: rerun the complete suite.
   - Final `PYTHONUNBUFFERED=1 make check` passed: 97 repository tests, 496 application tests, disposable DEV profile persistence and local proxy/browser smoke. ShellCheck and Bash syntax checks passed. External HTTPS upload acceptance remains pending. Next: G09.
-- [ ] **G09 · Registration** – Configure allowed domains and derive mail text from the profile. Preserve production signup restrictions. GC05.
+- [x] **G09 · Registration** – Configure allowed domains and derive mail text from the profile. Preserve production signup restrictions. GC05.
+  - 28.12.2026: `make test-environments` reproduced 14 failures before implementation. Added profile opt-in, revision-bound confirmation and captured profile mail. Corrected fixtures that assigned a domain to a fresh marker; extended the populated upgrade test. Next: repeat `make check`.
+  - Final `PYTHONUNBUFFERED=1 make check` passed: 98 repository tests, 539 application tests per run, migrations, strict docs and browser smoke at 390/1440 px. ShellCheck and Bash syntax checks passed. No external delivery or HTTPS DEV acceptance. Restrict and throttle test access at the proxy; PROD signup stays blocked. Next: G10.
 - [ ] **G10 · Demo package** – Version synthetic TSV Aschach departments, accounts and T03 memberships. Add future features only as they ship. GC06.
 - [ ] **G11 · Demo operations** – Share import logic between wizard and command; guard reset separately. GC06.
 - [ ] **G12 · Startup** – Replace unconditional local seeding and enforce environment-specific setup paths. GC07.

@@ -46,6 +46,9 @@
       {% endif %}
       <div>{{ form.name.as_field_group }}</div>
       <div>{{ form.short_name.as_field_group }}</div>
+      {% if form.registration_domain %}
+        <div>{{ form.registration_domain.as_field_group }}</div>
+      {% endif %}
 
       <fieldset class="profile-logo">
         <legend>{% translate "Vereinslogo" %}</legend>
