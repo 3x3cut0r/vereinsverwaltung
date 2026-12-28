@@ -2,7 +2,7 @@
 
 Self-hosted membership and department management for one club per installation. TSV Aschach 1946 e. V. is the reference club, not a requirement for using the software.
 
-**Development status:** Club branding and registration policy are configurable. The [synthetic reference package](docs/ARCHITECTURE.md#synthetic-reference-package) is available as data only. Import remains planned; local startup is unchanged.
+**Development status:** Club branding and registration policy are configurable. The [synthetic reference package](docs/ARCHITECTURE.md#synthetic-reference-package) supports explicit fresh non-production import; local startup is unchanged. See [demo provisioning and reset](docs/DEVELOPMENT.md#demo-provisioning-g11).
 
 G09 defaults registration to disabled, including on upgrades, with an optional single domain managed in the club profile. Production signup remains blocked; see the [decision and acceptance cases](docs/RULES.md#registration-policy-g09).
 
@@ -12,7 +12,7 @@ Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sand
 
 T02 adds session login and role-scoped navigation. On the first local `make dev` run for a database, enter a new synthetic demo password twice when prompted; never reuse a real password. Later starts do not change the demo accounts or prompt for a password. See the [demo accounts](docs/DEVELOPMENT.md#local-synthetic-account), then manage accounts at `/accounts/`. T02a adds scoped, read-only roster projections, not the T03 membership model; see [access boundaries](docs/ARCHITECTURE.md#t02-access-boundaries). Use synthetic data only. Production self-signup is disabled pending mail authorization and delivery throttling.
 
-After rebuilding with `make dev`, use `make dev-password` to [reset the shared local demo password](docs/DEVELOPMENT.md#local-synthetic-account).
+After rebuilding with `make dev`, use `make dev-password` to [reset the legacy shared local demo password](docs/DEVELOPMENT.md#local-synthetic-account); it is not for demo imports.
 
 T03 covers member lists, search, details and membership changes. Administrators have read access and manage fields; membership users edit members. Restricted access requires both membership and treasurer roles. See the [T03 scope](docs/ARCHITECTURE.md#t03-membership-scope) and [test mapping](docs/TESTS.md#t03-membership-test-mapping).
 

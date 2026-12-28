@@ -9,6 +9,8 @@ from django.db import transaction
 from django.utils import timezone
 
 from config.club.models import ClubProfile, InstallationState, SetupDraft, installation_state
+from config.club.setup import is_demo_draft, verify_demo_draft
+from sandbox.demo_operations import DemoError
 
 _INVALID_DRAFT = "Die Einrichtung konnte nicht freigegeben werden."
 
@@ -18,6 +20,7 @@ class Command(BaseCommand):
 
     def add_arguments(self, parser: ArgumentParser) -> None:
         parser.add_argument("uuid")
+        parser.add_argument("--demo-version", help="Bestätigt die geprüfte Demo-Paketversion.")
 
     def handle(self, *args: Any, **options: Any) -> None:
         try:
@@ -40,8 +43,16 @@ class Command(BaseCommand):
                 raise CommandError(_INVALID_DRAFT)
 
             try:
-                validate_email(draft.email)
-            except ValidationError:
+                version = options["demo_version"]
+                if is_demo_draft(draft):
+                    if version != draft.demo_version:
+                        raise CommandError(_INVALID_DRAFT)
+                    verify_demo_draft(draft)
+                else:
+                    if version is not None:
+                        raise CommandError(_INVALID_DRAFT)
+                    validate_email(draft.email)
+            except DemoError, ValidationError:
                 raise CommandError(_INVALID_DRAFT) from None
 
             draft.approved = True

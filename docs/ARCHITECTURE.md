@@ -25,7 +25,7 @@ G08 provides the German-language Vereinsprofil at `/club/profile/` to active app
 
 G07 provides `/setup/`: fresh setup requires a session-bound reviewed draft and separate operator approval before creating one application administrator; an existing installation requires an active application administrator and creates no account. At most 32 active anonymous drafts are allowed; a review that exceeds capacity returns HTTP 429. Drafts expire after 15 minutes and expired drafts do not occupy active capacity. Expired drafts are removed on the next valid review; successful completion removes all drafts. A stale or incorrectly session-bound edit returns HTTP 409 without deleting a newer draft. There is no administrator recovery through this wizard. See the [operator steps](DEVELOPMENT.md#club-setup).
 
-The planned demo provisioning model offers empty setup or an explicit demo import in LOCAL, explicit provisioning in protected DEV and isolated fixtures in CI. PROD must reject demo operations. The current local seed creates an existing installation; ordinary restarts do not reseed accounts.
+G11 supports explicit, atomic demo import into fresh LOCAL or protected DEV installations, and only isolated test databases in CI. PROD is excluded. Setup requires a separate demo review and operator approval, or an operator may use the trusted interactive shell. The `Demo-Daten` banner identifies the import. Only the administrator receives a password initially; the other seven accounts require an administrator to set one. LOCAL-only reset restores package member and department data and names in place, with strict provenance and assignment checks; it does not reopen setup or modify accounts, permissions, passwords, logo or registration. See [operator steps](DEVELOPMENT.md#demo-provisioning-g11). The legacy local seed and Make startup remain unchanged; environment-specific startup belongs to G12.
 
 The environment names and access rules below describe the existing implementation until migrated. See [planned acceptance cases](TESTS.md#generic-club-acceptance).
 
@@ -35,7 +35,7 @@ G10 provides `sandbox.demo_package.reference_package("1")`, a read-only snapshot
 
 The snapshot contains the reference club names, the [seven departments](RULES.md), eight single-role account descriptions using the [reserved addresses](DEVELOPMENT.md#local-synthetic-account) and four fictional T03 members. Only Volleyball is released to the board and assigned to the department account in this example. Member `001` has two concurrent affiliations, `002` exits the club, `003` rejoins after a gap and `004` changes departments without leaving the club. Accounts are separate from members. No passwords, registration domain, fee rules or legacy mappings are included.
 
-Reading the package neither provisions a database nor sends mail. It does not change the local seed or make these examples defaults. Import and reset safeguards belong to G11; environment-specific startup belongs to G12.
+Reading the package neither provisions a database nor sends mail. It does not change the local seed or make these examples defaults. G11 provides the separate import and reset safeguards; environment-specific startup belongs to G12.
 
 ## T02 access boundaries
 
