@@ -7,6 +7,12 @@
   {% if navigation.accounts %}
     <a href="{% url 'accounts' %}">{% translate "Konten" %}</a>
   {% endif %}
+  {% if navigation.profile_admin %}
+    {% url 'profile_admin' as profile_admin_url %}
+    {% if profile_admin_url %}
+      <a href="{{ profile_admin_url }}"{% if request.path == profile_admin_url %} aria-current="page"{% endif %}>{% translate "Vereinsprofil" %}</a>
+    {% endif %}
+  {% endif %}
   {% if navigation.members %}
     <a href="{% url 'member-list' %}">{% translate "Mitglieder" %}</a>
   {% endif %}

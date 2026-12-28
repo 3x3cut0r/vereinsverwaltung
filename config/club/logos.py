@@ -1,8 +1,10 @@
 from io import BytesIO
 from struct import error as StructError
 
+from django.contrib.auth.base_user import AbstractBaseUser
 from django.contrib.auth.models import AnonymousUser, User
 from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
 from django.utils.translation import gettext as _
 from PIL import Image, PngImagePlugin
@@ -41,7 +43,8 @@ def _logo_png(data: bytes) -> bytes:
 
         with Image.open(BytesIO(data), formats=_FORMATS) as image:
             image.load()
-            rgba = image.convert("RGBA")
+            mode = "RGB" if image.mode == "RGB" and "transparency" not in image.info else "RGBA"
+            pixels = image.convert(mode)
     except (
         EOFError,
         Image.DecompressionBombError,
@@ -54,31 +57,48 @@ def _logo_png(data: bytes) -> bytes:
     ) as exc:
         raise ValidationError(_("Das Logo ist kein gültiges PNG- oder JPEG-Bild.")) from exc
 
-    longest = max(rgba.size)
+    longest = max(pixels.size)
     if longest > _THUMBNAIL_AXIS:
         size = (
-            max(1, round(rgba.width * _THUMBNAIL_AXIS / longest)),
-            max(1, round(rgba.height * _THUMBNAIL_AXIS / longest)),
+            max(1, round(pixels.width * _THUMBNAIL_AXIS / longest)),
+            max(1, round(pixels.height * _THUMBNAIL_AXIS / longest)),
         )
-        rgba = rgba.resize(size, Image.Resampling.LANCZOS)
+        pixels = pixels.resize(size, Image.Resampling.LANCZOS)
 
     # Copy pixels, including alpha, without carrying over the source image's metadata.
-    clean = Image.new("RGBA", rgba.size)
-    clean.paste(rgba)
+    clean = Image.new(pixels.mode, pixels.size)
+    clean.paste(pixels)
     with BytesIO() as output:
         clean.save(output, format="PNG")
         return output.getvalue()
 
 
-@transaction.atomic
-def set_logo(actor: User | AnonymousUser, data: bytes | None) -> None:
-    """Set or clear the configured club's logo after checking the current administrator role."""
+def uploaded_logo_png(upload: UploadedFile) -> bytes:
+    size = upload.size
+    if size is not None and size > _MAX_BYTES:
+        raise ValidationError(_("Das Logo darf höchstens 1 MiB groß sein."))
+    return _logo_png(upload.read(_MAX_BYTES + 1))
+
+
+def require_profile_administrator(
+    actor: AbstractBaseUser | AnonymousUser, *, lock: bool = False
+) -> None:
     if not isinstance(actor, User) or actor.pk is None or actor._state.adding:
         raise PermissionDenied
-    current_actor = User.objects.select_for_update().filter(pk=actor.pk).first()
+    current_actor = User.objects.select_for_update().filter(pk=actor.pk).first() if lock else actor
     if current_actor is None or "administrator" not in roles_for(current_actor):
         raise PermissionDenied
 
+
+@transaction.atomic
+def set_logo(actor: User | AnonymousUser, data: bytes | None) -> None:
+    """Set or clear the configured club's logo after checking the current administrator role."""
+    # Profile writers lock the singleton before locking the actor.
+    profile = ClubProfile.objects.select_for_update().filter(pk=1, fresh_marker=False).only("pk")
+    locked_profile = profile.first()
+    require_profile_administrator(actor, lock=True)
     logo_png = b"" if data is None else _logo_png(data)
-    if not ClubProfile.objects.filter(pk=1, fresh_marker=False).update(logo_png=logo_png):
+    if locked_profile is None:
         raise ValidationError(_("Das Vereinsprofil ist nicht eingerichtet."))
+    locked_profile.logo_png = logo_png
+    locked_profile.save(update_fields=["logo_png"])

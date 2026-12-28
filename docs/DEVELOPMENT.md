@@ -14,6 +14,8 @@ On macOS, start Docker Desktop first. If `docker` is missing from `PATH`, the pr
 
 Before initially exposing a fresh installation, restrict access at the HTTPS reverse proxy to the operator network and throttle `POST /setup/` there. This is an operator-configured control, not an application-provided request rate limit. Keep the restriction in place throughout setup: the 32 active anonymous draft limit can otherwise be exhausted, causing HTTP 429. If capacity is exhausted, wait for the drafts to expire while access remains private. Verify that the installation is configured before lifting the restriction.
 
+For `POST /club/profile/`, configure the reverse proxy to allow a 2 MiB request body. The Django logo file limit is 1 MiB; the larger request allowance accommodates multipart form overhead. The proxy limit is an operator configuration, not a verified application setting.
+
 For a fresh installation with the initial migration and fresh marker, open `/setup/`, review the club name, short name and administrator email, and create the draft. The operator must independently review that exact draft and approve only their own reviewed draft, never one supplied by a third party. Inside the trusted web container, run:
 
 ```bash

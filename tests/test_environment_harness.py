@@ -52,7 +52,12 @@ class EnvironmentHarnessTests(unittest.TestCase):
                 if variant == "dev":
                     *command, seed = calls.pop(0).args
                     self.assertEqual(command, [*shell[:-1], "--verbosity", "0", "-c"])
-                    self.assertIn("set_logo(actor,", seed)
+                    self.assertIn("'/club/profile/'", seed)
+                    self.assertIn("client.get(", seed)
+                    self.assertIn("client.post(", seed)
+                    self.assertIn(f"secure=True, HTTP_HOST={original!r}", seed)
+                    self.assertNotIn("set_logo(", seed)
+                    self.assertNotIn("profile.save(", seed)
                     compile(seed, "<GC04 seed>", "exec")
                 for host in (changed, original):
                     self.assertEqual(

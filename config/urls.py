@@ -9,7 +9,7 @@ from django.urls.resolvers import URLPattern, URLResolver
 from django.views.decorators.http import require_safe
 
 from config import views
-from config.club import accounts, registration, rosters, setup
+from config.club import accounts, profile_admin, registration, rosters, setup
 
 handler400 = views.bad_request
 handler500 = views.server_error
@@ -28,6 +28,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("setup/", setup.setup, name="setup"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("overview/", views.overview, name="overview"),
+    path("club/profile/", profile_admin.edit, name="profile_admin"),
     path("roles/<slug:name>/", views.role_detail, name="role"),
     path("register/", registration.register, name="register"),
     path("register/confirm/", registration.confirm, name="confirm"),

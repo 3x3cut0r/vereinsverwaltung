@@ -1,0 +1,77 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Vereinsprofil" %}{% endblock %}
+{% block page_styles %}
+  .profile-notice { border-inline-start: .25rem solid #10624f; padding: .75rem 1rem; background: white; }
+  .profile-notice[role="alert"] { border-color: #932a11; }
+  .profile-notice p { margin: 0; }
+  .profile-logo { padding: .75rem 1rem 1rem; }
+  .profile-logo legend { font-weight: 650; }
+  .profile-logo-fields { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: .75rem 1rem; }
+  .profile-logo-preview { margin: 0; }
+  .profile-logo-preview img {
+    display: block; width: 5rem; height: 5rem; object-fit: contain; padding: .25rem;
+    border: 1px solid #bbcec5; border-radius: .3rem; background: white;
+  }
+  .profile-logo-preview figcaption { margin-top: .25rem; font-size: .95rem; }
+  .profile-logo-removal label { display: inline-flex; align-items: center; gap: .5rem; min-height: 2.75rem; }
+  .profile-logo-removal input { flex: none; margin: 0 .4rem; }
+  @media (max-width: 46rem) {
+    .profile-logo-fields { grid-template-columns: minmax(0, 1fr); }
+  }
+{% endblock %}
+{% block content %}
+  <h1>{% translate "Vereinsprofil" %}</h1>
+  {% if stale %}
+    <div class="profile-notice" role="alert">
+      <p>{% translate "Das Vereinsprofil wurde inzwischen geändert. Deine Änderungen wurden nicht gespeichert." %}</p>
+      {{ form.non_field_errors }}
+      {{ form.version.errors }}
+    </div>
+    <p><a href="{% url 'profile_admin' %}">{% translate "Vereinsprofil neu laden" %}</a></p>
+  {% else %}
+    {% if saved %}
+      <p class="profile-notice" role="status">{% translate "Das Vereinsprofil wurde gespeichert." %}</p>
+    {% endif %}
+    <p>{% translate "Der Vereinsname erscheint bei der Anmeldung, der Kurzname im Hauptmenü." %}</p>
+    <form method="post" action="{% url 'profile_admin' %}" enctype="multipart/form-data" data-dirty>
+      {% csrf_token %}
+      {{ form.version.as_hidden }}
+      {% if form.non_field_errors or form.version.errors or form.remove_logo.errors and not club_branding.logo_url %}
+        <div class="profile-notice" role="alert">
+          {{ form.non_field_errors }}
+          {{ form.version.errors }}
+          {% if not club_branding.logo_url %}{{ form.remove_logo.errors }}{% endif %}
+        </div>
+      {% endif %}
+      <div>{{ form.name.as_field_group }}</div>
+      <div>{{ form.short_name.as_field_group }}</div>
+
+      <fieldset class="profile-logo">
+        <legend>{% translate "Vereinslogo" %}</legend>
+        <div class="profile-logo-fields">
+          <div>{{ form.logo.as_field_group }}</div>
+          {% if club_branding.logo_url %}
+            <figure class="profile-logo-preview">
+              <img src="{{ club_branding.logo_url }}" alt="{% translate 'Vereinslogo' %}" width="80" height="80">
+              <figcaption>{% translate "Aktuelles Logo" %}</figcaption>
+            </figure>
+          {% endif %}
+        </div>
+        {% if club_branding.logo_url %}
+          <div class="profile-logo-removal">
+            {{ form.remove_logo.errors }}
+            <label for="{{ form.remove_logo.id_for_label }}">
+              {{ form.remove_logo }} {% translate "Aktuelles Logo beim Speichern entfernen" %}
+            </label>
+            {% if form.remove_logo.help_text %}
+              <div class="helptext" id="{{ form.remove_logo.auto_id }}_helptext">{{ form.remove_logo.help_text }}</div>
+            {% endif %}
+          </div>
+        {% endif %}
+      </fieldset>
+
+      <button type="submit">{% translate "Änderungen speichern" %}</button>
+    </form>
+  {% endif %}
+{% endblock %}
