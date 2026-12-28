@@ -19,10 +19,12 @@ from django.views.decorators.http import require_http_methods
 
 from config.club.identity import AccountEmailField, in_use
 from config.club.models import ClubProfile, InstallationState, SetupDraft, installation_state
+from sandbox.demo_operations import DemoError, admin_email, demo_allowed, import_demo, package_for
 
 SESSION_KEY = "setup_id"
 ADMIN_ROLE = "administrator"
 FRESH_DRAFT_LIMIT = 32
+DEMO_VERSION = "1"
 
 
 class ReviewForm(forms.Form):
@@ -58,7 +60,7 @@ class FreshConfirmForm(ConfirmForm):
         widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
     )
 
-    def __init__(self, account: User, data: QueryDict | None = None) -> None:
+    def __init__(self, account: User | None, data: QueryDict | None = None) -> None:
         super().__init__(data)
         self.account = account
 
@@ -70,12 +72,34 @@ class FreshConfirmForm(ConfirmForm):
         if isinstance(password, str) and isinstance(repeat, str):
             if password != repeat:
                 self.add_error("password2", _("Die Passwörter stimmen nicht überein."))
-            elif cleaned.get("confirm"):
+            elif cleaned.get("confirm") and self.account is not None:
                 try:
                     validate_password(password, self.account)
                 except ValidationError as error:
                     self.add_error("password1", error)
         return cleaned
+
+
+def _demo_values(version: str) -> dict[str, str]:
+    package = package_for(version)
+    return {
+        "demo_key": package.key,
+        "demo_version": package.version,
+        "name": package.name,
+        "short_name": package.short_name,
+        "email": admin_email(package),
+    }
+
+
+def is_demo_draft(draft: SetupDraft) -> bool:
+    return bool(draft.demo_version or draft.demo_key)
+
+
+def verify_demo_draft(draft: SetupDraft) -> None:
+    if draft.demo_version != DEMO_VERSION or any(
+        getattr(draft, field) != value for field, value in _demo_values(draft.demo_version).items()
+    ):
+        raise DemoError("Der Entwurf passt nicht zum Demo-Paket.")
 
 
 def _is_admin(user: object) -> bool:
@@ -119,17 +143,24 @@ def _page(
     form: forms.Form | None = None,
 ) -> HttpResponse:
     pending = draft is not None and not draft.approved
+    demo = draft is not None and is_demo_draft(draft)
     if form is None:
         if draft is None:
             form = ReviewForm(fresh=fresh)
         elif not pending:
-            form = (
-                FreshConfirmForm(User(username=draft.email, email=draft.email))
-                if fresh
-                else ConfirmForm()
-            )
+            form = FreshConfirmForm(None) if fresh else ConfirmForm()
     return render(
-        request, "setup.html", {"fresh": fresh, "draft": draft, "form": form, "pending": pending}
+        request,
+        "setup.html",
+        {
+            "fresh": fresh,
+            "draft": draft,
+            "form": form,
+            "pending": pending,
+            "demo": demo,
+            "demo_version": DEMO_VERSION,
+            "offer_demo": fresh and draft is None and demo_allowed(),
+        },
     )
 
 
@@ -152,14 +183,29 @@ def _complete(
     if draft is None or not _matches_draft(request, draft) or not draft.approved:
         return _conflict()
 
-    account = User(username=draft.email, email=draft.email) if fresh else None
-    form = (
-        FreshConfirmForm(account, request.POST)
-        if account is not None
-        else ConfirmForm(request.POST)
-    )
+    demo = is_demo_draft(draft)
+    if demo:
+        if not fresh:
+            return _conflict()
+        verify_demo_draft(draft)
+
+    account = User(username=draft.email, email=draft.email) if fresh and not demo else None
+    form = FreshConfirmForm(account, request.POST) if fresh else ConfirmForm(request.POST)
     if not form.is_valid():
         return _page(request, fresh=fresh, draft=draft, form=form)
+
+    if demo:
+        if draft.expires_at <= timezone.now():
+            return _conflict()
+        try:
+            import_demo(
+                draft.demo_version, form.cleaned_data["password1"], expires_at=draft.expires_at
+            )
+        except DemoError as error:
+            form.add_error(None, str(error))
+            return _page(request, fresh=fresh, draft=draft, form=form)
+        request.session.pop(SESSION_KEY, None)
+        return redirect("login")
 
     if account is not None:
         account.set_password(form.cleaned_data["password1"])
@@ -185,6 +231,18 @@ def _submit(request: HttpRequest, actor: User | None, *, fresh: bool) -> HttpRes
     action = request.POST.get("action")
     if action not in {"review", "edit", "complete"}:
         return HttpResponse(_("Unbekannte Aktion."), status=400)
+
+    demo_review = "demo_version" in request.POST
+    if "demo_key" in request.POST or (
+        demo_review
+        and (
+            not fresh
+            or action != "review"
+            or request.POST.getlist("demo_version") != [DEMO_VERSION]
+            or any(field in request.POST for field in ("name", "short_name", "email"))
+        )
+    ):
+        return HttpResponse(_("Ungültige Auswahl für die Demo-Einrichtung."), status=400)
 
     if fresh and action == "review":
         replacement = _session_draft(request, actor)
@@ -223,23 +281,25 @@ def _submit(request: HttpRequest, actor: User | None, *, fresh: bool) -> HttpRes
             # Only the check under the profile lock can admit a fresh draft.
             if fresh and _fresh_drafts_full(now, draft):
                 return _draft_limit_reached()
-            form = ReviewForm(fresh=fresh, data=request.POST)
-            if not form.is_valid():
-                return _page(request, fresh=fresh, form=form)
+            if demo_review:
+                values = _demo_values(DEMO_VERSION)
+            else:
+                form = ReviewForm(fresh=fresh, data=request.POST)
+                if not form.is_valid():
+                    return _page(request, fresh=fresh, form=form)
+                values = {
+                    "name": form.cleaned_data["name"],
+                    "short_name": form.cleaned_data["short_name"],
+                    "email": form.cleaned_data.get("email", ""),
+                }
             if draft is not None and draft.expires_at > now:
                 draft.delete()
-            draft = SetupDraft.objects.create(
-                name=form.cleaned_data["name"],
-                short_name=form.cleaned_data["short_name"],
-                email=form.cleaned_data.get("email", ""),
-                actor=actor,
-                approved=not fresh,
-            )
+            draft = SetupDraft.objects.create(actor=actor, approved=not fresh, **values)
             if fresh:
                 request.session.cycle_key()
             request.session[SESSION_KEY] = str(draft.pk)
             return _page(request, fresh=fresh, draft=draft)
-    except IntegrityError:
+    except DemoError, IntegrityError:
         return _conflict()
 
 

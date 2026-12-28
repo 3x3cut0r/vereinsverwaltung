@@ -4,6 +4,8 @@ This document records reference policies and decisions, not a guide to implement
 
 **Scope decision (27.12.2026, project owner):** TSV Aschach provides reference cases. Its rates, dates, eligibility rules and import codes are not defaults for other clubs. Preserve the source and effective date when separating these cases from [general application behavior](ARCHITECTURE.md#one-club-per-installation). Never infer a missing financial rule from the demo.
 
+**G11 decision (28.12.2026, source: user instructions):** Import demo version `1` only into fresh local or protected DEV installations, or an isolated CI test database. Require separate setup review and operator approval, or a trusted interactive operator shell with target verification. Only the administrator initially receives a password; the other seven accounts require administrator action. Import is atomic and marked `Demo-Daten`. A LOCAL operator may reset package member and department data and names in place only with strict provenance, row and assignment checks; passwords, accounts, permissions, logo and registration remain unchanged. No web reset or reopening setup. Legacy seed and Make startup changes are deferred to G12. See [operator steps](DEVELOPMENT.md#demo-provisioning-g11).
+
 Quelle sind die [Beitrittsseite](https://www.tsv-aschach.de/mitglied-werden-neu/) und die Datei „Beitragsordnung TSV Aschach 2025.pdf“ vom 29.03.2025 im [Vereinsordner](https://drive.google.com/drive/folders/19C8NaNvjKsmgEOYXC9oAHCC1oSzHFVZz). Vor dem ersten echten Lauf den aktuellen Beschlussstand prüfen. Keine Beträge im Quellcode festschreiben.
 
 | Tarif | Pro Jahr | Neueintritt ab 1. Juli |

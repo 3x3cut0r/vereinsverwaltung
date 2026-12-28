@@ -110,6 +110,15 @@ class ClubProfile(models.Model):
     registration_revision: models.PositiveBigIntegerField[int, int] = (
         models.PositiveBigIntegerField(default=0)
     )
+    demo_key: models.CharField[str, str] = models.CharField(
+        max_length=100, default="", blank=True, editable=False
+    )
+    demo_version: models.CharField[str, str] = models.CharField(
+        max_length=100, default="", blank=True, editable=False
+    )
+    demo_inventory: models.JSONField[dict[str, list[int]], dict[str, list[int]]] = models.JSONField(
+        default=dict, blank=True, editable=False
+    )
 
     class Meta:
         constraints = [
@@ -128,6 +137,16 @@ class ClubProfile(models.Model):
             models.CheckConstraint(
                 condition=models.Q(fresh_marker=False) | models.Q(registration_domain=""),
                 name="club_clubprofile_no_marker_registration_domain",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(demo_key="", demo_version="", demo_inventory={})
+                | (
+                    models.Q(fresh_marker=False, demo_inventory__contains={})
+                    & ~models.Q(demo_key="")
+                    & ~models.Q(demo_version="")
+                    & ~models.Q(demo_inventory={})
+                ),
+                name="club_clubprofile_demo_provenance",
             ),
         ]
 
@@ -151,6 +170,12 @@ class SetupDraft(models.Model):
         default=setup_draft_expiry
     )
     approved: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+    demo_key: models.CharField[str, str] = models.CharField(
+        max_length=100, default="", blank=True, editable=False
+    )
+    demo_version: models.CharField[str, str] = models.CharField(
+        max_length=100, default="", blank=True, editable=False
+    )
 
 
 class InstallationState(StrEnum):

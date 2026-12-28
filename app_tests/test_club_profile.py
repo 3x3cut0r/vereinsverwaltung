@@ -11,6 +11,7 @@ from django.core.exceptions import ValidationError
 from django.core.management import call_command
 from django.db import IntegrityError, connection, transaction
 from django.db.migrations.executor import MigrationExecutor
+from django.test import Client
 
 from config.club.models import (
     Affiliation,
@@ -20,6 +21,7 @@ from config.club.models import (
     Member,
     Membership,
     Person,
+    SetupDraft,
     installation_state,
 )
 
@@ -30,6 +32,7 @@ PROFILE_MIGRATION = "0003_club_profile"
 LOGO_MIGRATION = "0004_logo"
 SETUP_DRAFT_MIGRATION = "0005_setup_draft"
 REGISTRATION_POLICY_MIGRATION = "0006_registration_policy"
+DEMO_PROVENANCE_MIGRATION = "0007_demo_provenance"
 MUSIC_CLUB = "Musikverein Morgenklang"
 SHORT_NAME = "MVM"
 LOGO_PNG = b64decode(
@@ -204,7 +207,7 @@ def test_empty_upgrade_is_existing(previous_club_schema: Apps) -> None:
     profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
     assert not profile_schema.get_model("club", "ClubProfile")._default_manager.exists()
 
-    call_command("migrate", "club", REGISTRATION_POLICY_MIGRATION, interactive=False, verbosity=0)
+    call_command("migrate", "club", DEMO_PROVENANCE_MIGRATION, interactive=False, verbosity=0)
 
     assert_no_club_activity()
     assert not ClubProfile.objects.exists()
@@ -233,7 +236,7 @@ def test_populated_upgrade_preserves_account_and_club_records(previous_club_sche
     profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
     assert not profile_schema.get_model("club", "ClubProfile")._default_manager.exists()
 
-    call_command("migrate", "club", REGISTRATION_POLICY_MIGRATION, interactive=False, verbosity=0)
+    call_command("migrate", "club", DEMO_PROVENANCE_MIGRATION, interactive=False, verbosity=0)
 
     assert list(User.objects.values_list("pk", "username", "email")) == [
         (user.pk, "upgrade-account", "upgrade@example.invalid"),
@@ -301,9 +304,8 @@ def test_registration_policy_upgrade_defaults_preserve_profile(isolated_migratio
         },
     )
 
-    call_command("migrate", "club", REGISTRATION_POLICY_MIGRATION, interactive=False, verbosity=0)
-
-    profile = ClubProfile.objects.get(pk=1)
+    policy_schema = migrate_to_historical_club_schema(REGISTRATION_POLICY_MIGRATION)
+    profile = policy_schema.get_model("club", "ClubProfile")._default_manager.get(pk=1)
     assert (profile.name, profile.short_name, profile.fresh_marker) == (
         MUSIC_CLUB,
         SHORT_NAME,
@@ -320,3 +322,92 @@ def test_registration_policy_upgrade_defaults_preserve_profile(isolated_migratio
     assert list(Member.objects.values_list("pk", "number", "person_id")) == [
         (member.pk, "G09-42", person.pk),
     ]
+
+
+def test_demo_provenance_upgrade_and_reverse_preserve_records(isolated_migration_db: None) -> None:
+    previous_schema = migrate_to_historical_club_schema(REGISTRATION_POLICY_MIGRATION)
+    # Flush deferred foreign-key checks before changing tables in the same test transaction.
+    with connection.cursor() as cursor:
+        cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+    profile_fields = {
+        "name": MUSIC_CLUB,
+        "short_name": SHORT_NAME,
+        "fresh_marker": False,
+        "registration_domain": "example.invalid",
+    }
+    draft_fields = {"name": MUSIC_CLUB, "short_name": SHORT_NAME, "approved": True}
+    previous_schema.get_model("club", "ClubProfile")._default_manager.update_or_create(
+        pk=1, defaults=profile_fields
+    )
+    draft = previous_schema.get_model("club", "SetupDraft")._default_manager.create(**draft_fields)
+
+    migrate_to_historical_club_schema(DEMO_PROVENANCE_MIGRATION)
+    profile = ClubProfile.objects.get(pk=1)
+    upgraded_draft = SetupDraft.objects.get(pk=draft.pk)
+    assert (profile.demo_key, profile.demo_version, profile.demo_inventory) == ("", "", {})
+    assert (upgraded_draft.demo_key, upgraded_draft.demo_version) == ("", "")
+
+    ClubProfile.objects.filter(pk=1).update(
+        demo_key="example", demo_version="1", demo_inventory={"members": [1]}
+    )
+    demo = SetupDraft.objects.create(**draft_fields, demo_key="example", demo_version="1")
+    restored_schema = migrate_to_historical_club_schema(REGISTRATION_POLICY_MIGRATION)
+    profiles = restored_schema.get_model("club", "ClubProfile")._default_manager
+    drafts = restored_schema.get_model("club", "SetupDraft")._default_manager
+    assert profiles.values(*profile_fields).get(pk=1) == profile_fields
+    assert drafts.values(*draft_fields).get(pk=draft.pk) == draft_fields
+    assert not drafts.filter(pk=demo.pk).exists()
+
+    migrate_to_historical_club_schema(DEMO_PROVENANCE_MIGRATION)
+    profile.refresh_from_db()
+    upgraded_draft.refresh_from_db()
+    assert not SetupDraft.objects.filter(pk=demo.pk).exists()
+    assert (profile.demo_key, profile.demo_version, profile.demo_inventory) == ("", "", {})
+    assert (upgraded_draft.demo_key, upgraded_draft.demo_version) == ("", "")
+
+
+@pytest.mark.parametrize(
+    ("key", "version", "inventory", "fresh"),
+    [
+        ("", "1", {"members": [1]}, False),
+        ("example", "", {"members": [1]}, False),
+        ("example", "1", {}, False),
+        ("", "", {"members": [1]}, False),
+        ("example", "1", {"members": [1]}, True),
+    ],
+)
+def test_database_rejects_invalid_demo_provenance(
+    key: str, version: str, inventory: dict[str, list[int]], fresh: bool
+) -> None:
+    ClubProfile.objects.all().delete()
+    with (
+        pytest.raises(IntegrityError, match="club_clubprofile_demo_provenance"),
+        transaction.atomic(),
+    ):
+        ClubProfile.objects.create(
+            name="" if fresh else MUSIC_CLUB,
+            short_name="" if fresh else SHORT_NAME,
+            fresh_marker=fresh,
+            demo_key=key,
+            demo_version=version,
+            demo_inventory=inventory,
+        )
+
+
+def test_demo_banner_depends_on_provenance_not_profile_name(client: Client) -> None:
+    banner = b"Demo-Daten"
+    assert banner not in client.get("/").content
+    ClubProfile.objects.update_or_create(
+        pk=1, defaults={"name": MUSIC_CLUB, "short_name": SHORT_NAME, "fresh_marker": False}
+    )
+    assert banner not in client.get("/").content
+
+    ClubProfile.objects.filter(pk=1).update(
+        demo_key="example", demo_version="1", demo_inventory={"members": [1]}
+    )
+    assert banner in client.get("/").content
+
+    ClubProfile.objects.filter(pk=1).update(name="Another Club", short_name="AC")
+    login = client.get("/")
+    assert b"Another Club" in login.content
+    assert banner in login.content

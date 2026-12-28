@@ -28,6 +28,32 @@ For an existing installation without a profile, sign in as an active application
 
 The local synthetic seed below creates an existing installation, not a fresh wizard installation.
 
+### Demo provisioning (G11)
+
+Import version `1` only into a fresh non-production installation: local or protected DEV; CI is limited to an isolated test database. PROD is excluded. In `/setup/`, select and separately review the demo import. An operator must independently verify the draft and run in the trusted web container:
+
+```bash
+python manage.py approve_setup <uuid> --demo-version 1
+```
+
+Complete setup in the original browser session. Alternatively, an operator who has verified the target may use a trusted interactive shell:
+
+```bash
+python manage.py import_demo 1
+```
+
+Enter only the administrator password, twice. The other seven accounts have unusable passwords until an administrator sets them through `/accounts/`. Import is atomic and displays the `Demo-Daten` banner. The legacy seed and Make startup are unchanged (G12); `make dev-password` is not for demo imports.
+
+Only a LOCAL operator may restore package member and department data and names in place:
+
+```bash
+python manage.py reset_demo --confirm tsv_local
+```
+
+Reset does not change passwords, accounts, permissions, logo or registration, and refuses uncertain provenance, extra, missing or replaced rows, and changed assignments. There is no web reset and reset does not reopen setup.
+
+Verify the target and a recoverable backup before migration. Reversing `0007_demo_provenance` discards demo drafts before removing their identifying fields. It preserves ordinary drafts and imported records but removes the demo marker and inventory. Applying the migration again cannot reconstruct them.
+
 ### Local synthetic account
 
 Run `make dev` in an interactive terminal. On first setup per local database, enter a new shared demo password twice; input is hidden. Never use a real password or put it in a command or file. Subsequent starts leave the existing demo accounts and roster unchanged and do not prompt for a password.

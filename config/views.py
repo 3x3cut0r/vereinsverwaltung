@@ -15,11 +15,15 @@ from config.club.registration_policy import active_registration_domain
 from config.club.rosters import can_view
 
 
-def club_branding(profile: ClubProfile | None) -> dict[str, str]:
+def club_branding(profile: ClubProfile | None) -> dict[str, str | bool]:
     if profile is None or profile.fresh_marker:
         return {}
 
-    branding = {"name": profile.name, "short_name": profile.short_name}
+    branding: dict[str, str | bool] = {
+        "name": profile.name,
+        "short_name": profile.short_name,
+        "is_demo": bool(profile.demo_key),
+    }
     if profile.logo_png:
         encoded = base64.b64encode(profile.logo_png).decode("ascii")
         branding["logo_url"] = f"data:image/png;base64,{encoded}"

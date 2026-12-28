@@ -1,0 +1,281 @@
+"""Exercise demo import and reset through their management commands."""
+
+from collections import Counter
+from collections.abc import Iterator
+from datetime import date
+from secrets import token_urlsafe
+from unittest.mock import patch
+
+import pytest
+from django.conf import settings
+from django.contrib.auth.models import Group, User
+from django.core import mail
+from django.core.management import call_command
+from django.core.management.base import CommandError
+from django.db import IntegrityError, connection
+from django.test import override_settings
+
+from config.club.models import (
+    AccountRevision,
+    Affiliation,
+    ClubProfile,
+    Department,
+    Member,
+    Membership,
+    NoteField,
+    Person,
+)
+from sandbox.demo_package import reference_package
+
+pytestmark = pytest.mark.django_db
+PASSWORD_READER = "sandbox.management.commands.import_demo.read_password"
+PACKAGE = reference_package("1")
+
+
+@pytest.fixture
+def local_demo_db(db: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
+    environment = settings.ENVIRONMENT
+    assert environment in {"ci", "local"}
+    assert connection.settings_dict["NAME"] == f"test_tsv_{environment}"
+    assert connection.in_atomic_block
+    # Simulate the name guard without leaving the open pytest transaction.
+    monkeypatch.setitem(connection.settings_dict, "NAME", "test_tsv_local")
+    with override_settings(ENVIRONMENT="local"):
+        yield
+
+
+def demo_state() -> tuple[list[object], ...]:
+    return (
+        list(ClubProfile.objects.order_by("pk").values()),
+        list(User.objects.order_by("pk").values()),
+        list(Group.objects.order_by("pk").values()),
+        list(User.objects.order_by("pk", "groups").values_list("pk", "groups")),
+        list(AccountRevision.objects.order_by("pk").values()),
+        list(
+            Department.objects.order_by("pk", "heads").values_list(
+                "pk", "name", "released_to_board", "heads"
+            )
+        ),
+        list(Person.objects.order_by("pk").values()),
+        list(Member.objects.order_by("pk").values()),
+        list(Membership.objects.order_by("pk").values()),
+        list(Affiliation.objects.order_by("pk").values()),
+    )
+
+
+def assert_unchanged(before: tuple[list[object], ...]) -> None:
+    if demo_state() != before:
+        pytest.fail("Demo command changed stored rows or relationships")
+    assert not mail.outbox
+
+
+@pytest.fixture
+def imported_demo() -> str:
+    password = token_urlsafe(24)
+    with patch(PASSWORD_READER, side_effect=[password, password]) as read_password:
+        call_command("import_demo", "1")
+    assert read_password.call_count == 2
+    return password
+
+
+def assert_reference_rows() -> None:
+    profile = ClubProfile.objects.get()
+    assert (profile.name, profile.short_name) == (PACKAGE.name, PACKAGE.short_name)
+    assert not profile.fresh_marker
+    assert set(Department.objects.values_list("name", "released_to_board")) == {
+        (department.name, department.released_to_board) for department in PACKAGE.departments
+    }
+    assert set(Member.objects.values_list("number", "person__first_name", "person__last_name")) == {
+        (member.number, member.first_name, member.last_name) for member in PACKAGE.members
+    }
+    assert Person.objects.count() == len(PACKAGE.members)
+    assert Counter(
+        Membership.objects.values_list("member__number", "start", "notice", "end")
+    ) == Counter(
+        (member.number, period.start, period.notice, period.end)
+        for member in PACKAGE.members
+        for period in member.periods
+    )
+    assert Counter(
+        Affiliation.objects.values_list(
+            "membership__member__number",
+            "membership__start",
+            "department__name",
+            "start",
+            "end",
+            "end_at_club_exit",
+        )
+    ) == Counter(
+        (member.number, period.start, link.department, link.start, link.end, link.end_at_club_exit)
+        for member in PACKAGE.members
+        for period in member.periods
+        for link in period.affiliations
+    )
+
+
+def test_import_demo_installs_full_reference_package(imported_demo: str) -> None:
+    assert settings.ENVIRONMENT in {"ci", "local"}
+    assert connection.settings_dict["NAME"] == f"test_tsv_{settings.ENVIRONMENT}"
+    assert_reference_rows()
+    assert User.objects.count() == len(PACKAGE.accounts)
+    for account in PACKAGE.accounts:
+        user = User.objects.get(username=account.email, email=account.email)
+        if account.role == "administrator":
+            assert user.is_active and user.check_password(imported_demo)
+        else:
+            assert not user.has_usable_password()
+        assert list(user.groups.values_list("name", flat=True)) == [account.role]
+        assert list(Department.objects.filter(heads=user).values_list("name", flat=True)) == (
+            [account.head_of] if account.head_of is not None else []
+        )
+    assert not mail.outbox
+
+
+def test_import_demo_refuses_duplicate(imported_demo: str) -> None:
+    before = demo_state()
+    with patch(PASSWORD_READER) as prompt, pytest.raises(CommandError):
+        call_command("import_demo", "1")
+    prompt.assert_not_called()
+    assert_unchanged(before)
+
+
+def test_import_demo_refuses_custom_fields() -> None:
+    NoteField.objects.create(label="Custom")
+    password = token_urlsafe(24)
+    before = demo_state()
+    with patch(PASSWORD_READER, side_effect=[password] * 2), pytest.raises(CommandError):
+        call_command("import_demo", "1")
+    assert_unchanged(before)
+
+
+@pytest.mark.parametrize("case", ["existing", "unsupported", "prod", "blank", "mismatch", "weak"])
+def test_import_demo_refuses_invalid_requests(case: str) -> None:
+    if case == "existing":
+        User.objects.create_user(username="existing@example.invalid")
+    before = demo_state()
+    password = token_urlsafe(24)
+    answers = {"blank": ["", ""], "mismatch": [password, password + "!"], "weak": ["qZ4!"] * 2}
+    environment = "prod" if case == "prod" else settings.ENVIRONMENT
+    with (
+        override_settings(ENVIRONMENT=environment),
+        patch(PASSWORD_READER, side_effect=answers.get(case, [password] * 2)),
+        pytest.raises(CommandError),
+    ):
+        call_command("import_demo", "2" if case == "unsupported" else "1")
+    assert_unchanged(before)
+
+
+def test_import_demo_rolls_back_after_membership_write_fails() -> None:
+    before = demo_state()
+    password = token_urlsafe(24)
+    with (
+        patch(PASSWORD_READER, side_effect=[password] * 2),
+        patch.object(Membership, "save", side_effect=IntegrityError()) as save,
+        pytest.raises((CommandError, IntegrityError)),
+    ):
+        call_command("import_demo", "1")
+    save.assert_called_once()
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db", "imported_demo")
+@pytest.mark.parametrize("args", [(), ("--confirm", "test_tsv_local")], ids=["missing", "wrong"])
+def test_reset_demo_requires_exact_confirmation(args: tuple[str, ...]) -> None:
+    before = demo_state()
+    with pytest.raises(CommandError):
+        call_command("reset_demo", *args)
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db")
+def test_reset_demo_refuses_non_demo_profile() -> None:
+    ClubProfile.objects.update_or_create(
+        pk=1,
+        defaults={"name": PACKAGE.name, "short_name": PACKAGE.short_name, "fresh_marker": False},
+    )
+    before = demo_state()
+    with pytest.raises(CommandError):
+        call_command("reset_demo", "--confirm", "tsv_local")
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db", "imported_demo")
+@pytest.mark.parametrize("environment", ["prod", "dev", "ci"])
+def test_reset_demo_refuses_non_local_environment(environment: str) -> None:
+    before = demo_state()
+    with override_settings(ENVIRONMENT=environment), pytest.raises(CommandError):
+        call_command("reset_demo", "--confirm", "tsv_local")
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db", "imported_demo")
+@pytest.mark.parametrize("change", ["additional", "replacement", "role", "missing", "link"])
+def test_reset_demo_refuses_mixed_data(change: str) -> None:
+    if change == "additional":
+        Department.objects.create(name="Unrelated department")
+    elif change == "role":
+        User.objects.get(username="board@example.invalid").groups.clear()
+    elif change == "missing":
+        Member.objects.get(number="004").delete()
+    elif change == "link":
+        Person.objects.update(first_name="Edited")
+        Affiliation.objects.filter(department__name="Walking").update(
+            department=Department.objects.get(name="Volleyball")
+        )
+    else:
+        original = Department.objects.get(name="Volleyball")
+        original.name = "Old Volleyball"
+        original.save(update_fields=["name"])
+        replacement = Department.objects.create(name="Volleyball", released_to_board=True)
+        assert replacement.pk != original.pk
+        replacement.heads.set(original.heads.all())
+        Affiliation.objects.filter(department=original).update(department=replacement)
+        original.delete()
+    before = demo_state()
+    with pytest.raises(CommandError):
+        call_command("reset_demo", "--confirm", "tsv_local")
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db", "imported_demo")
+def test_reset_demo_rolls_back_after_partial_restore() -> None:
+    Person.objects.update(first_name="Edited")
+    before = demo_state()
+    with (
+        patch.object(Membership, "save", side_effect=IntegrityError()),
+        pytest.raises(CommandError),
+    ):
+        call_command("reset_demo", "--confirm", "tsv_local")
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db", "imported_demo")
+def test_reset_demo_restores_edits_in_place_without_changing_passwords() -> None:
+    profile = ClubProfile.objects.get()
+    member = Member.objects.get(number="001")
+    person = member.person
+    period = Membership.objects.get(member=member)
+    affiliation = Affiliation.objects.get(membership=period, department__name="Tischtennis")
+    ClubProfile.objects.filter(pk=profile.pk).update(name="Edited club", short_name="Edited")
+    Person.objects.filter(pk=person.pk).update(first_name="Edited", last_name="Member")
+    Membership.objects.filter(pk=period.pk).update(start=date(2023, 2, 1))
+    Affiliation.objects.filter(pk=affiliation.pk).update(start=date(2025, 7, 1))
+    user = User.objects.get(username="administrator@example.invalid")
+    Department.objects.filter(name="Walking").update(name="Temporary")
+    Department.objects.filter(name="Fußball").update(name="Walking")
+    Department.objects.filter(name="Temporary").update(name="Fußball")
+    user.set_password(token_urlsafe(24))
+    user.save(update_fields=["password"])
+    passwords = dict(User.objects.values_list("pk", "password"))
+
+    call_command("reset_demo", "--confirm", "tsv_local")
+
+    for row in (profile, member, person, period, affiliation):
+        row.refresh_from_db()
+    assert member.person == person
+    assert period.member == member
+    assert affiliation.membership == period
+    assert_reference_rows()
+    if dict(User.objects.values_list("pk", "password")) != passwords:
+        pytest.fail("Reset changed demo account identities or password hashes")
+    assert not mail.outbox

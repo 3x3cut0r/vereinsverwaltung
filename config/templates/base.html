@@ -10,6 +10,8 @@
       * { box-sizing: border-box; }
       body { margin: 0; background: #f5f8f6; color: #12362f; font: 1rem/1.55 system-ui, sans-serif; }
       header { padding: .6rem 5%; background: #ffda64; overflow-wrap: anywhere; }
+      .demo-banner { padding: .6rem 5%; background: #f5e2c6; color: #612e12;
+        border-block-end: 2px solid #a13200; }
       .layout { display: grid; grid-template-columns: 17rem 1fr; min-height: 90vh; }
       aside { background: #103f36; color: white; padding: 2rem; }
       .club { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem;
@@ -78,6 +80,9 @@
       <header><strong>DEV</strong> &middot; {% translate "Nur Testdaten" %}
         {% if environment == "dev" %}&middot; <code>{{ dev_revision }}</code>{% endif %}
       </header>
+    {% endif %}
+    {% if club_branding.is_demo %}
+      <div class="demo-banner"><strong>{% translate "Demo-Daten" %}</strong></div>
     {% endif %}
     <div class="layout">
       <aside>
