@@ -18,6 +18,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 from config.club.identity import AccountEmailField, PasswordFormBase, in_use
+from config.club.models import ClubProfile, InstallationState, installation_state
 
 PENDING = "pending_registration"
 
@@ -39,12 +40,32 @@ class ConfirmationForm(PasswordFormBase):
     field_order = ["code", "new_password1", "new_password2"]
 
 
+def _require_signup_open() -> None:
+    if settings.ENVIRONMENT == "prod" or installation_state() == InstallationState.FRESH:
+        raise Http404
+
+
+def _create_account(form: ConfirmationForm, email: str) -> bool:
+    try:
+        with transaction.atomic():
+            # Share setup's profile-first lock order before checking installation state.
+            ClubProfile.objects.select_for_update().filter(pk=1).first()
+            _require_signup_open()
+            if in_use(email):
+                return False
+            form.save()
+    except IntegrityError:
+        if not in_use(email):
+            raise
+        return False
+    return True
+
+
 @login_not_required
 @never_cache
 @require_http_methods(["GET", "POST"])
 def register(request: HttpRequest) -> HttpResponse:
-    if settings.ENVIRONMENT == "prod":
-        raise Http404
+    _require_signup_open()
     form = RegistrationForm(request.POST if request.method == "POST" else None)
     if form.is_valid():
         request.session.pop(PENDING, None)
@@ -78,8 +99,7 @@ def register(request: HttpRequest) -> HttpResponse:
 @never_cache
 @require_http_methods(["GET", "POST"])
 def confirm(request: HttpRequest) -> HttpResponse:
-    if settings.ENVIRONMENT == "prod":
-        raise Http404
+    _require_signup_open()
     pending = request.session.get(PENDING)
     if not pending or pending["expires"] <= now().timestamp():
         request.session.pop(PENDING, None)
@@ -89,16 +109,9 @@ def confirm(request: HttpRequest) -> HttpResponse:
     form = ConfirmationForm(user, request.POST if request.method == "POST" else None)
     if form.is_valid():
         digest = sha256(form.cleaned_data["code"].encode()).hexdigest()
-        if secrets.compare_digest(pending["digest"], digest) and not in_use(email):
-            try:
-                with transaction.atomic():
-                    form.save()
-            except IntegrityError:
-                if not in_use(email):
-                    raise
-            else:
-                del request.session[PENDING]
-                return redirect("login")
+        if secrets.compare_digest(pending["digest"], digest) and _create_account(form, email):
+            del request.session[PENDING]
+            return redirect("login")
         pending["attempts"] -= 1
         if pending["attempts"]:
             request.session[PENDING] = pending

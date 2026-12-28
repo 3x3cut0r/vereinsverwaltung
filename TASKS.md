@@ -48,7 +48,9 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 - [x] **G06 · Branding** – Render the profile and validated optional logo with a neutral fallback. GC04.
   - 28.12.2026: `make test-environments` reproduced six branding failures. Added profile rendering, administrator-only internal logo writes and a disposable restart check. Fixed two test typing errors from `make check`; pending full verification.
   - Fixed historical migration tests and database access during error rendering. `PYTHONUNBUFFERED=1 make check` passed: 97 repository tests, 438 application tests per profile, disposable restart and rollback, strict docs and browser smoke at 390/1440 px. Track Pillow advisory GHSA-rr9w-vmjp-9cg9 (ImageMath is not used). Next: G07. Profile editing UI remains G08.
-- [ ] **G07 · Setup wizard** – Protect first-admin creation, review and completion. GC03.
+- [x] **G07 · Setup wizard** – Protect first-admin creation, review and completion. GC03.
+  - 28.12.2026: `make test-environments` reproduced eight failures before `/setup/` existed. Implemented operator approval and transactional completion. Review added stale-tab protection, a 32-draft cap, fresh signup blocking and synchronized PostgreSQL race tests. Next: repeat `make check`.
+  - `PYTHONUNBUFFERED=1 make check` passed (97 repository tests, 479 application tests, strict docs and stack smoke). The wizard was tested with Django clients, not end-to-end over HTTPS. Restrict initial access and throttle setup requests at the proxy to prevent draft exhaustion. Next: G08.
 - [ ] **G08 · Administration** – Allow authorized profile and logo changes after setup. GC04.
 - [ ] **G09 · Registration** – Configure allowed domains and derive mail text from the profile. Preserve production signup restrictions. GC05.
 - [ ] **G10 · Demo package** – Version synthetic TSV Aschach departments, accounts and T03 memberships. Add future features only as they ship. GC06.

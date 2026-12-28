@@ -67,6 +67,7 @@
       @media (max-width: 30rem) {
         .member-actions { flex-direction: column; align-items: stretch; }
       }
+      {% block page_styles %}{% endblock %}
     </style>
     <script defer src="{% url 'dirty-form-script' %}"></script>
   </head>

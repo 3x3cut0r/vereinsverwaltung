@@ -10,6 +10,22 @@ Start the local stack with `make dev`. It binds to `127.0.0.1:8000`; use `make d
 
 On macOS, start Docker Desktop first. If `docker` is missing from `PATH`, the project launcher also checks the standard Docker Desktop and user CLI directories without changing your shell configuration.
 
+### Club setup
+
+Before initially exposing a fresh installation, restrict access at the HTTPS reverse proxy to the operator network and throttle `POST /setup/` there. This is an operator-configured control, not an application-provided request rate limit. Keep the restriction in place throughout setup: the 32 active anonymous draft limit can otherwise be exhausted, causing HTTP 429. If capacity is exhausted, wait for the drafts to expire while access remains private. Verify that the installation is configured before lifting the restriction.
+
+For a fresh installation with the initial migration and fresh marker, open `/setup/`, review the club name, short name and administrator email, and create the draft. The operator must independently review that exact draft and approve only their own reviewed draft, never one supplied by a third party. Inside the trusted web container, run:
+
+```bash
+python manage.py approve_setup <uuid>
+```
+
+Use the reviewed draft UUID. Return to the same browser session to confirm and set the administrator password; do not put passwords in commands or output. The draft expires after 15 minutes. At most 32 active anonymous drafts are allowed; a new review at capacity returns HTTP 429. Expired drafts do not count towards capacity and are deleted on the next valid review. A valid review can replace the same session's active draft. Editing the matching draft removes it and returns to the form; a stale or incorrectly session-bound edit returns HTTP 409 without deleting a newer draft. Successful completion deletes all drafts.
+
+For an existing installation without a profile, sign in as an active application administrator, open `/setup/`, review and confirm the club name and short name. No new account or password is created. Django staff or superuser status alone is not sufficient. The wizard does not recover an unavailable administrator; resolve access separately. An already configured profile closes `/setup/`.
+
+The local synthetic seed below creates an existing installation, not a fresh wizard installation.
+
 ### Local synthetic account
 
 Run `make dev` in an interactive terminal. On first setup per local database, enter a new shared demo password twice; input is hidden. Never use a real password or put it in a command or file. Subsequent starts leave the existing demo accounts and roster unchanged and do not prompt for a password.
@@ -37,7 +53,7 @@ Manage accounts, roles, department assignments, activation and passwords at `/ac
 
 Deactivating an account invalidates its password and sessions. Set a new password before the user signs back in. If an edit conflicts with another administrator's change, reload the account and review the current assignments before saving.
 
-Outside production, `/register/` accepts only the exact `tsv-aschach.de` domain. Confirmation at `/register/confirm/` requires the original browser session and a random code valid for 15 minutes; five failed attempts submitted with an otherwise valid form end the attempt. A confirmed account starts without roles. Mail uses the fake in-memory backend only; it does not reach a mailbox. Production signup remains disabled pending mail authorization and delivery throttling. Never use real member data for these flows.
+Outside production, `/register/` accepts only the exact `tsv-aschach.de` domain. Registration is unavailable during fresh setup. Confirmation at `/register/confirm/` requires the original browser session and a random code valid for 15 minutes; five failed attempts submitted with an otherwise valid form end the attempt. A confirmed account starts without roles. Mail uses the fake in-memory backend only; it does not reach a mailbox. Production signup remains disabled pending mail authorization and delivery throttling. Never use real member data for these flows.
 
 Assign additional department heads through `/accounts/` to exercise their scope. Before migrations, verify the target and a recoverable backup as described under [stack isolation](#stack-isolation).
 

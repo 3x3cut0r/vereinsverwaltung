@@ -1,8 +1,10 @@
-from datetime import date
+from datetime import date, datetime, timedelta
 from enum import StrEnum
+from uuid import UUID, uuid4
 
 from django.contrib.auth.models import User
 from django.db import models
+from django.utils import timezone
 
 
 class AccountRevision(models.Model):
@@ -118,6 +120,27 @@ class ClubProfile(models.Model):
                 name="club_clubprofile_no_marker_logo",
             ),
         ]
+
+
+def setup_draft_expiry() -> datetime:
+    return timezone.now() + timedelta(minutes=15)
+
+
+class SetupDraft(models.Model):
+    id: models.UUIDField[UUID, UUID] = models.UUIDField(
+        primary_key=True, default=uuid4, editable=False
+    )
+    name: models.CharField[str, str] = models.CharField(max_length=200, blank=True)
+    short_name: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
+    email: models.EmailField[str, str] = models.EmailField(blank=True)
+    actor: models.ForeignKey[User | None, User | None] = models.ForeignKey(
+        User, on_delete=models.CASCADE, null=True, blank=True
+    )
+    actor_id: int | None
+    expires_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(
+        default=setup_draft_expiry
+    )
+    approved: models.BooleanField[bool, bool] = models.BooleanField(default=False)
 
 
 class InstallationState(StrEnum):
