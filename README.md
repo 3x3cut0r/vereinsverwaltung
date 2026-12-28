@@ -2,15 +2,15 @@
 
 Self-hosted membership and department management for one club per installation. TSV Aschach 1946 e. V. is the reference club, not a requirement for using the software.
 
-**Development status:** Club branding and registration policy are configurable. The [synthetic reference package](docs/ARCHITECTURE.md#synthetic-reference-package) supports explicit fresh non-production import; local startup is unchanged. See [demo provisioning and reset](docs/DEVELOPMENT.md#demo-provisioning-g11).
+**Development status:** Club branding and registration policy are configurable. The [synthetic reference package](docs/ARCHITECTURE.md#synthetic-reference-package) supports explicit fresh non-production import; see [demo provisioning and reset](docs/DEVELOPMENT.md#demo-provisioning-g11).
 
 G09 defaults registration to disabled, including on upgrades, with an optional single domain managed in the club profile. Production signup remains blocked; see the [decision and acceptance cases](docs/RULES.md#registration-policy-g09).
 
 Each installation can store one club name and short name. Titles and login use the name, navigation uses the short name, and unconfigured installations use neutral branding. After setup, active application administrators can edit the names and optional logo together in the German-language Vereinsprofil at `/club/profile/`; see [profile behavior](docs/ARCHITECTURE.md#one-club-per-installation). The `/setup/` wizard supports fresh installations and existing upgrades; see [setup and operator approval](docs/DEVELOPMENT.md#club-setup). Installation state grants no setup permissions.
 
-Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sandbox](http://127.0.0.1:8000/). It shows three synthetic examples, not real members. See [local setup and checks](docs/DEVELOPMENT.md#local-setup) for prerequisites, reset and shutdown.
+Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sandbox](http://127.0.0.1:8000/) noninteractively, without automatic data. Existing data is preserved. Fresh users choose normal setup or explicitly approved demo import at `/setup/`. See [local setup and checks](docs/DEVELOPMENT.md#local-setup).
 
-T02 adds session login and role-scoped navigation. On the first local `make dev` run for a database, enter a new synthetic demo password twice when prompted; never reuse a real password. Later starts do not change the demo accounts or prompt for a password. See the [demo accounts](docs/DEVELOPMENT.md#local-synthetic-account), then manage accounts at `/accounts/`. T02a adds scoped, read-only roster projections, not the T03 membership model; see [access boundaries](docs/ARCHITECTURE.md#t02-access-boundaries). Use synthetic data only. Production self-signup is disabled pending mail authorization and delivery throttling.
+T02 adds session login and role-scoped navigation. Manage accounts at `/accounts/`; the [legacy demo accounts](docs/DEVELOPMENT.md#local-synthetic-account) are not created on startup. T02a adds scoped, read-only roster projections, not the T03 membership model; see [access boundaries](docs/ARCHITECTURE.md#t02-access-boundaries). Use synthetic data only. Production self-signup is disabled pending mail authorization and delivery throttling.
 
 After rebuilding with `make dev`, use `make dev-password` to [reset the legacy shared local demo password](docs/DEVELOPMENT.md#local-synthetic-account); it is not for demo imports.
 

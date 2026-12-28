@@ -4,7 +4,7 @@
 
 ## One club per installation
 
-**Decision (27.12.2026):** Each installation manages one club. Other clubs run the same application with their own database and configuration. There is no tenant selector. The following is the target for G01–G15, not the current startup behavior.
+**Decision (27.12.2026):** Each installation manages one club. Other clubs run the same application with their own database and configuration. There is no tenant selector. The following describes the G01–G15 design; individual features may still be planned.
 
 | Owner | Responsibility |
 | --- | --- |
@@ -25,7 +25,9 @@ G08 provides the German-language Vereinsprofil at `/club/profile/` to active app
 
 G07 provides `/setup/`: fresh setup requires a session-bound reviewed draft and separate operator approval before creating one application administrator; an existing installation requires an active application administrator and creates no account. At most 32 active anonymous drafts are allowed; a review that exceeds capacity returns HTTP 429. Drafts expire after 15 minutes and expired drafts do not occupy active capacity. Expired drafts are removed on the next valid review; successful completion removes all drafts. A stale or incorrectly session-bound edit returns HTTP 409 without deleting a newer draft. There is no administrator recovery through this wizard. See the [operator steps](DEVELOPMENT.md#club-setup).
 
-G11 supports explicit, atomic demo import into fresh LOCAL or protected DEV installations, and only isolated test databases in CI. PROD is excluded. Setup requires a separate demo review and operator approval, or an operator may use the trusted interactive shell. The `Demo-Daten` banner identifies the import. Only the administrator receives a password initially; the other seven accounts require an administrator to set one. LOCAL-only reset restores package member and department data and names in place, with strict provenance and assignment checks; it does not reopen setup or modify accounts, permissions, passwords, logo or registration. See [operator steps](DEVELOPMENT.md#demo-provisioning-g11). The legacy local seed and Make startup remain unchanged; environment-specific startup belongs to G12.
+G11 supports explicit, atomic demo import into fresh LOCAL or protected DEV installations, and only isolated test databases in CI. PROD is excluded. Protected DEV requires HTTPS, a verified revision, secure cookies, disabled debug and a restricted proxy. Setup requires a separate demo review and operator approval, or an operator may use the trusted interactive shell. The `Demo-Daten` banner identifies the import. Only the administrator receives a password initially; the other seven accounts require an administrator to set one. LOCAL-only reset restores package member and department data and names in place, with strict provenance and assignment checks; it does not reopen setup or modify accounts, permissions, passwords, logo or registration. See [operator steps](DEVELOPMENT.md#demo-provisioning-g11).
+
+**G12 decision (28.12.2026, user confirmed):** Local `make dev` starts noninteractively without `seed_local`, `demo_accounts` or automatic data, preserving existing data. Fresh users choose normal setup or separately approved demo setup at `/setup/`, or an operator explicitly imports demo version `1`. The T02 Sample set is not automatic; there is no data takeover. The separate legacy `make dev-reset` and `make dev-password` retain their existing semantics and are not G11 commands.
 
 The environment names and access rules below describe the existing implementation until migrated. See [planned acceptance cases](TESTS.md#generic-club-acceptance).
 
@@ -35,7 +37,7 @@ G10 provides `sandbox.demo_package.reference_package("1")`, a read-only snapshot
 
 The snapshot contains the reference club names, the [seven departments](RULES.md), eight single-role account descriptions using the [reserved addresses](DEVELOPMENT.md#local-synthetic-account) and four fictional T03 members. Only Volleyball is released to the board and assigned to the department account in this example. Member `001` has two concurrent affiliations, `002` exits the club, `003` rejoins after a gap and `004` changes departments without leaving the club. Accounts are separate from members. No passwords, registration domain, fee rules or legacy mappings are included.
 
-Reading the package neither provisions a database nor sends mail. It does not change the local seed or make these examples defaults. G11 provides the separate import and reset safeguards; environment-specific startup belongs to G12.
+Reading the package neither provisions a database nor sends mail. It does not change the local seed or make these examples defaults. G11 provides the separate import and reset safeguards; G12 defines startup behavior above.
 
 ## T02 access boundaries
 
@@ -55,7 +57,7 @@ T03 covers member lists, search, details, admission, corrections, exits and depa
 
 | Environment | Purpose and revision | Isolation and access |
 |---|---|---|
-| Local (`tsv-local`) | Work on a feature branch. `make dev` starts the local stack with labelled synthetic `sandbox` samples. | Loopback only; no host database port. Reset known synthetic rows only on explicit request. |
+| Local (`tsv-local`) | Work on a feature branch. `make dev` starts noninteractively without automatic sample or demo data. | Loopback only; no host database port. Existing data is preserved; reset known synthetic rows only on explicit request. |
 | CI (`tsv-ci-<run>-<attempt>`) | Build and test a push or proposed merge on a fresh GitHub-hosted runner. | Temporary PostgreSQL, files and credentials per run. Remove containers, networks and volumes even after failure. |
 | Remote DEV (`club-dev`) | Test a green `develop` revision with synthetic data. Show `DEV` and the commit SHA in a persistent banner. | Proposed `https://dev.vereinsverwaltung.tsv-aschach.de` on an isolated test host. Restricted testers, separate accounts, no debug output. |
 | Production (`club-prod`) | Run an explicitly released, tested `main` image on the club VPS at `https://vereinsverwaltung.tsv-aschach.de`. | Only environment with live data. HTTPS reverse proxy, no debug or source mounts, independent backups and restricted operator access. |

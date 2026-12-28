@@ -7,7 +7,6 @@ LOCAL := bash tools/local_compose.sh
 
 dev:
 	$(LOCAL) up --build --wait --wait-timeout 120
-	$(LOCAL) exec web python manage.py demo_accounts
 	@printf 'Local DEV: http://127.0.0.1:%s/\n' "$${LOCAL_PORT:-8000}"
 
 dev-stop:

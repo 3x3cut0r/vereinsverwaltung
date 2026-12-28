@@ -46,7 +46,8 @@ if ENVIRONMENT not in PROJECTS or not re.fullmatch(
     raise ImproperlyConfigured("Environment and Compose project do not match.")
 
 DEV_REVISION = os.environ.get("DEV_REVISION", "") if ENVIRONMENT == "dev" else ""
-if ENVIRONMENT == "dev" and not re.fullmatch(r"[0-9a-f]{40}(?:[0-9a-f]{24})?", DEV_REVISION):
+DEV_REVISION_PATTERN = r"[0-9a-f]{40}(?:[0-9a-f]{24})?"
+if ENVIRONMENT == "dev" and not re.fullmatch(DEV_REVISION_PATTERN, DEV_REVISION):
     raise ImproperlyConfigured("DEV_REVISION must be a full lowercase Git commit ID.")
 
 # Compose merges environment maps, so a second override leaves both markers behind.

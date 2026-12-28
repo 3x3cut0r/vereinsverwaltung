@@ -6,7 +6,9 @@ T01 provides a Django sandbox, not a member management interface. T01a defines e
 
 The T01 local stack requires Git, Make, Docker Engine 28 or newer for [loopback port isolation](https://docs.docker.com/engine/network/port-publishing/), Compose v2.33 or newer and a local Docker Unix socket. It uses a Python 3.14.11 image, Django 5.2.20 LTS, PostgreSQL 18.7 and uv 0.14.0 with locked dependencies. Django version updates stay on 5.2 LTS; the Python image stays on the 3.14 minor line. Review any new runtime line as a separate compatibility change. Host Python is not needed to start the application. See the official [Django](https://docs.djangoproject.com/en/5.2/), [uv Docker](https://docs.astral.sh/uv/guides/integration/docker/) and [PostgreSQL](https://www.postgresql.org/docs/18/) documentation.
 
-Start the local stack with `make dev`. It binds to `127.0.0.1:8000`; use `make dev LOCAL_PORT=8080` if the documentation server or another process occupies that port. The stack uses labelled synthetic `sandbox` samples, never production data. No `.env` file is required and the database port is not published to the host.
+Start the local stack with `make dev`. It binds to `127.0.0.1:8000`; use `make dev LOCAL_PORT=8080` if the documentation server or another process occupies that port. Startup is noninteractive and does not create samples or demo accounts. No `.env` file is required and the database port is not published to the host.
+
+**G12 decision, 28.12.2026 (user confirmed):** `make dev` starts noninteractively, without `seed_local`, `demo_accounts` or automatic data, preserving existing data. Fresh users choose normal setup or separately reviewed and approved demo setup at `/setup/`; an operator may instead explicitly import demo version `1`. The T02 Sample set is not automatic. There is no data takeover. Legacy commands remain separate and unchanged.
 
 On macOS, start Docker Desktop first. If `docker` is missing from `PATH`, the project launcher also checks the standard Docker Desktop and user CLI directories without changing your shell configuration.
 
@@ -16,33 +18,33 @@ Before initially exposing a fresh installation, restrict access at the HTTPS rev
 
 For `POST /club/profile/`, configure the reverse proxy to allow a 2 MiB request body. The Django logo file limit is 1 MiB; the larger request allowance accommodates multipart form overhead. The proxy limit is an operator configuration, not a verified application setting.
 
-For a fresh installation with the initial migration and fresh marker, open `/setup/`, review the club name, short name and administrator email, and create the draft. The operator must independently review that exact draft and approve only their own reviewed draft, never one supplied by a third party. Inside the trusted web container, run:
+For a fresh installation with the initial migration and fresh marker, open `/setup/`, review the club name, short name and administrator email, and create the draft. The operator must independently review that exact draft and approve only their own reviewed draft, never one supplied by a third party. With the local stack running, replace `<uuid>` with the reviewed draft UUID and run:
 
 ```bash
-python manage.py approve_setup <uuid>
+bash tools/local_compose.sh exec web python manage.py approve_setup <uuid>
 ```
 
 Use the reviewed draft UUID. Return to the same browser session to confirm and set the administrator password; do not put passwords in commands or output. The draft expires after 15 minutes. At most 32 active anonymous drafts are allowed; a new review at capacity returns HTTP 429. Expired drafts do not count towards capacity and are deleted on the next valid review. A valid review can replace the same session's active draft. Editing the matching draft removes it and returns to the form; a stale or incorrectly session-bound edit returns HTTP 409 without deleting a newer draft. Successful completion deletes all drafts.
 
 For an existing installation without a profile, sign in as an active application administrator, open `/setup/`, review and confirm the club name and short name. No new account or password is created. Django staff or superuser status alone is not sufficient. The wizard does not recover an unavailable administrator; resolve access separately. An already configured profile closes `/setup/`.
 
-The local synthetic seed below creates an existing installation, not a fresh wizard installation.
+The legacy local synthetic seed creates an existing installation, not a fresh wizard installation; it is no longer run at startup.
 
 ### Demo provisioning (G11)
 
-Import version `1` only into a fresh non-production installation: local or protected DEV; CI is limited to an isolated test database. PROD is excluded. In `/setup/`, select and separately review the demo import. An operator must independently verify the draft and run in the trusted web container:
+Import version `1` only into a fresh non-production installation: local or protected DEV; CI is limited to an isolated test database. PROD is excluded. Protected DEV requires HTTPS, the verified revision, secure cookies, disabled debug and a restricted proxy. In `/setup/`, select and separately review the demo import. For local setup, an operator must independently verify the draft, replace `<uuid>` with its UUID and run:
 
 ```bash
-python manage.py approve_setup <uuid> --demo-version 1
+bash tools/local_compose.sh exec web python manage.py approve_setup <uuid> --demo-version 1
 ```
 
-Complete setup in the original browser session. Alternatively, an operator who has verified the target may use a trusted interactive shell:
+Complete setup in the original browser session. Alternatively, an operator who has verified the local target may run the interactive import:
 
 ```bash
-python manage.py import_demo 1
+bash tools/local_compose.sh exec web python manage.py import_demo 1
 ```
 
-Enter only the administrator password, twice. The other seven accounts have unusable passwords until an administrator sets them through `/accounts/`. Import is atomic and displays the `Demo-Daten` banner. The legacy seed and Make startup are unchanged (G12); `make dev-password` is not for demo imports.
+Enter only the administrator password, twice. The other seven accounts have unusable passwords until an administrator sets them through `/accounts/`. Import is atomic and displays the `Demo-Daten` banner. Startup no longer runs the legacy seed or account setup. Neither `make dev-reset` nor `make dev-password` is for G11 imports.
 
 Only a LOCAL operator may restore package member and department data and names in place:
 
@@ -56,9 +58,9 @@ Verify the target and a recoverable backup before migration. Reversing `0007_dem
 
 ### Local synthetic account
 
-Run `make dev` in an interactive terminal. On first setup per local database, enter a new shared demo password twice; input is hidden. Never use a real password or put it in a command or file. Subsequent starts leave the existing demo accounts and roster unchanged and do not prompt for a password.
+Before G12, local startup could create the following legacy accounts with a shared synthetic password. Startup no longer creates them or prompts for a password. Never use a real password or put it in a command or file.
 
-Sign in at `/` with one of these synthetic addresses; each account starts with exactly the named application role. Reserve these addresses for demo use: the reset identifies accounts by login and email, not original database ID.
+Where the legacy accounts already exist, sign in at `/` with one of these synthetic addresses; each was created with exactly the named application role. Reserve these addresses for demo use: the reset identifies accounts by login and email, not original database ID.
 
 | Login | Role |
 |---|---|
@@ -71,9 +73,9 @@ Sign in at `/` with one of these synthetic addresses; each account starts with e
 | `importer@example.invalid` | `importer` |
 | `exporter@example.invalid` | `exporter` |
 
-Setup also creates the synthetic department `Demo Volleyball`, its roster person `Alex Example`, and assigns the department account as its head. The department is released to the board. These are read-only roster projections, not T03 membership records. Only `administrator` grants access to `/samples/`; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
+Legacy account setup also created the synthetic department `Demo Volleyball`, its roster person `Alex Example`, and assigned the department account as its head. The department is released to the board. These are read-only roster projections, not T03 membership records. Only `administrator` grants access to `/samples/`; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
 
-Setup is local only and leaves unrelated accounts unaffected. Partial or conflicting demo logins, or an already occupied demo department name on initial setup, stop setup rather than overwrite existing data. Inspect and resolve the conflict before retrying.
+Legacy account setup is local only and leaves unrelated accounts unaffected. Partial or conflicting demo logins, or an already occupied demo department name on initial setup, stop it rather than overwrite existing data. Inspect and resolve the conflict before retrying.
 
 To reset the shared password, rebuild with `make dev` after updating the code, then run `make dev-password` in an interactive terminal while the stack is running. Enter the new password twice (hidden). Only the initialized local demo accounts are updated, all or none. Missing, inactive, Django staff or superuser accounts in the demo set block the reset. Roles and other accounts stay unchanged. Sign back in after the reset.
 
@@ -91,7 +93,7 @@ Assign additional department heads through `/accounts/` to exercise their scope.
 
 ### Stack isolation
 
-Use only one active checkout per Docker daemon: the local Compose project is always `tsv-local`. `make dev-stop` preserves the database volume. With the stack running, `make dev-reset` restores only `demo-1` through `demo-3`. Startup adds missing rows, never resets edited rows and never imports files from `examples/`.
+Use only one active checkout per Docker daemon: the local Compose project is always `tsv-local`. `make dev-stop` preserves the database volume. With the stack running, legacy `make dev-reset` creates missing `demo-1` through `demo-3` Sample rows and restores their labels; it is not a G11 reset. Startup does not add Sample rows or other data, preserves existing data and does not import files from `examples/`.
 
 The local override sets `TSV_ENVIRONMENT=local`. PostgreSQL listens only on a shared Unix socket, not TCP. The sandbox role owns its database and can create disposable test databases. Keep the socket volume private to this local project. No passwords, mail credentials or host database settings are needed. Django generates a temporary signing key on startup and sends mail only to memory.
 

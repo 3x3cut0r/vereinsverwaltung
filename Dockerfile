@@ -35,4 +35,4 @@ COPY --from=development-dependencies /opt/venv /opt/venv
 COPY pyproject.toml ./
 COPY app_tests/ app_tests/
 ENV HOME=/tmp COVERAGE_FILE=/tmp/.coverage MYPY_CACHE_DIR=/tmp/mypy
-CMD ["sh", "-ec", "python manage.py migrate --noinput && python manage.py seed_local && exec python manage.py runserver 0.0.0.0:8000"]
+CMD ["sh", "-ec", "python manage.py migrate --noinput && exec python manage.py runserver 0.0.0.0:8000"]
