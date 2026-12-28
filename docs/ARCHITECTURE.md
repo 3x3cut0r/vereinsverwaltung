@@ -29,6 +29,14 @@ The planned demo provisioning model offers empty setup or an explicit demo impor
 
 The environment names and access rules below describe the existing implementation until migrated. See [planned acceptance cases](TESTS.md#generic-club-acceptance).
 
+### Synthetic reference package
+
+G10 provides `sandbox.demo_package.reference_package("1")`, a read-only snapshot identified by `tsv-aschach` and the exact version string `1`. Unknown versions raise `ValueError` rather than selecting another version. Publish changed examples under a new version and include only shipped features.
+
+The snapshot contains the reference club names, the [seven departments](RULES.md), eight single-role account descriptions using the [reserved addresses](DEVELOPMENT.md#local-synthetic-account) and four fictional T03 members. Only Volleyball is released to the board and assigned to the department account in this example. Member `001` has two concurrent affiliations, `002` exits the club, `003` rejoins after a gap and `004` changes departments without leaving the club. Accounts are separate from members. No passwords, registration domain, fee rules or legacy mappings are included.
+
+Reading the package neither provisions a database nor sends mail. It does not change the local seed or make these examples defaults. Import and reset safeguards belong to G11; environment-specific startup belongs to G12.
+
 ## T02 access boundaries
 
 T02 adds session authentication to the sandbox foundation, not a membership application. Active users receive roles through Django groups. `/overview/` lists and filters only their own recognised roles; direct requests for unassigned or unknown role details return 404. The non-production `/samples/` view requires `view_samples`, granted only by `administrator`.
