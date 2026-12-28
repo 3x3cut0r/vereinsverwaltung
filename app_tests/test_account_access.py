@@ -3,14 +3,16 @@
 import pytest
 from django.contrib.auth.models import Group, User
 from django.core.management import call_command
-from django.test import Client
+from django.test import Client, override_settings
+
+from config.club.models import ClubProfile, Department, InstallationState, installation_state
 
 pytestmark = pytest.mark.django_db
 
 
 @pytest.mark.django_db(transaction=True)
 def test_upgrade_preserves_existing_accounts(client: Client) -> None:
-    from config.club.models import AccountRevision, Department, RosterPerson
+    from config.club.models import AccountRevision, RosterPerson
 
     call_command("migrate", "club", "zero", interactive=False, verbosity=0)
     try:
@@ -31,11 +33,32 @@ def test_upgrade_preserves_existing_accounts(client: Client) -> None:
     assert AccountRevision.objects.get(account=legacy).revision == 1
 
 
-def test_registration_entry_point(client: Client) -> None:
-    assert b'href="/register/"' in client.get("/").content
-    assert client.get("/register/").status_code == 200
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+def test_registration_entry_point(client: Client, environment: str) -> None:
+    Department.objects.create(name="Synthetic department")
+    assert installation_state() == InstallationState.EXISTING
+    with override_settings(ENVIRONMENT=environment):
+        response = client.get("/")
+        assert response.status_code == 200
+        assert b'href="/setup/"' not in response.content
+        assert (b'href="/register/"' in response.content) == (environment != "prod")
+        assert client.get("/register/").status_code == (404 if environment == "prod" else 200)
     for path in ("/accounts/", "/rosters/"):
         assert client.get(path).status_code == 302
+
+
+@pytest.mark.parametrize("environment", ["dev", "prod"])
+def test_fresh_login_links_to_setup(client: Client, environment: str) -> None:
+    ClubProfile.objects.update_or_create(
+        pk=1, defaults={"fresh_marker": True, "name": "", "short_name": "", "logo_png": b""}
+    )
+    assert installation_state() == InstallationState.FRESH
+    with override_settings(ENVIRONMENT=environment):
+        response = client.get("/")
+        assert response.status_code == 200
+        assert b'href="/setup/"' in response.content
+        assert b'href="/register/"' not in response.content
+        assert client.get("/setup/").status_code == 200
 
 
 def test_account_navigation_follows_role_revocation(client: Client) -> None:

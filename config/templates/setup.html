@@ -1,0 +1,110 @@
+{% extends "base.html" %}
+{% block title %}Verein einrichten{% endblock %}
+{% block page_styles %}
+  .setup { max-width: 38rem; }
+  .setup-steps { display: flex; flex-wrap: wrap; gap: .35rem 2rem; padding-inline-start: 1.5rem; margin-block: 0 1.75rem; }
+  .setup-steps li { border: 0; padding: 0; }
+  .setup-steps [aria-current="step"] { font-weight: 700; text-decoration: underline; text-underline-offset: .25em; }
+  .setup h2 { margin: 0 0 .65rem; font-size: 1.25rem; line-height: 1.3; }
+  .setup-review { margin-block: .75rem 1.5rem; }
+  .setup-review dt { border-top: 1px solid #bbcec5; padding-top: .6rem; font-weight: 650; }
+  .setup-review dd { margin: .15rem 0 .65rem; }
+  .setup-approval { border-inline-start: .25rem solid #10624f; padding: .9rem 1rem; background: white; }
+  .setup-approval p { margin: .5rem 0 0; }
+  .setup-command { display: block; margin: .75rem 0; padding: .65rem .8rem; background: #f5f8f6; overflow-wrap: anywhere; }
+  .setup-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .65rem 1rem; margin-top: 1.25rem; }
+  .setup-actions a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+  .setup-secondary { color: #075646; background: transparent; }
+  .setup-secondary:hover { color: white; }
+  @media (max-width: 30rem) {
+    .setup-steps { display: block; }
+    .setup-actions { flex-direction: column; align-items: stretch; }
+  }
+{% endblock %}
+{% block content %}
+  {% url 'setup' as setup_url %}
+  <div class="setup">
+    <h1>Verein einrichten</h1>
+    {% if fresh %}
+      <p>Richte das Vereinsprofil und das erste Administratorkonto ein.</p>
+    {% else %}
+      <p>Ergänze das Vereinsprofil. Dein bestehendes Konto bleibt unverändert. Es wird kein neues Konto angelegt.</p>
+    {% endif %}
+
+    <ol class="setup-steps" aria-label="Schritte der Einrichtung">
+      <li{% if not draft %} aria-current="step"{% endif %}>Angaben eingeben</li>
+      {% if fresh %}
+        <li{% if draft and pending %} aria-current="step"{% endif %}>Prüfen und freigeben</li>
+      {% endif %}
+      <li{% if draft and not pending %} aria-current="step"{% endif %}>{% if fresh %}Abschließen{% else %}Prüfen und abschließen{% endif %}</li>
+    </ol>
+
+    {% if not draft %}
+      <h2>Vereinsangaben</h2>
+      <form method="post" action="{{ setup_url }}">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="review">
+        {{ form.non_field_errors }}
+        <div>{{ form.name.as_field_group }}</div>
+        <div>{{ form.short_name.as_field_group }}</div>
+        {% if fresh %}
+          <div>{{ form.email.as_field_group }}</div>
+        {% endif %}
+        <div class="setup-actions">
+          <button type="submit">Angaben prüfen</button>
+        </div>
+      </form>
+    {% else %}
+      <h2>Angaben im Entwurf</h2>
+      <dl class="setup-review">
+        <dt>Vereinsname</dt>
+        <dd>{{ draft.name|force_escape }}</dd>
+        <dt>Kurzname</dt>
+        <dd>{{ draft.short_name|force_escape }}</dd>
+        {% if fresh %}
+          <dt>E-Mail-Adresse des ersten Administratorkontos</dt>
+          <dd>{{ draft.email|force_escape }}</dd>
+        {% endif %}
+      </dl>
+
+      {% if pending %}
+        <section class="setup-approval" aria-labelledby="setup-approval-title">
+          <h2 id="setup-approval-title">Freigabe steht aus</h2>
+          <p>Der Entwurf ist ab dem Erstellen 15 Minuten gültig. Ist er abgelaufen, reiche die Angaben erneut zur Prüfung ein.</p>
+          <p>Wenn du diese Installation betreibst, prüfe die Angaben oben und gib im Terminal nur deinen eigenen, geprüften Entwurf frei:</p>
+          <code class="setup-command">python manage.py approve_setup {{ draft.pk }}</code>
+          <p>Lade danach die Seite im selben Browser neu, um mit der Einrichtung fortzufahren.</p>
+        </section>
+      {% else %}
+        <h2>Einrichtung abschließen</h2>
+        {% if fresh %}
+          <p>Der Entwurf ist freigegeben. Lege jetzt das Passwort für das erste Administratorkonto fest.</p>
+        {% endif %}
+        <form method="post" action="{{ setup_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="complete">
+          <input type="hidden" name="setup_id" value="{{ draft.pk }}">
+          {{ form.non_field_errors }}
+          {% if fresh %}
+            <div>{{ form.password1.as_field_group }}</div>
+            <div>{{ form.password2.as_field_group }}</div>
+          {% endif %}
+          <div>{{ form.confirm.as_field_group }}</div>
+          <div class="setup-actions">
+            <button type="submit">Einrichtung abschließen</button>
+          </div>
+        </form>
+      {% endif %}
+
+      <div class="setup-actions">
+        {% if pending %}<a href="{{ setup_url }}">Freigabestatus neu laden</a>{% endif %}
+        <form method="post" action="{{ setup_url }}">
+          {% csrf_token %}
+          <input type="hidden" name="action" value="edit">
+          <input type="hidden" name="setup_id" value="{{ draft.pk }}">
+          <button class="setup-secondary" type="submit">Angaben ändern</button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+{% endblock %}

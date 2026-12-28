@@ -13,7 +13,9 @@
     {{ form.password.label_tag }}{{ form.password }}
     <button type="submit">{% translate "Anmelden" %}</button>
   </form>
-  {% if environment != "prod" %}
+  {% if fresh_installation %}
+    <p><a href="{% url 'setup' %}">{% translate "Verein einrichten" %}</a></p>
+  {% elif environment != "prod" %}
     <p><a href="{% url 'register' %}">{% translate "Registrieren" %}</a></p>
   {% endif %}
 {% endblock %}

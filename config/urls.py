@@ -9,7 +9,7 @@ from django.urls.resolvers import URLPattern, URLResolver
 from django.views.decorators.http import require_safe
 
 from config import views
-from config.club import accounts, registration, rosters
+from config.club import accounts, registration, rosters, setup
 
 handler400 = views.bad_request
 handler500 = views.server_error
@@ -25,6 +25,7 @@ def dirty_form_script(request: HttpRequest) -> FileResponse:
 urlpatterns: list[URLPattern | URLResolver] = [
     path("static/dirty-form.js", dirty_form_script, name="dirty-form-script"),
     path("", LoginView.as_view(template_name="login.html"), name="login"),
+    path("setup/", setup.setup, name="setup"),
     path("logout/", LogoutView.as_view(), name="logout"),
     path("overview/", views.overview, name="overview"),
     path("roles/<slug:name>/", views.role_detail, name="role"),

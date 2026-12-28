@@ -9,7 +9,7 @@ from django.views.decorators.http import require_safe
 
 from config.access import allows, roles_for
 from config.club.member_list import can_view as can_view_members
-from config.club.models import ClubProfile
+from config.club.models import ClubProfile, InstallationState, installation_state
 from config.club.rosters import can_view
 
 
@@ -42,6 +42,9 @@ def environment(request: HttpRequest) -> dict[str, object]:
     return {
         **_environment_context(),
         "club_branding": SimpleLazyObject(_club_branding),
+        "fresh_installation": SimpleLazyObject(
+            lambda: installation_state() == InstallationState.FRESH
+        ),
         "navigation": SimpleLazyObject(navigation),
     }
 
