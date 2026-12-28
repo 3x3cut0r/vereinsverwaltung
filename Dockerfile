@@ -1,4 +1,4 @@
-FROM nginx/nginx-unprivileged:1.30.6-alpine AS local-gateway
+FROM nginx/nginx-unprivileged:1.31.10-alpine AS local-gateway
 USER root
 RUN apk add --no-cache nftables
 
