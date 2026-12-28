@@ -8,9 +8,9 @@
     <p>{% translate "Deine E-Mail-Adresse in Kleinbuchstaben ist dein Benutzername. Die Vereinsadministration vergibt die Rollen separat." %}</p>
     <p><a href="{% url 'register' %}">{% translate "Adresse ändern oder neuen Code anfordern" %}</a></p>
   {% else %}
-    <p>{% translate "Du brauchst eine Adresse mit @tsv-aschach.de. Für andere Adressen legt die Vereinsadministration dein Konto an." %}</p>
+    <p>{% blocktranslate with domain=registration_domain %}Du brauchst eine Adresse mit @{{ domain }}. Für andere Adressen legt die Vereinsadministration dein Konto an.{% endblocktranslate %}</p>
   {% endif %}
-  {% if environment != "prod" %}<p>{% translate "Testbetrieb: E-Mails werden nicht zugestellt." %}</p>{% endif %}
+  <p>{% translate "Testbetrieb: E-Mails werden nicht zugestellt." %}</p>
   <form method="post" class="login">
     {% csrf_token %}
     {{ form.as_div }}

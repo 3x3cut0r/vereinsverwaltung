@@ -29,6 +29,12 @@ Source: the club representative's requirements and clarification on age changes 
 
 Source: club representative, 21.12.2026. Start with one administrator. Administrators can create password accounts and assign roles and departments. Only the exact `tsv-aschach.de` email domain qualifies for self-registration via a confirmation form. External accounts require an administrator. Verification confirms mailbox access, not membership or permission to view data. Require a role assignment before showing club data; never let a registrant select a role. Recheck changes of address and revoke access immediately when a role is removed.
 
+### Registration policy (G09)
+
+**Decision (28.12.2026, project owner):** For G09, registration defaults to disabled on fresh installations and upgrades. An active application administrator may optionally configure exactly one ASCII DNS domain in Vereinsprofil for LOCAL, CI and DEV; only an exact domain match qualifies. Clearing the domain disables registration. Any policy change invalidates pending codes, including if the same domain is re-enabled later. Captured confirmation mail uses the profile's full club name. Confirmed accounts receive no roles. PROD registration remains blocked; external delivery is not included. The 21.12.2026 domain above remains a reference-club decision, not a general default. See [GC05](TESTS.md#generic-club-acceptance).
+
+G09 implements this policy; see the [registration behavior](ARCHITECTURE.md#one-club-per-installation) and GC05 for test mappings and their limits.
+
 Proposed list defaults below. Treat viewing, editing, export (including PDF/Excel), bulk email and SEPA release as separate permissions. Scope rows **and fields** before filtering, searching or counting. Apply the same restrictions to direct links, reports and downloads.
 
 | Role | Visible lists | Restrictions |

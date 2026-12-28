@@ -1,4 +1,4 @@
-"""G08 / GC04: edit club branding through the app-admin profile form."""
+"""Edit club branding and registration policy through the app-admin profile form."""
 
 import re
 from base64 import b64encode
@@ -10,7 +10,7 @@ import pytest
 from django.conf import settings
 from django.contrib.auth.models import Group, User
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.test import Client
+from django.test import Client, override_settings
 from PIL import Image, PngImagePlugin
 
 from config.club.models import ClubProfile, Member, Membership, Person
@@ -22,6 +22,7 @@ OVERVIEW_URL = "/overview/"
 PROFILE_LINK = rb'<a\b[^>]*\bhref=["\']/club/profile/["\'][^>]*>(.*?)</a>'
 ORIGINAL = {"name": "Sportverein Morgenwiese", "short_name": "SVM"}
 RENAMED = {"name": "Sportverein Abendwiese", "short_name": "SVA"}
+DOMAIN = "morgenwiese.example"
 PNG_URI = b"data:image/png;base64,"
 
 
@@ -99,9 +100,13 @@ def test_configured_app_admin_sees_profile_link(
 
 
 @pytest.mark.parametrize("role", ["membership", "no-role", "staff-superuser"])
+@override_settings(ENVIRONMENT="dev")
 def test_non_admin_has_no_link_and_cannot_access_profile_directly(
     client: Client, profile: ClubProfile, role: str
 ) -> None:
+    profile.registration_domain = DOMAIN
+    profile.registration_revision = 7
+    profile.save(update_fields=["registration_domain", "registration_revision"])
     staff = role == "staff-superuser"
     user = User.objects.create_user(username="profile-viewer", is_staff=staff, is_superuser=staff)
     if role == "membership":
@@ -112,11 +117,15 @@ def test_non_admin_has_no_link_and_cannot_access_profile_directly(
 
     overview = client.get(OVERVIEW_URL)
     read = client.get(PROFILE_URL)
-    write = client.post(PROFILE_URL, {**RENAMED, "remove_logo": "on"})
+    write = client.post(
+        PROFILE_URL, {**RENAMED, "remove_logo": "on", "registration_domain": "other.example"}
+    )
 
     assert overview.status_code == 200
     assert not re.search(PROFILE_LINK, overview.content, re.DOTALL)
     assert (read.status_code, write.status_code) == (403, 403)
+    profile.refresh_from_db()
+    assert (profile.registration_domain, profile.registration_revision) == (DOMAIN, 7)
     assert profile_snapshot() == before
 
 
@@ -155,6 +164,7 @@ def test_unconfigured_profile_is_hidden_and_returns_404(
     assert profile_snapshot() == before
 
 
+@override_settings(ENVIRONMENT="dev")
 def test_revoking_admin_blocks_an_already_open_form(
     client: Client, administrator: User, profile: ClubProfile
 ) -> None:
@@ -163,7 +173,10 @@ def test_revoking_admin_blocks_an_already_open_form(
     administrator.groups.remove(Group.objects.get(name="administrator"))
     before = profile_snapshot()
 
-    assert client.post(PROFILE_URL, {**RENAMED, "version": version}).status_code == 403
+    response = client.post(
+        PROFILE_URL, {**RENAMED, "version": version, "registration_domain": DOMAIN}
+    )
+    assert response.status_code == 403
     assert client.get(PROFILE_URL).status_code == 403
     assert not re.search(PROFILE_LINK, client.get(OVERVIEW_URL).content, re.DOTALL)
     assert profile_snapshot() == before
@@ -324,3 +337,120 @@ def test_stale_form_cannot_overwrite_newer_names_or_logo(
 
     assert response.status_code == 409
     assert profile_snapshot() == before
+
+
+@pytest.mark.parametrize("environment", ["local", "ci", "dev"])
+def test_omitting_registration_domain_preserves_policy(
+    client: Client, administrator: User, profile: ClubProfile, environment: str
+) -> None:
+    profile.registration_domain = DOMAIN
+    profile.registration_revision = 7
+    profile.save(update_fields=["registration_domain", "registration_revision"])
+    client.force_login(administrator)
+
+    with override_settings(ENVIRONMENT=environment):
+        page = client.get(PROFILE_URL)
+        assert b'name="registration_domain"' in page.content
+        assert DOMAIN.encode() in page.content
+        response = client.post(PROFILE_URL, {**RENAMED, "version": edit_version(client, profile)})
+
+    assert response.status_code == 302
+    profile.refresh_from_db()
+    assert profile.name == RENAMED["name"]
+    assert (profile.registration_domain, profile.registration_revision) == (DOMAIN, 7)
+
+
+@pytest.mark.parametrize("domains", [[DOMAIN, "other.example"], [DOMAIN, DOMAIN], [DOMAIN, ""]])
+@override_settings(ENVIRONMENT="dev")
+def test_repeated_registration_domain_has_field_error_and_no_partial_write(
+    client: Client, administrator: User, profile: ClubProfile, domains: list[str]
+) -> None:
+    profile.registration_domain = DOMAIN
+    profile.registration_revision = 7
+    profile.save(update_fields=["registration_domain", "registration_revision"])
+    client.force_login(administrator)
+    before = profile_snapshot()
+
+    response = client.post(
+        PROFILE_URL,
+        {
+            **RENAMED,
+            "version": edit_version(client, profile),
+            "registration_domain": domains,
+            "logo": logo_upload(image_bytes("teal")),
+        },
+    )
+
+    error = "Gib die Registrierungsdomain nur einmal an."
+    assert response.status_code == 200
+    assert response.context is not None
+    assert response.context["form"].errors == {"registration_domain": [error]}
+    assert error.encode() in response.content
+    assert profile_snapshot() == before
+
+
+@pytest.mark.parametrize("environment", ["prod", "unknown"])
+@pytest.mark.parametrize("submitted_domain", ["other.example", [DOMAIN, "other.example"]])
+def test_registration_domain_is_hidden_and_ignores_forged_posts(
+    client: Client,
+    administrator: User,
+    profile: ClubProfile,
+    environment: str,
+    submitted_domain: str | list[str],
+) -> None:
+    profile.registration_domain = DOMAIN
+    profile.registration_revision = 7
+    profile.save(update_fields=["registration_domain", "registration_revision"])
+    client.force_login(administrator)
+
+    with override_settings(ENVIRONMENT=environment):
+        page = client.get(PROFILE_URL)
+        assert b'name="registration_domain"' not in page.content
+        assert DOMAIN.encode() not in page.content
+        response = client.post(
+            PROFILE_URL,
+            {
+                **RENAMED,
+                "version": edit_version(client, profile),
+                "registration_domain": submitted_domain,
+                "registration_revision": 99,
+            },
+        )
+
+    assert response.status_code == 302
+    profile.refresh_from_db()
+    assert profile.name == RENAMED["name"]
+    assert (profile.registration_domain, profile.registration_revision) == (DOMAIN, 7)
+
+
+@override_settings(ENVIRONMENT="dev")
+def test_stale_form_is_rejected_after_clearing_and_restoring_registration_domain(
+    client: Client, administrator: User, profile: ClubProfile
+) -> None:
+    client.force_login(administrator)
+    response = client.post(
+        PROFILE_URL,
+        {
+            **ORIGINAL,
+            "version": edit_version(client, profile),
+            "registration_domain": DOMAIN.upper(),
+        },
+    )
+    assert response.status_code == 302
+    profile.refresh_from_db()
+    assert (profile.registration_domain, profile.registration_revision) == (DOMAIN, 1)
+    stale_version = edit_version(client, profile)
+    stale_data = {**RENAMED, "version": stale_version, "registration_domain": "other.example"}
+
+    for domain, revision in ((DOMAIN, 1), ("", 2), (DOMAIN, 3)):
+        response = client.post(
+            PROFILE_URL,
+            {**ORIGINAL, "version": edit_version(client, profile), "registration_domain": domain},
+        )
+        assert response.status_code == 302
+        profile.refresh_from_db()
+        assert (profile.registration_domain, profile.registration_revision) == (domain, revision)
+        if revision > 1:
+            before = profile_snapshot()
+            assert client.post(PROFILE_URL, stale_data).status_code == 409
+            assert profile_snapshot() == before

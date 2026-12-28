@@ -1,4 +1,5 @@
 import base64
+from functools import cache
 
 from django.conf import settings
 from django.http import Http404, HttpRequest, HttpResponse
@@ -10,12 +11,12 @@ from django.views.decorators.http import require_safe
 from config.access import allows, roles_for
 from config.club.member_list import can_view as can_view_members
 from config.club.models import ClubProfile, InstallationState, installation_state
+from config.club.registration_policy import active_registration_domain
 from config.club.rosters import can_view
 
 
-def _club_branding() -> dict[str, str]:
-    profile = ClubProfile.objects.filter(pk=1, fresh_marker=False).first()
-    if profile is None:
+def club_branding(profile: ClubProfile | None) -> dict[str, str]:
+    if profile is None or profile.fresh_marker:
         return {}
 
     branding = {"name": profile.name, "short_name": profile.short_name}
@@ -30,7 +31,19 @@ def _environment_context() -> dict[str, object]:
 
 
 def environment(request: HttpRequest) -> dict[str, object]:
-    branding = SimpleLazyObject(_club_branding)
+    @cache
+    def profile() -> ClubProfile | None:
+        return ClubProfile.objects.filter(pk=1).first()
+
+    def fresh_installation() -> bool:
+        current = profile()
+        return (
+            current is not None
+            and current.fresh_marker
+            and installation_state() == InstallationState.FRESH
+        )
+
+    branding = SimpleLazyObject(lambda: club_branding(profile()))
 
     def navigation() -> dict[str, bool]:
         roles = roles_for(request.user)
@@ -45,9 +58,8 @@ def environment(request: HttpRequest) -> dict[str, object]:
     return {
         **_environment_context(),
         "club_branding": branding,
-        "fresh_installation": SimpleLazyObject(
-            lambda: installation_state() == InstallationState.FRESH
-        ),
+        "fresh_installation": SimpleLazyObject(fresh_installation),
+        "signup_open": SimpleLazyObject(lambda: bool(active_registration_domain(profile()))),
         "navigation": SimpleLazyObject(navigation),
     }
 

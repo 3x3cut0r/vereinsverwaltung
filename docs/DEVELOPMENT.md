@@ -55,7 +55,11 @@ Manage accounts, roles, department assignments, activation and passwords at `/ac
 
 Deactivating an account invalidates its password and sessions. Set a new password before the user signs back in. If an edit conflicts with another administrator's change, reload the account and review the current assignments before saving.
 
-Outside production, `/register/` accepts only the exact `tsv-aschach.de` domain. Registration is unavailable during fresh setup. Confirmation at `/register/confirm/` requires the original browser session and a random code valid for 15 minutes; five failed attempts submitted with an otherwise valid form end the attempt. A confirmed account starts without roles. Mail uses the fake in-memory backend only; it does not reach a mailbox. Production signup remains disabled pending mail authorization and delivery throttling. Never use real member data for these flows.
+Registration starts disabled, including after upgrades. An active application administrator may set one exact ASCII DNS domain in Vereinsprofil for LOCAL, CI and DEV, or clear it to disable signup. `/register/` accepts only the configured domain and is unavailable during fresh setup. Confirmation at `/register/confirm/` requires the original browser session and a random code valid for 15 minutes; five failed attempts submitted with an otherwise valid form end the attempt. A confirmed account starts without roles. Mail uses the fake in-memory backend only; it does not reach a mailbox. Production signup remains disabled pending mail authorization and delivery throttling. Never use real member data for these flows.
+
+Every policy change invalidates pending codes, even if the same domain is re-enabled. Captured mail uses the full club name. External delivery is out of scope. See [GC05](TESTS.md#generic-club-acceptance).
+
+When registration is enabled, restrict access to isolated test clients and throttle signup requests at the proxy. The in-memory mail outbox can grow, and the application does not throttle requests. A mail backend failure may allow existing accounts to be distinguished. Do not enable live mail.
 
 Assign additional department heads through `/accounts/` to exercise their scope. Before migrations, verify the target and a recoverable backup as described under [stack isolation](#stack-isolation).
 

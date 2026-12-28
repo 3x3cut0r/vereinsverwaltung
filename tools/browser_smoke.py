@@ -16,6 +16,8 @@ LAUNCH_TIMEOUT_MS = 30_000
 VIEWPORT_WIDTHS = (390, 1440)
 SAMPLES = {"demo-1": "Fußball", "demo-2": "Tischtennis", "demo-3": "Volleyball"}
 DEV_BANNER = "DEV · Lokale Entwicklung · Nur Testdaten"
+REGISTRATION_PATH = "/register/"
+REGISTRATION_DOMAIN = "music.example"
 AUTH_REDIRECTS = {"/": "/overview/", "/logout/": "/"}
 MEMBERS_PATH = "/members/"
 MEMBER_SUBPATH = re.compile(r"/members/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+/?")
@@ -203,8 +205,8 @@ def check_invalid_registration(page: Page, url: str) -> None:
     page.wait_for_load_state("load")
     errors = page.locator(".errorlist")
     errors.wait_for(state="visible")
-    if "@tsv-aschach.de" not in errors.inner_text():
-        raise SmokeFailure("The registration error did not mention @tsv-aschach.de.")
+    if f"@{REGISTRATION_DOMAIN}" not in errors.inner_text():
+        raise SmokeFailure(f"The registration error did not mention @{REGISTRATION_DOMAIN}.")
 
 
 def follow_member_link(page: Page, link: Locator, origin: str, label: str, path: str) -> None:
@@ -350,15 +352,27 @@ def check_page(
     password: str,
     submit_auth: Callable[[Callable[[], None], str], None],
     submit_redirect: Callable[[Callable[[], None], str, str | re.Pattern[str]], str],
+    *,
+    registration_enabled: bool = False,
 ) -> None:
     page.set_viewport_size({"width": width, "height": 900})
-    register_url = f"{origin}/register/"
-    check_page_layout(page, register_url, "Registrierung", width)
-    check_invalid_registration(page, register_url)
+    register_url = f"{origin}{REGISTRATION_PATH}"
+    if not registration_enabled:
+        load_page(page, register_url, status=404)
+        load_page(page, f"{register_url}confirm/", status=404)
     url = f"{origin}/"
     load_page(page, url)
     check_login(page)
     check_layout(page, width)
+    register = page.get_by_role("link", name="Registrieren", exact=True)
+    if registration_enabled:
+        check_link_target(register, REGISTRATION_PATH)
+        reach_by_keyboard(page, register, "Registrieren")
+        check_page_layout(page, register_url, "Registrierung", width)
+        check_invalid_registration(page, register_url)
+        return
+    if register.count() or page.locator(f'a[href="{REGISTRATION_PATH}"]').count():
+        raise SmokeFailure("The login page exposes a registration link while signup is disabled.")
 
     page.keyboard.insert_text("smoke")
     page.keyboard.press("Tab")
@@ -373,10 +387,6 @@ def check_page(
         or button.evaluate(FOCUS_STYLE) == unfocused_style
     ):
         raise SmokeFailure("The keyboard focus on Anmelden is not visible.")
-    register = page.get_by_role("link", name="Registrieren", exact=True)
-    check_link_target(register, "/register/")
-    tab_to(page, register, "Registrieren")
-    page.keyboard.press("Shift+Tab")
     submit_with_response(page, lambda: page.keyboard.press("Enter"), url, "POST")
     page.wait_for_load_state("load")
     alert = page.get_by_role("alert")
@@ -433,7 +443,12 @@ def check_page(
 
 
 def check_context(
-    context: BrowserContext, origin: str, password: str, browser_error: type[Exception]
+    context: BrowserContext,
+    origin: str,
+    password: str,
+    browser_error: type[Exception],
+    *,
+    registration_enabled: bool = False,
 ) -> None:
     failure: str | None = None
     url = f"{origin}/"
@@ -544,7 +559,15 @@ def check_context(
 
     for width in VIEWPORT_WIDTHS:
         try:
-            check_page(page, origin, width, password, submit_auth, submit_redirect)
+            check_page(
+                page,
+                origin,
+                width,
+                password,
+                submit_auth,
+                submit_redirect,
+                registration_enabled=registration_enabled,
+            )
         finally:
             if failure is not None:
                 raise SmokeFailure(failure)
@@ -556,8 +579,12 @@ def fail(message: str) -> int:
 
 
 def main(args: Sequence[str]) -> int:
-    if len(args) != 1:
-        return fail("Usage: browser_smoke.py 127.0.0.1:PORT (smoke password on stdin)")
+    registration_enabled = list(args[1:]) == ["--registration-enabled"]
+    if len(args) != 1 and not registration_enabled:
+        return fail(
+            "Usage: browser_smoke.py 127.0.0.1:PORT [--registration-enabled] "
+            "(smoke password on stdin)"
+        )
     try:
         origin = origin_from_address(args[0])
     except ValueError as exc:
@@ -599,7 +626,13 @@ def main(args: Sequence[str]) -> int:
             try:
                 context = browser.new_context(service_workers="block", accept_downloads=False)
                 try:
-                    check_context(context, origin, password, sync_api.Error)
+                    check_context(
+                        context,
+                        origin,
+                        password,
+                        sync_api.Error,
+                        registration_enabled=registration_enabled,
+                    )
                 finally:
                     context.close()
             finally:

@@ -2,6 +2,7 @@ import json
 from hashlib import sha256
 
 from django import forms
+from django.conf import settings
 from django.core.exceptions import ValidationError
 from django.core.files.uploadedfile import UploadedFile
 from django.db import transaction
@@ -17,11 +18,20 @@ from django.views.decorators.http import require_http_methods
 
 from config.club.logos import require_profile_administrator, uploaded_logo_png
 from config.club.models import ClubProfile
+from config.club.registration_policy import normalize_registration_domain
 
 
 class ProfileAdminForm(forms.Form):
     name = forms.CharField(label=gettext_lazy("Vereinsname"), max_length=200)
     short_name = forms.CharField(label=gettext_lazy("Kurzname"), max_length=100)
+    registration_domain = forms.CharField(
+        label=gettext_lazy("E-Mail-Domain für die Registrierung"),
+        help_text=gettext_lazy(
+            "Gib nur die Domain ein, zum Beispiel verein.example. "
+            "Lass das Feld leer, um die Selbstregistrierung zu deaktivieren."
+        ),
+        required=False,
+    )
     logo = forms.FileField(
         label=gettext_lazy("Vereinslogo"),
         help_text=gettext_lazy("PNG oder JPEG, höchstens 1 MiB und 1024 Pixel pro Seite."),
@@ -38,7 +48,15 @@ class ProfileAdminForm(forms.Form):
         files: MultiValueDict[str, UploadedFile] | None = None,
     ) -> None:
         self.profile = profile
-        state = json.dumps([profile.name, profile.short_name, sha256(profile.logo_png).hexdigest()])
+        state = json.dumps(
+            [
+                profile.name,
+                profile.short_name,
+                sha256(profile.logo_png).hexdigest(),
+                profile.registration_domain,
+                profile.registration_revision,
+            ]
+        )
         self.current_version = sha256(state.encode()).hexdigest()
         super().__init__(
             data=data,
@@ -49,6 +67,10 @@ class ProfileAdminForm(forms.Form):
                 "version": self.current_version,
             },
         )
+        if settings.ENVIRONMENT in {"local", "ci", "dev"}:
+            self.initial["registration_domain"] = profile.registration_domain
+        else:
+            del self.fields["registration_domain"]
 
     def clean_version(self) -> str:
         version: str = self.cleaned_data["version"]
@@ -58,6 +80,16 @@ class ProfileAdminForm(forms.Form):
                 code="stale",
             )
         return version
+
+    def clean_registration_domain(self) -> str:
+        if "registration_domain" not in self.data:
+            return self.profile.registration_domain
+        if isinstance(self.data, QueryDict) and len(self.data.getlist("registration_domain")) > 1:
+            raise ValidationError(
+                _("Gib die Registrierungsdomain nur einmal an."), code="duplicate"
+            )
+        domain: str = self.cleaned_data["registration_domain"]
+        return normalize_registration_domain(domain) if domain else ""
 
     def clean(self) -> dict[str, object]:
         cleaned = super().clean()
@@ -80,6 +112,11 @@ class ProfileAdminForm(forms.Form):
         self.profile.name = self.cleaned_data["name"]
         self.profile.short_name = self.cleaned_data["short_name"]
         fields = ["name", "short_name"]
+        domain = self.cleaned_data.get("registration_domain", self.profile.registration_domain)
+        if domain != self.profile.registration_domain:
+            self.profile.registration_domain = domain
+            self.profile.registration_revision += 1
+            fields.extend(["registration_domain", "registration_revision"])
         logo = self.cleaned_data["logo"]
         if logo is not None or self.cleaned_data["remove_logo"]:
             self.profile.logo_png = logo if logo is not None else b""

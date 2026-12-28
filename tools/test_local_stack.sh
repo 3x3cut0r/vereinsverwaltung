@@ -81,7 +81,34 @@ with transaction.atomic():
 ' >/dev/null 2>&1; then
         fail 'Could not create the disposable browser smoke user.'
     fi
-    printf '%s\n' "$smoke_password" | DEBUG='' PWDEBUG=0 .venv-tools/bin/python tools/browser_smoke.py "$ADDRESS"
+    printf '%s\n' "$smoke_password" | DEBUG='' PWDEBUG=0 .venv-tools/bin/python tools/browser_smoke.py "$ADDRESS" \
+        || fail 'Default-off browser smoke failed.'
+    if ! manage shell -c '
+import re
+
+from django.conf import settings
+
+from config.club.models import ClubProfile
+
+if (
+    settings.ENVIRONMENT != "local"
+    or not re.fullmatch(r"tsv-smoke-[0-9]+-[0-9]+", settings.PROJECT)
+    or settings.EMAIL_BACKEND != "django.core.mail.backends.locmem.EmailBackend"
+):
+    raise SystemExit(1)
+ClubProfile.objects.update_or_create(
+    pk=1,
+    defaults={
+        "fresh_marker": False,
+        "name": "Music Club Smoke Test",
+        "short_name": "Music Smoke",
+        "registration_domain": "music.example",
+    },
+)
+' >/dev/null 2>&1; then
+        fail 'Could not enable registration on the disposable smoke profile.'
+    fi
+    printf '%s\n' "$smoke_password" | DEBUG='' PWDEBUG=0 .venv-tools/bin/python tools/browser_smoke.py "$ADDRESS" --registration-enabled
 )
 
 compose up --build --wait --wait-timeout 120

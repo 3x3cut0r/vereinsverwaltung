@@ -28,8 +28,13 @@ pytestmark = pytest.mark.django_db
 OLD_MIGRATION = "0002_members"
 PROFILE_MIGRATION = "0003_club_profile"
 LOGO_MIGRATION = "0004_logo"
+SETUP_DRAFT_MIGRATION = "0005_setup_draft"
+REGISTRATION_POLICY_MIGRATION = "0006_registration_policy"
 MUSIC_CLUB = "Musikverein Morgenklang"
 SHORT_NAME = "MVM"
+LOGO_PNG = b64decode(
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGgAAACEAIHJde6SAAAAAElFTkSuQmCC"
+)
 
 
 @pytest.fixture
@@ -76,6 +81,7 @@ def test_fresh_migrate_creates_marker_only_on_first_run(isolated_migration_db: N
         assert_no_club_activity()
         marker = ClubProfile.objects.get()
         assert (marker.pk, marker.name, marker.short_name, marker.fresh_marker) == (1, "", "", True)
+        assert (marker.registration_domain, marker.registration_revision) == ("", 0)
         marker.full_clean()
         assert installation_state() is InstallationState.FRESH
 
@@ -164,6 +170,16 @@ def test_invalid_profile_is_rejected_by_model_and_database(
         )
 
 
+def test_fresh_marker_rejects_nonblank_registration_domain() -> None:
+    ClubProfile.objects.all().delete()
+    marker = ClubProfile(fresh_marker=True, registration_domain="example.invalid")
+    with pytest.raises(ValidationError):
+        marker.full_clean()
+
+    with pytest.raises(IntegrityError), transaction.atomic():
+        ClubProfile.objects.bulk_create([marker])
+
+
 @pytest.mark.parametrize("duplicate_pk", [1, 2])
 def test_database_rejects_second_profile(duplicate_pk: int) -> None:
     ClubProfile.objects.update_or_create(
@@ -188,7 +204,7 @@ def test_empty_upgrade_is_existing(previous_club_schema: Apps) -> None:
     profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
     assert not profile_schema.get_model("club", "ClubProfile")._default_manager.exists()
 
-    call_command("migrate", "club", LOGO_MIGRATION, interactive=False, verbosity=0)
+    call_command("migrate", "club", REGISTRATION_POLICY_MIGRATION, interactive=False, verbosity=0)
 
     assert_no_club_activity()
     assert not ClubProfile.objects.exists()
@@ -217,7 +233,7 @@ def test_populated_upgrade_preserves_account_and_club_records(previous_club_sche
     profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
     assert not profile_schema.get_model("club", "ClubProfile")._default_manager.exists()
 
-    call_command("migrate", "club", LOGO_MIGRATION, interactive=False, verbosity=0)
+    call_command("migrate", "club", REGISTRATION_POLICY_MIGRATION, interactive=False, verbosity=0)
 
     assert list(User.objects.values_list("pk", "username", "email")) == [
         (user.pk, "upgrade-account", "upgrade@example.invalid"),
@@ -242,28 +258,65 @@ def test_populated_upgrade_preserves_account_and_club_records(previous_club_sche
 
 
 def test_reversing_logo_migration_preserves_profile_names(isolated_migration_db: None) -> None:
-    call_command("migrate", "club", LOGO_MIGRATION, interactive=False, verbosity=0)
-    # A synthetic 1×1 navy PNG.
-    logo_png = b64decode(
-        "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGNgYGgAAACEAIHJde6SAAAAAElFTkSuQmCC"
-    )
-    ClubProfile.objects.update_or_create(
+    logo_schema = migrate_to_historical_club_schema(LOGO_MIGRATION)
+    profiles = logo_schema.get_model("club", "ClubProfile")._default_manager
+    profiles.update_or_create(
         pk=1,
         defaults={
             "name": MUSIC_CLUB,
             "short_name": SHORT_NAME,
             "fresh_marker": False,
-            "logo_png": logo_png,
+            "logo_png": LOGO_PNG,
         },
     )
-    assert bytes(ClubProfile.objects.get(pk=1).logo_png) == logo_png
+    assert bytes(profiles.get(pk=1).logo_png) == LOGO_PNG
 
     profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
     historical_profile = profile_schema.get_model("club", "ClubProfile")._default_manager.get(pk=1)
     assert (historical_profile.name, historical_profile.short_name) == (MUSIC_CLUB, SHORT_NAME)
     assert historical_profile.fresh_marker is False
 
-    call_command("migrate", "club", LOGO_MIGRATION, interactive=False, verbosity=0)
-    restored_profile = ClubProfile.objects.get(pk=1)
+    restored_schema = migrate_to_historical_club_schema(LOGO_MIGRATION)
+    restored_profile = restored_schema.get_model("club", "ClubProfile")._default_manager.get(pk=1)
     assert (restored_profile.name, restored_profile.short_name) == (MUSIC_CLUB, SHORT_NAME)
     assert bytes(restored_profile.logo_png) == b""
+
+
+def test_registration_policy_upgrade_defaults_preserve_profile(isolated_migration_db: None) -> None:
+    previous_schema = migrate_to_historical_club_schema(SETUP_DRAFT_MIGRATION)
+    user = User.objects.create_user(username="g09-upgrade", email="g09-upgrade@example.invalid")
+    person = previous_schema.get_model("club", "Person")._default_manager.create(
+        first_name="Sam", last_name="Example"
+    )
+    member = previous_schema.get_model("club", "Member")._default_manager.create(
+        number="G09-42", person_id=person.pk
+    )
+    previous_schema.get_model("club", "ClubProfile")._default_manager.update_or_create(
+        pk=1,
+        defaults={
+            "name": MUSIC_CLUB,
+            "short_name": SHORT_NAME,
+            "fresh_marker": False,
+            "logo_png": LOGO_PNG,
+        },
+    )
+
+    call_command("migrate", "club", REGISTRATION_POLICY_MIGRATION, interactive=False, verbosity=0)
+
+    profile = ClubProfile.objects.get(pk=1)
+    assert (profile.name, profile.short_name, profile.fresh_marker) == (
+        MUSIC_CLUB,
+        SHORT_NAME,
+        False,
+    )
+    assert bytes(profile.logo_png) == LOGO_PNG
+    assert (profile.registration_domain, profile.registration_revision) == ("", 0)
+    assert list(User.objects.values_list("pk", "username", "email")) == [
+        (user.pk, "g09-upgrade", "g09-upgrade@example.invalid"),
+    ]
+    assert list(Person.objects.values_list("pk", "first_name", "last_name")) == [
+        (person.pk, "Sam", "Example"),
+    ]
+    assert list(Member.objects.values_list("pk", "number", "person_id")) == [
+        (member.pk, "G09-42", person.pk),
+    ]
