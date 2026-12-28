@@ -392,14 +392,24 @@ class Project:
         original = self.env[key]
         changed = f"changed-{original}"
         self.run(*shell, SEED_PERSISTENCE)
+        logo_base64 = b""
         try:
-            for host in (original, changed, original):
-                if host != self.env[key]:
-                    self.run("down")
-                    self.env[key] = host
-                    self.validate()
-                    self.run("up", "--wait", "--wait-timeout", "120")
+            self.run(*shell, PERSISTENCE.format(host=original, database=self.database))
+            if self.variant == "dev":
+                logo_base64 = self.run(
+                    *shell[:-1], "--verbosity", "0", "-c", SEED_BRANDING
+                ).stdout.strip()
+                self.verify(logo_base64, "missing synthetic logo snapshot")
+            for host in (changed, original):
+                self.run("down")
+                self.env[key] = host
+                self.validate()
+                self.run("up", "--wait", "--wait-timeout", "120")
                 self.run(*shell, PERSISTENCE.format(host=host, database=self.database))
+                if self.variant == "dev":
+                    self.run(*shell, VERIFY_BRANDING.format(host=host, logo=logo_base64))
+            if self.variant == "dev":
+                self.run(*shell, CLEANUP_BRANDING_MEMBER)
         finally:
             self.env[key] = original
 
@@ -626,6 +636,68 @@ with connection.cursor() as cursor:
         raise RuntimeError('Unexpected database owner')
 if (Path(settings.MEDIA_ROOT) / 'synthetic-probe').read_text() != 'synthetic':
     raise RuntimeError('Unexpected retained file contents')
+"""
+
+SEED_BRANDING = r"""
+from base64 import b64encode
+from datetime import date
+from io import BytesIO
+from django.contrib.auth.models import Group, User
+from PIL import Image
+from config.club.logos import set_logo
+from config.club.models import ClubProfile, Member, Membership, Person
+
+profile, _ = ClubProfile.objects.update_or_create(
+    pk=1, defaults={'name': 'Synthetic Music Club', 'short_name': 'SMC', 'fresh_marker': False}
+)
+actor = User.objects.create_user(username='gc04-branding-admin')
+role, _ = Group.objects.get_or_create(name='administrator')
+actor.groups.add(role)
+with Image.new('RGB', (2, 2), 'navy') as image, BytesIO() as output:
+    image.save(output, format='PNG')
+    set_logo(actor, output.getvalue())
+profile.refresh_from_db()
+logo = bytes(profile.logo_png)
+if not logo.startswith(b'\x89PNG\r\n\x1a\n'):
+    raise RuntimeError('GC04: synthetic logo was not stored as PNG')
+
+person = Person.objects.create(first_name='Synthetic', last_name='Branding Probe')
+member = Member.objects.create(number='GC04-1', person=person)
+Membership.objects.create(member=member, start=date(2020, 1, 1))
+profile.name = 'Renamed Synthetic Music Club'
+profile.short_name = 'RSMC'
+profile.save(update_fields=['name', 'short_name'])
+print(b64encode(logo).decode('ascii'))
+"""
+
+VERIFY_BRANDING = r"""
+import re
+from datetime import date
+from django.contrib.auth.models import User
+from django.test import Client
+from config.club.models import Membership
+
+client = Client()
+client.force_login(User.objects.get(username='gc04-branding-admin'))
+response = client.get('/overview/', secure=True, HTTP_HOST={host!r})
+if response.status_code != 200:
+    raise RuntimeError('GC04: overview unavailable after host recreation')
+title = response.content.partition(b'<title>')[2].partition(b'</title>')[0]
+sidebar = response.content.partition(b'<aside>')[2].partition(b'</aside>')[0]
+if b'Renamed Synthetic Music Club' not in title or b'>RSMC</strong>' not in sidebar:
+    raise RuntimeError('GC04: renamed branding not rendered after host recreation')
+sources = re.findall(rb'<img\b[^>]*\ssrc="([^"]*)"', sidebar)
+if b'data:image/png;base64,' + {logo!r} not in sources:
+    raise RuntimeError('GC04: inline logo changed after host recreation')
+rows = list(Membership.objects.values_list('member__number', 'start', 'notice', 'end'))
+if rows != [('GC04-1', date(2020, 1, 1), None, None)]:
+    raise RuntimeError('GC04: membership changed after host recreation')
+"""
+
+# Keep the upgrade rehearsal's record counts independent of the branding fixture.
+CLEANUP_BRANDING_MEMBER = """\
+from config.club.models import Member
+Member.objects.get(number='GC04-1').person.delete()
 """
 
 SEED_UPGRADE = """\

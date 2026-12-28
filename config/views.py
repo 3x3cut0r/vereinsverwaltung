@@ -1,3 +1,5 @@
+import base64
+
 from django.conf import settings
 from django.http import Http404, HttpRequest, HttpResponse
 from django.shortcuts import render
@@ -7,7 +9,24 @@ from django.views.decorators.http import require_safe
 
 from config.access import allows, roles_for
 from config.club.member_list import can_view as can_view_members
+from config.club.models import ClubProfile
 from config.club.rosters import can_view
+
+
+def _club_branding() -> dict[str, str]:
+    profile = ClubProfile.objects.filter(pk=1, fresh_marker=False).first()
+    if profile is None:
+        return {}
+
+    branding = {"name": profile.name, "short_name": profile.short_name}
+    if profile.logo_png:
+        encoded = base64.b64encode(profile.logo_png).decode("ascii")
+        branding["logo_url"] = f"data:image/png;base64,{encoded}"
+    return branding
+
+
+def _environment_context() -> dict[str, object]:
+    return {"environment": settings.ENVIRONMENT, "dev_revision": settings.DEV_REVISION}
 
 
 def environment(request: HttpRequest) -> dict[str, object]:
@@ -21,18 +40,18 @@ def environment(request: HttpRequest) -> dict[str, object]:
         }
 
     return {
-        "environment": settings.ENVIRONMENT,
-        "dev_revision": settings.DEV_REVISION,
+        **_environment_context(),
+        "club_branding": SimpleLazyObject(_club_branding),
         "navigation": SimpleLazyObject(navigation),
     }
 
 
 def bad_request(request: HttpRequest, exception: Exception) -> HttpResponse:
-    return render(request, "400.html", status=400)
+    return render(None, "400.html", _environment_context(), status=400)
 
 
 def server_error(request: HttpRequest) -> HttpResponse:
-    return render(request, "500.html", status=500)
+    return render(None, "500.html", _environment_context(), status=500)
 
 
 def csrf_failure(request: HttpRequest, reason: str = "") -> HttpResponse:

@@ -4,7 +4,7 @@ Self-hosted membership and department management for one club per installation. 
 
 **Development status:** Branding and registration still contain club-specific values. The [setup wizard and optional synthetic demo import](docs/ARCHITECTURE.md#one-club-per-installation) are planned, not available yet.
 
-Each installation can store one club name and short name. Upgrades without a profile remain existing installations, even when empty. The [installation state](docs/ARCHITECTURE.md#one-club-per-installation) grants no setup permissions. Profile display, logo support and the setup wizard are not available yet.
+Each installation can store one club name and short name. Titles and login use the name, navigation uses the short name, and unconfigured installations use neutral branding. An active administrator can manage a logo through an internal function, not a UI. Upgrades without a profile remain existing installations, even when empty; [installation state](docs/ARCHITECTURE.md#one-club-per-installation) grants no setup permissions. The setup wizard remains planned.
 
 Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sandbox](http://127.0.0.1:8000/). It shows three synthetic examples, not real members. See [local setup and checks](docs/DEVELOPMENT.md#local-setup) for prerequisites, reset and shutdown.
 

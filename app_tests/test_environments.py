@@ -92,6 +92,7 @@ def test_environment_settings(environment: str, mounted_secrets: dict[Path, str]
 
 
 @pytest.mark.parametrize("revision", DEV_REVISIONS, ids=("40-hex", "64-hex"))
+@pytest.mark.usefixtures("db")
 def test_env03_dev_login_banner_shows_full_revision(client: Client, revision: str) -> None:
     with override_settings(ENVIRONMENT="dev", DEV_REVISION=revision):
         response = client.get("/", HTTP_HOST="localhost")
@@ -102,6 +103,7 @@ def test_env03_dev_login_banner_shows_full_revision(client: Client, revision: st
 
 
 @pytest.mark.parametrize("environment", ("local", "ci", "prod"))
+@pytest.mark.usefixtures("db")
 def test_env03_nondev_login_does_not_show_revision(client: Client, environment: str) -> None:
     revision = DEV_REVISIONS[0]
     with override_settings(ENVIRONMENT=environment, DEV_REVISION=revision):

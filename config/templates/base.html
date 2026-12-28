@@ -1,19 +1,22 @@
 {% load i18n %}
+{% translate "Vereinsverwaltung" as default_club_name %}
 <!doctype html>
 <html lang="de">
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>{% block title %}{% translate "Vereinsverwaltung" %}{% endblock %} | TSV Aschach</title>
+    <title>{% block document_title %}{% block title %}{{ default_club_name }}{% endblock %}{% if club_branding.name %} | {{ club_branding.name }}{% endif %}{% endblock %}</title>
     <style>
       * { box-sizing: border-box; }
       body { margin: 0; background: #f5f8f6; color: #12362f; font: 1rem/1.55 system-ui, sans-serif; }
       header { padding: .6rem 5%; background: #ffda64; overflow-wrap: anywhere; }
       .layout { display: grid; grid-template-columns: 17rem 1fr; min-height: 90vh; }
       aside { background: #103f36; color: white; padding: 2rem; }
-      .club { display: block; font-size: 1.2rem; margin-bottom: 2rem; }
-      .club::before { content: ''; display: block; height: 2rem; width: 5rem; margin-bottom: 1rem;
-        border: double #a0e3c9; border-width: 7px 7px 0 0; border-top-right-radius: 3rem; }
+      .club { display: flex; flex-direction: column; align-items: flex-start; gap: .75rem;
+        font-size: 1.2rem; line-height: 1.3; margin-bottom: 2rem; overflow-wrap: anywhere; }
+      .club-logo { flex: none; width: 3.5rem; height: 3.5rem; object-fit: contain;
+        padding: .25rem; border-radius: .3rem; background: white; }
+      .club-name { min-width: 0; }
       main { min-width: 0; max-width: 46rem; padding: clamp(1.25rem, 5vw, 4rem); overflow-wrap: anywhere; }
       h1 { margin: 0 0 1.25rem; font-size: clamp(1.8rem, 4vw, 2.7rem); line-height: 1.15; }
       a { color: #075646; text-underline-offset: .2em; }
@@ -55,8 +58,9 @@
       @media (max-width: 46rem) {
         .layout { display: block; }
         aside { padding: 1rem 5%; }
-        .club { margin: 0; }
-        .club::before, aside > nav { display: none; }
+        .club { flex-direction: row; align-items: center; margin: 0; }
+        .club-logo { width: 2.5rem; height: 2.5rem; }
+        aside > nav { display: none; }
         details { display: block; }
         summary { display: list-item; }
       }
@@ -76,7 +80,10 @@
     {% endif %}
     <div class="layout">
       <aside>
-        <strong class="club">TSV Aschach 1946 e. V.</strong>
+        <div class="club">
+          {% if club_branding.logo_url %}<img class="club-logo" src="{{ club_branding.logo_url }}" alt="">{% endif %}
+          <strong class="club-name">{{ club_branding.short_name|default:default_club_name }}</strong>
+        </div>
         {% block navigation %}{% endblock %}
       </aside>
       <main>{% block content %}{% endblock %}</main>

@@ -8,8 +8,11 @@ from unittest.mock import Mock, call, patch
 
 from tools.test_environments import (
     DIVERGE_UPGRADE,
+    HOST_INPUTS,
     LEGACY_PREFIXES,
     OWNER_LABEL,
+    PERSISTENCE,
+    SEED_PERSISTENCE,
     SEED_UPGRADE,
     SYNTHETIC_DEV_REVISION,
     VERIFY_UPGRADE,
@@ -21,6 +24,58 @@ from tools.test_environments import (
 
 
 class EnvironmentHarnessTests(unittest.TestCase):
+    def test_only_dev_checks_renamed_branding_after_each_host_recreation(self) -> None:
+        shell = ("exec", "-T", "web", "python", "manage.py", "shell", "-c")
+        wait = ("up", "--wait", "--wait-timeout", "120")
+        png_base64 = b"iVBORw0KGgo="
+
+        def persistence(host: str, database: str) -> object:
+            return call.run(*shell, PERSISTENCE.format(host=host, database=database))
+
+        for variant in ("dev", "prod"):
+            project = Project(variant, {})
+            key = HOST_INPUTS[variant]
+            original = project.env[key]
+            changed = f"changed-{original}"
+            commands = Mock()
+            with (
+                self.subTest(variant=variant),
+                patch.object(project, "run", commands.run),
+                patch.object(project, "validate", commands.validate),
+            ):
+                commands.run.return_value = subprocess.CompletedProcess([], 0, png_base64 + b"\n")
+                project.check_persistence()
+                calls = commands.mock_calls.copy()
+
+                self.assertEqual(calls.pop(0), call.run(*shell, SEED_PERSISTENCE))
+                self.assertEqual(calls.pop(0), persistence(original, project.database))
+                if variant == "dev":
+                    *command, seed = calls.pop(0).args
+                    self.assertEqual(command, [*shell[:-1], "--verbosity", "0", "-c"])
+                    self.assertIn("set_logo(actor,", seed)
+                    compile(seed, "<GC04 seed>", "exec")
+                for host in (changed, original):
+                    self.assertEqual(
+                        [calls.pop(0) for _ in range(4)],
+                        [
+                            call.run("down"),
+                            call.validate(),
+                            call.run(*wait),
+                            persistence(host, project.database),
+                        ],
+                    )
+                    if variant == "dev":
+                        verify = calls.pop(0).args[-1]
+                        self.assertIn(repr(host), verify)
+                        self.assertIn(repr(png_base64), verify)
+                        compile(verify, "<GC04 verify>", "exec")
+                if variant == "dev":
+                    cleanup = calls.pop(0).args[-1]
+                    self.assertIn("GC04-1", cleanup)
+                    compile(cleanup, "<GC04 cleanup>", "exec")
+                self.assertEqual(calls, [])
+                self.assertEqual(project.env[key], original)
+
     def test_environment_checks_rehearse_both_remote_variants_with_unset_target_prefixes(
         self,
     ) -> None:
