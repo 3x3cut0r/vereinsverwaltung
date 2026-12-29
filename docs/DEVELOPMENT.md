@@ -1,6 +1,6 @@
 # Development
 
-T01 provides a Django sandbox, not a member management interface. T01a defines environment variants; CI automation (T01b), the protected DEV proxy (T01c) and releases (T01d) remain planned.
+The application includes a Django sandbox and membership management. T01a defines environment variants and T01b provides CI automation. Protected DEV proxy acceptance and releases require separate operator work.
 
 ## Local setup
 
@@ -138,6 +138,8 @@ make docs
 The T01b check contract separates `make check-repo`, the original non-Docker lint checks including strict mypy, guarded unittest tooling and a strict Zensical build, from the full `make check`: `check-repo`, `test-environments` and `test-local-stack`. The full check includes a locked image build with fresh PostgreSQL, runtime readiness and upgrade, migration drift, type checks and pytest branch coverage reported in logs. Reject empty or skipped suites and clean up disposable resources with traps, including on failure. `make test` runs the unit tests; `make docs` builds the documentation.
 
 For the T01 stack, start `make dev` before `make test-app`, which runs checks and pytest against a separate Django test database through the running local stack. `make test-local-stack` uses its own disposable local Docker project to exercise a fresh build, recreation and persistence. `make test-environments` uses `.venv-tools`, Docker Engine 28+ and Compose 2.33+ to check synthetic environments only. The T01b browser check uses Playwright installed through `make tools` and preinstalled Google Chrome stable headless on the host. It accesses only the dynamic localhost loopback gateway at 390 and 1440 pixels, using isolated synthetic samples. Checks do not deploy the application, use secrets or touch an existing stack.
+
+For G14, `make test-local-stack` (also part of `make check`) runs `app_tests/installations.py::check_installations` after pytest through `tools/test_local_stack.sh`. The probe accepts only its disposable LOCAL smoke project. Within the same web build, Django Client exercises normal music setup and the version 1 demo wizard with operator approvals against independently migrated PostgreSQL databases `test_music_local` and `test_tsv_local`. It checks login branding and membership inventory, then rechecks isolation and sessions. Both databases are removed with the smoke volume. This is not a two-server test and does not replace the focused GC01–GC08 tests or outstanding acceptance cases; see the [test contract](TESTS.md#generic-club-acceptance).
 
 Formatting is an explicit, separate operation:
 
