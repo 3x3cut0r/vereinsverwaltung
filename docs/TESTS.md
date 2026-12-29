@@ -37,6 +37,31 @@ Acceptance for G01–G15 includes implemented and planned cases. Run both paths 
   - **Existing behavior:** `app_tests/test_setup.py::test_music_club_setup_does_not_inherit_reference_data` checks normal setup, the sole administrator, empty club data and unchanged note definitions. `DemoPackageTests.test_v1_payload_allows_departments_but_no_policy_or_mapping` checks the version 1 package structure, including nested records.
   - **Future acceptance, not implemented:** With no approved tariff for a period, preview a case alongside an independently configured one. Show the missing decision and mark the first amount unknown, not zero. Block its release without silently dropping it. For an ambiguous payer or cutover, require review rather than creating a link or charge. Neither a club name nor a demo import selects a policy. See [policy boundaries](RULES.md#club-policy-boundaries-g13).
 
+## Feature handoff (G15)
+
+This matrix maps future acceptance criteria, not implementation or execution evidence. Reference amounts and dates are case inputs, not general club defaults. Under GC08, club-specific policy requires explicit configuration; show unresolved financial cases and block their release without silently dropping them or treating unknown amounts as zero.
+
+Start T04 after G15: define dated family roles, independent payer links and mandate permissions; first test the four-person family, a separate payer, dated changes and an unknown imported role. Keep unknown roles for review and require a valid mandate and authorised access.
+
+| Task | Configurable policy or control | Reference case and open gates | Acceptance cases |
+|---|---|---|---|
+| T04 | Family roles, payer links, mandate validity and permissions | Four people share a family fee; a payer can be unrelated. Review unknown roles and dated changes. Deny unauthorised mandate access, including direct requests. | F01, F02, F03, F04, A02, A03 |
+| T05 | Versioned tariffs, effective dates and justified exceptions | Compare tariff dates, birthdays and expiry of exceptions. Two departments do not create a second basic fee. Review unresolved amounts. | B01, B02, B03, B04, B05, B06 |
+| T05a | Second collection date, manual collection and optional non-SEPA collection | Compare April and July entrants with an entrant after the December batch; review blocked mandates before release. | B02, B09, P03 |
+| T05b | Confirmed voucher programme, credit and submission tracking | Apply a verified €40 voucher to a €70 fee; review duplicates, expiry and excess credit. | V01, V02 |
+| T06 | Upload permissions, import column mappings and confirmation | Deny unauthorised uploads. Preserve leading zeros and payer links; review ambiguous identifiers and reject partial imports. | I01, I02, I03, I04, I05, A03 |
+| T06a | BLSV template, cutoff, sport mappings and download rights | Verify the annual workbook and required fields; resolve the Walking code discrepancy before release. | R01, R02, R05, R06, A02 |
+| T06b | Child transition switch, timing and payer rules | Compare an adult family child with a spouse and the age-65 tariff change; confirm timing and mandate scope before applying transitions. | F05, B07, B08, P04 |
+| T06c | Report date, anniversary levels and access scope | Compare birthdays at the reference date and anniversaries with membership gaps; restrict downloads to permitted records. | R03, R04, R07, R08, A02, A05 |
+| T06d | Notice start date, templates, contacts and delivery authorisation | Compare transition dates and future tariffs; confirm authorised contacts and delivery setup before enabling mail. | N01, N02, N03, N04, N05, N06, N07, A02 |
+| T07 | Selection, effective date, masking and release review | Mask bank details by permission. Compare the €185 preview with blocked and exempt cases; changed inputs require a fresh preview, which makes no reservation or invoice. | P01, P02, P03, P04, D01, A03 |
+| T08 | Confirmed XML profile, creditor details and collection date | Validate a synthetic reference against the confirmed profile and XSD; missing inputs or an unconfirmed CORE profile block release. | X01, X02, X03, X07 |
+| T09 | Release and download permissions, shared fee allocation | Recheck profile and permissions before release. Compare concurrent and repeated exports, rollback and a manual July fee; export does not establish payment. | X04, X05, X06, X07, X08, A02, A03 |
+| T09a | Treasurer confirmation and exception review | Confirm a batch without marking excluded exceptions as paid; record status corrections. | K01 |
+| T09b | Invoice numbering and access control | Issue one confirmed family invoice linked to four profiles; test number allocation and rollback independently of printing. | D01, D02 |
+| T09c | Optional individual delivery, sender capacity and authorisation | Check the invoice PDF and retries using fake transport; automated mass email is off by default. | D03 |
+| T10 | Acceptance environment and operational prerequisites | Compare 650 synthetic members and restore in isolation; repeat protected DEV acceptance and recovery on the current release candidate and confirm T01a–T01d and outstanding prerequisites. | E01, E02, ENV03, REL01 |
+
 ## Prüfungen ab T01
 
 Lokale und GitHub-Actions-Prüfungen mit identischen Befehlen über Make-Targets für Lint, Typprüfung, Migrationen, Unit-, PostgreSQL-Integrations- und Playwright-Tests sowie einen Gesamtcheck. pytest, pytest-django und Branch-Coverage mit Bericht fehlender Zweige. Ziel für Beitragsrechnung, Freigabe und XML sind 100 % Anweisungs- und Zweigabdeckung. Zusätzlich fachliche Assertions gegen unabhängige Erwartungswerte. Tests mit fester Uhr, isolierter Datenbank und synthetischen Daten. CI auf Push und Pull Requests einschließlich Dependabot ohne Produktionssecrets. Keine externen Zugriffe während der Fachtests.
