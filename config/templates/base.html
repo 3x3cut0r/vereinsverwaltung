@@ -39,6 +39,8 @@
       [role=alert] { color: #932a11; font-weight: 600; }
       nav a, summary { display: block; padding: .7rem 0; color: white; cursor: pointer; }
       nav button { margin-top: 1.5rem; border-color: #a0e3c9; }
+      .contract-link { display: block; padding: .7rem 0; color: white; }
+      .contract-link[aria-current=page] { font-weight: 700; }
       ul { padding: 0; list-style: none; }
       li { border-top: 1px solid #bbcec5; padding: .8rem 0; }
       code { margin-right: 1rem; }
@@ -57,6 +59,12 @@
       .member-form textarea { resize: vertical; }
       .member-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .5rem 1rem; margin-block: 1.25rem; }
       .member-actions a { display: inline-flex; align-items: center; min-height: 2.75rem; }
+      .contract-meta { margin: .2rem 0 0; font-variant-numeric: tabular-nums; }
+      .contract-review { color: #932a11; font-weight: 650; }
+      .contract-editors { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: 1.5rem; }
+      .contract-form { border-block-start: 1px solid #bbcec5; padding-top: .75rem; }
+      .contract-form h3 { margin: 0; font-size: 1.05rem; }
+      .contract-form button { margin-top: 1rem; }
       @media (max-width: 46rem) {
         .layout { display: block; }
         aside { padding: 1rem 5%; }
@@ -90,6 +98,10 @@
           {% if club_branding.logo_url %}<img class="club-logo" src="{{ club_branding.logo_url }}" alt="">{% endif %}
           <strong class="club-name">{{ club_branding.short_name|default:default_club_name }}</strong>
         </div>
+        {% if navigation.contracts %}
+          {% url 'contracts' as contracts_url %}
+          <a class="contract-link" href="{{ contracts_url }}"{% if request.path == contracts_url %} aria-current="page"{% endif %}>{% translate "Verträge" %}</a>
+        {% endif %}
         {% block navigation %}{% endblock %}
       </aside>
       <main>{% block content %}{% endblock %}</main>

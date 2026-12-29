@@ -1,6 +1,6 @@
 # Development
 
-The application includes a Django sandbox and membership management. T01a defines environment variants and T01b provides CI automation. Protected DEV proxy acceptance and releases require separate operator work.
+The application includes a Django sandbox, membership management and T04 contract workflows. T01a defines environment variants and T01b provides CI automation. Protected DEV proxy acceptance and releases require separate operator work.
 
 ## Local setup
 
@@ -55,6 +55,8 @@ python manage.py reset_demo --confirm tsv_local
 Reset does not change passwords, accounts, permissions, logo or registration, and refuses uncertain provenance, extra, missing or replaced rows, and changed assignments. There is no web reset and reset does not reopen setup.
 
 Verify the target and a recoverable backup before migration. Reversing `0007_demo_provenance` discards demo drafts before removing their identifying fields. It preserves ordinary drafts and imported records but removes the demo marker and inventory. Applying the migration again cannot reconstruct them.
+
+The T04 `0008_contracts` migration is additive. Verify the target and a recoverable backup before applying it; rolling it back loses the new contract records. Reapplying it cannot recover those records. This migration guidance does not establish that T04 acceptance has passed.
 
 ### Local synthetic account
 

@@ -16,6 +16,8 @@ After rebuilding with `make dev`, use `make dev-password` to [reset the legacy s
 
 T03 covers member lists, search, details and membership changes. Administrators have read access and manage fields; membership users edit members. Restricted access requires both membership and treasurer roles. See the [T03 scope](docs/ARCHITECTURE.md#t03-membership-scope) and [test mapping](docs/TESTS.md#t03-membership-test-mapping).
 
+T04 implements [contracts](docs/MEMBERS.md#t04-contracts) with dated individual and family assignments, independent payers and mandate evidence. It does not calculate fees. IBAN handling is a separate follow-up.
+
 ## Start mit OpenCode
 
 1. ZIP inklusive versteckter Ordner im Repo-Root entpacken. OpenCode dort mit `opencode` starten. Ein eigenes Modell ist nicht vorgegeben.
