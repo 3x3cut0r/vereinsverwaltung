@@ -4,6 +4,7 @@ import json
 import signal
 import subprocess
 import unittest
+from pathlib import Path
 from unittest.mock import ANY, call, patch
 
 from tools import test_environments
@@ -71,6 +72,11 @@ class PipelineTests(unittest.TestCase):
         plan = subprocess.check_output(["make", "-n", "dev"], text=True)
         self.assertIn("up --build --wait", plan)
         self.assertNotIn("manage.py", plan)
+
+    def test_disposable_stack_checks_both_installations(self) -> None:
+        script = Path("tools/test_local_stack.sh").read_text(encoding="utf-8")
+        probe = "from app_tests.installations import check_installations; check_installations()"
+        self.assertIn(f"manage shell -c '{probe}'", script.splitlines())
 
     def test_failed_migration_or_check_still_removes_only_the_disposable_stack(self) -> None:
         for variant in ("dev", "ci"):

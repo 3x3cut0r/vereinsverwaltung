@@ -150,6 +150,7 @@ manage check
 manage makemigrations --check --dry-run
 manage migrate --check
 compose exec -T web python -m pytest -q -o cache_dir=/tmp/pytest --tb=short
+manage shell -c 'from app_tests.installations import check_installations; check_installations()'
 manage shell -c 'from sandbox.models import Sample; Sample.objects.filter(pk="demo-1").update(label="Local edit")'
 manage shell -c 'from sandbox.models import Sample; Sample.objects.create(code="smoke", label="Restart probe")'
 manage shell -c '
