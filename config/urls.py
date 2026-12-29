@@ -9,7 +9,7 @@ from django.urls.resolvers import URLPattern, URLResolver
 from django.views.decorators.http import require_safe
 
 from config import views
-from config.club import accounts, profile_admin, registration, rosters, setup
+from config.club import accounts, contracts, profile_admin, registration, rosters, setup
 
 handler400 = views.bad_request
 handler500 = views.server_error
@@ -39,6 +39,8 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("rosters/", rosters.index, name="rosters"),
     path("rosters/<int:pk>/", rosters.detail, name="roster"),
     path("members/", include("config.club.member_urls")),
+    path("contracts/", contracts.contract_list, name="contracts"),
+    path("contracts/<int:pk>/", contracts.contract_detail, name="contract_detail"),
 ]
 if settings.ENVIRONMENT != "prod":
     from sandbox.views import samples

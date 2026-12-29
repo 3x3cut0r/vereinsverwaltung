@@ -41,7 +41,7 @@ Acceptance for G01–G15 includes implemented and planned cases. Run both paths 
 
 This matrix maps future acceptance criteria, not implementation or execution evidence. Reference amounts and dates are case inputs, not general club defaults. Under GC08, club-specific policy requires explicit configuration; show unresolved financial cases and block their release without silently dropping them or treating unknown amounts as zero.
 
-Start T04 after G15: define dated family roles, independent payer links and mandate permissions; first test the four-person family, a separate payer, dated changes and an unknown imported role. Keep unknown roles for review and require a valid mandate and authorised access.
+T04 implements dated contract roles, independent payer links and mandate evidence. The [T04 test mapping](#t04-contract-test-mapping) identifies the related tests and remaining boundaries; the broader acceptance cases remain in the matrix below.
 
 | Task | Configurable policy or control | Reference case and open gates | Acceptance cases |
 |---|---|---|---|
@@ -107,6 +107,21 @@ The following links map existing test cases to acceptance areas; they do not est
 - **M04:** `app_tests/test_member_lists.py` contains filter, empty-state and return-navigation cases. The matrix also requires checking that URLs contain no bank data.
 - **M06:** `app_tests/test_member_numbers.py` contains imported-number and note-field cases; `app_tests/test_member_edits.py` includes free-text and history preservation cases.
 - **A02, A03:** `app_tests/test_member_lists.py`, `app_tests/test_member_edits.py` and `app_tests/test_member_history.py` contain role, direct-access, revocation and write-access cases.
+
+### T04 contract test mapping
+
+These names map only the stated contract behavior; they do not establish execution results or complete acceptance.
+
+- **F01:** `app_tests/test_contracts.py::test_lists_created_contracts_and_keeps_all_four_family_roles` records four roles. Fee calculation is outside T04.
+- **F02:** `app_tests/test_mandates.py::test_same_external_payer_has_independent_contract_evidence` addresses an external payer and separate contract evidence; `test_mandate_switch_closes_previous_period_without_fallback` addresses a mandate switch.
+- **F03:** `app_tests/test_contracts.py::test_switches_contract_and_role_then_leaves_on_inclusive_date` addresses dated role changes; `app_tests/test_mandates.py::test_payer_switch_closes_old_period_without_carrying_forward_mandate` addresses a payer switch. Fee behavior is outside T04.
+- **F04:** `app_tests/test_contracts.py::test_lists_created_contracts_and_keeps_all_four_family_roles` includes an unknown role. It does not exercise importing or flagging an unknown imported value.
+- **A02:** `app_tests/test_mandates.py::test_contract_get_permissions`, `test_foreign_payer_and_mandate_ids_are_rejected` and `test_treasurer_posts_require_csrf` address contract access, foreign IDs and CSRF respectively.
+- **A03:** `app_tests/test_mandates.py::test_payer_and_mandate_posts_require_treasurer` and `test_treasurer_cannot_post_family_assignments` address role-specific writes. Upload, release and download permissions are outside this mapping.
+
+`app_tests/test_contract_constraints.py` covers database overlap protection. `app_tests/test_contract_locks.py` checks that demo operations wait for short contract writes and fail safely on continued contention. Each inventory lock waits at most ten seconds or the shorter configured timeout.
+
+IBAN and account data are outside T04 and require a separate protected-handling follow-up; these mappings do not cover IBAN behavior.
 
 ### Acceptance matrix
 

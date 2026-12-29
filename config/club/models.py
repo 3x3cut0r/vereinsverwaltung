@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 from django.contrib.auth.models import User
 from django.db import models
 from django.utils import timezone
+from django.utils.translation import gettext_lazy as _
 
 
 class AccountRevision(models.Model):
@@ -193,3 +194,132 @@ def installation_state() -> InstallationState:
     if any(model.objects.exists() for model in (User, Person, Department, RosterPerson)):
         return InstallationState.EXISTING
     return InstallationState.FRESH
+
+
+class ContractPolicy(models.Model):
+    id: models.IntegerField[int, int] = models.IntegerField(primary_key=True, default=1)
+    enabled: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(pk=1), name="club_contractpolicy_singleton"),
+        ]
+
+
+class Contract(models.Model):
+    class Kind(models.TextChoices):
+        FAMILY = "family", _("Familienvertrag")
+        INDIVIDUAL = "individual", _("Einzelvertrag")
+
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    kind: models.CharField[str, str] = models.CharField(max_length=10, choices=Kind.choices)
+    department: models.ForeignKey[Department | None, Department | None] = models.ForeignKey(
+        Department, on_delete=models.PROTECT, null=True, blank=True
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(kind__in=("family", "individual")),
+                name="club_contract_valid_kind",
+            ),
+        ]
+
+
+class ContractMember(models.Model):
+    class Role(models.TextChoices):
+        CHILD = "child", _("Kind")
+        PARTNER = "partner", _("Partner/Partnerin")
+        PARENT = "parent", _("Elternteil")
+        UNKNOWN = "unknown", _("Unbekannt")
+        INDIVIDUAL = "individual", _("Einzelmitglied")
+
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    contract: models.ForeignKey[Contract, Contract] = models.ForeignKey(
+        Contract, on_delete=models.PROTECT
+    )
+    member: models.ForeignKey[Member, Member] = models.ForeignKey(Member, on_delete=models.PROTECT)
+    role: models.CharField[str, str] = models.CharField(max_length=10, choices=Role.choices)
+    start: models.DateField[date, date] = models.DateField()
+    end: models.DateField[date | None, date | None] = models.DateField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(
+                    role__in=("child", "partner", "parent", "unknown", "individual")
+                ),
+                name="club_contractmember_valid_role",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(end__isnull=True) | models.Q(end__gte=models.F("start")),
+                name="club_contractmember_valid_dates",
+            ),
+            models.UniqueConstraint(
+                fields=["contract", "member", "start"], name="club_contractmember_unique_start"
+            ),
+            models.UniqueConstraint(
+                fields=["contract", "member"],
+                condition=models.Q(end__isnull=True),
+                name="club_contractmember_one_open",
+            ),
+        ]
+
+
+class PayerAssignment(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    contract: models.ForeignKey[Contract, Contract] = models.ForeignKey(
+        Contract, on_delete=models.PROTECT
+    )
+    person: models.ForeignKey[Person, Person] = models.ForeignKey(Person, on_delete=models.PROTECT)
+    start: models.DateField[date, date] = models.DateField()
+    end: models.DateField[date | None, date | None] = models.DateField(null=True, blank=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end__isnull=True) | models.Q(end__gte=models.F("start")),
+                name="club_payerassignment_valid_dates",
+            ),
+            models.UniqueConstraint(
+                fields=["contract", "start"], name="club_payerassignment_unique_start"
+            ),
+            models.UniqueConstraint(
+                fields=["contract"],
+                condition=models.Q(end__isnull=True),
+                name="club_payerassignment_one_open",
+            ),
+        ]
+
+
+class Mandate(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    payer: models.ForeignKey[PayerAssignment, PayerAssignment] = models.ForeignKey(
+        PayerAssignment, on_delete=models.PROTECT
+    )
+    reference: models.CharField[str, str] = models.CharField(max_length=100, unique=True)
+    payer_name: models.CharField[str, str] = models.CharField(max_length=512, editable=False)
+    signed: models.DateField[date, date] = models.DateField()
+    start: models.DateField[date, date] = models.DateField()
+    end: models.DateField[date | None, date | None] = models.DateField(null=True, blank=True)
+    revoked: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(signed__lte=models.F("start")),
+                name="club_mandate_valid_signature",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(end__isnull=True) | models.Q(end__gte=models.F("start")),
+                name="club_mandate_valid_dates",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(revoked=False) | models.Q(end__isnull=False),
+                name="club_mandate_revoked_has_end",
+            ),
+            models.UniqueConstraint(fields=["payer", "start"], name="club_mandate_unique_start"),
+            models.UniqueConstraint(
+                fields=["payer"], condition=models.Q(end__isnull=True), name="club_mandate_one_open"
+            ),
+        ]

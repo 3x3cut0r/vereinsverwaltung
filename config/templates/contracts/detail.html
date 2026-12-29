@@ -1,0 +1,104 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{{ contract.get_kind_display }} Nr. {{ contract.pk }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'contracts' %}">{% translate "Zurück zu den Verträgen" %}</a></p>
+  <div class="member-record">
+    <h1>{{ contract.get_kind_display }} Nr. {{ contract.pk }}</h1>
+    <p>{% if contract.department %}{{ contract.department.name }}{% else %}{% translate "Gesamtverein" %}{% endif %}</p>
+  </div>
+
+  <section class="member-section" aria-labelledby="contract-members">
+    <h2 id="contract-members">{% translate "Mitglieder im Vertrag" %}</h2>
+    <ul>
+      {% for assignment in assignments %}
+        <li>
+          <strong>{{ assignment.member.person.first_name }} {{ assignment.member.person.last_name }}</strong>
+          <p class="contract-meta">{{ assignment.get_role_display }}{% if assignment.role == "unknown" %} <span class="contract-review">({% translate "Rolle prüfen" %})</span>{% endif %}</p>
+          <p class="contract-meta">{% translate "Seit" %} {{ assignment.start|date:"d.m.Y" }}{% if assignment.end %}, {% translate "bis einschließlich" %} {{ assignment.end|date:"d.m.Y" }}{% endif %}</p>
+        </li>
+      {% empty %}
+        <li>{% translate "Diesem Vertrag wurden noch keine Mitglieder zugeordnet." %}</li>
+      {% endfor %}
+    </ul>
+    {% if can_manage %}
+      <div class="contract-editors">
+        <form class="member-form contract-form" method="post" aria-labelledby="assign-member">
+          <h3 id="assign-member">{% translate "Mitglied zuordnen" %}</h3>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="assign">
+          {{ assign_form.as_div }}
+          <button type="submit">{% translate "Zuordnung speichern" %}</button>
+        </form>
+        <form class="member-form contract-form" method="post" aria-labelledby="leave-contract">
+          <h3 id="leave-contract">{% translate "Zuordnung beenden" %}</h3>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="leave">
+          {{ leave_form.as_div }}
+          <button type="submit">{% translate "Zuordnung beenden" %}</button>
+        </form>
+      </div>
+    {% endif %}
+  </section>
+
+  {% if can_pay %}
+    <section class="member-section" aria-labelledby="contract-payers">
+      <h2 id="contract-payers">{% translate "Zahlende Personen" %}</h2>
+      <ul>
+        {% for payer in payers %}
+          <li>
+            <strong>{{ payer.person.first_name }} {{ payer.person.last_name }}</strong>
+            <p class="contract-meta">{% translate "Seit" %} {{ payer.start|date:"d.m.Y" }}{% if payer.end %}, {% translate "bis einschließlich" %} {{ payer.end|date:"d.m.Y" }}{% endif %}</p>
+          </li>
+        {% empty %}
+          <li>{% translate "Für diesen Vertrag ist noch keine zahlende Person erfasst." %}</li>
+        {% endfor %}
+      </ul>
+      <form class="member-form contract-form" method="post" aria-labelledby="assign-payer">
+        <h3 id="assign-payer">{% translate "Zahlende Person zuordnen" %}</h3>
+        <p>{% translate "Wähle eine vorhandene Person oder gib Vor- und Nachnamen einer neuen Person ein." %}</p>
+        {% csrf_token %}
+        <input type="hidden" name="action" value="payer">
+        {{ payer_form.as_div }}
+        <button type="submit">{% translate "Zahlende Person speichern" %}</button>
+      </form>
+    </section>
+
+    <section class="member-section" aria-labelledby="contract-mandates">
+      <h2 id="contract-mandates">{% translate "Mandatsnachweise" %}</h2>
+      <p>{% translate "Hier dokumentierst du Mandate und Widerrufe. Diese Ansicht löst keine Abbuchungen aus und erteilt keine Einzugsberechtigung." %}</p>
+      <ul>
+        {% for mandate in mandates %}
+          <li>
+            <strong>{{ mandate.reference }}</strong>
+            {% if mandate.revoked %}<span class="contract-review">({% translate "Widerrufen" %})</span>{% endif %}
+            <p class="contract-meta">{{ mandate.payer_name }}</p>
+            {% if mandate.payer.end and mandate.payer.end < mandate.start %}
+              <strong>{% translate "Nicht wirksam: Zahlerzuordnung vorher beendet." %}</strong>
+            {% endif %}
+            <p class="contract-meta">{% translate "Unterschrieben am" %} {{ mandate.signed|date:"d.m.Y" }}</p>
+            <p class="contract-meta">{% translate "Gültig ab" %} {{ mandate.start|date:"d.m.Y" }}{% if mandate.end %}, {% translate "bis einschließlich" %} {{ mandate.end|date:"d.m.Y" }}{% endif %}</p>
+          </li>
+        {% empty %}
+          <li>{% translate "Für diesen Vertrag sind noch keine Mandatsnachweise erfasst." %}</li>
+        {% endfor %}
+      </ul>
+      <div class="contract-editors">
+        <form class="member-form contract-form" method="post" aria-labelledby="record-mandate">
+          <h3 id="record-mandate">{% translate "Mandatsnachweis erfassen" %}</h3>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="mandate">
+          {{ mandate_form.as_div }}
+          <button type="submit">{% translate "Mandatsnachweis speichern" %}</button>
+        </form>
+        <form class="member-form contract-form" method="post" aria-labelledby="revoke-mandate">
+          <h3 id="revoke-mandate">{% translate "Widerruf erfassen" %}</h3>
+          {% csrf_token %}
+          <input type="hidden" name="action" value="revoke">
+          {{ revoke_form.as_div }}
+          <button type="submit">{% translate "Widerruf speichern" %}</button>
+        </form>
+      </div>
+    </section>
+  {% endif %}
+{% endblock %}

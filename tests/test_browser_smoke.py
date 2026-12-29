@@ -93,6 +93,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.role.get_attribute.return_value = "/roles/administrator/?q=Admin"
         self.role.press.side_effect = lambda _: self.navigate(self.role.get_attribute.return_value)
         self.samples_link = MagicMock()
+        self.contracts_link = MagicMock(get_attribute=MagicMock(return_value="/contracts/"))
         self.overview_link = MagicMock()
         self.accounts_link = MagicMock(get_attribute=MagicMock(return_value="/accounts/"))
         self.rosters_link = MagicMock(get_attribute=MagicMock(return_value="/rosters/"))
@@ -153,6 +154,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.focus: MagicMock | None = None
         for control in (
             self.menu,
+            self.contracts_link,
             *self.nav_order,
             self.home_link,
             self.register_link,
@@ -178,6 +180,7 @@ class BrowserSmokeTests(unittest.TestCase):
             ("link", "Administration"): self.role,
             ("link", "Zur Startseite"): self.home_link,
             ("link", "Registrieren"): self.register_link,
+            ("link", "Verträge"): self.contracts_link,
             ("navigation", None): nav,
             ("main", None): self.member_main,
             ("alert", None): MagicMock(inner_text=MagicMock(return_value="Synthetic alert")),
@@ -350,13 +353,13 @@ class BrowserSmokeTests(unittest.TestCase):
         if path == "/":
             self.tab_order = [MagicMock(), self.login_button, self.register_link]
         elif path == "/roles/board/":
-            self.tab_order = [self.home_link]
+            self.tab_order = [self.contracts_link, self.home_link]
         elif path == "/samples/":
             if self.page.set_viewport_size.call_args.args[0]["width"] == 390:
-                self.tab_order = [self.menu]
+                self.tab_order = [self.contracts_link, self.menu]
                 self.samples_link.is_visible.return_value = False
             else:
-                self.tab_order = self.nav_order.copy()
+                self.tab_order = [self.contracts_link, *self.nav_order]
         elif path == MEMBER_NEW:
             self.tab_order = [*self.member_fields.values(), self.member_save]
             for field in self.member_fields.values():
@@ -790,8 +793,8 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_tabs_to_logout_and_activates_it_on_both_viewports(self) -> None:
         self.assertEqual(self.run_cli(ADDRESS)[0], 0)
         for width, expected in (
-            (390, ["Tab", "Enter", *["Tab"] * 6, "Enter"]),
-            (1440, [*["Tab"] * 6, "Enter"]),
+            (390, ["Tab", "Tab", "Enter", *["Tab"] * 6, "Enter"]),
+            (1440, [*["Tab"] * 7, "Enter"]),
         ):
             self.assertEqual(
                 [key for w, url, key in self.keys if w == width and url == f"{ORIGIN}/samples/"][
@@ -819,6 +822,7 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def test_rejects_wrong_new_link_targets(self) -> None:
         for label, link in (
+            ("Verträge", self.contracts_link),
             ("Konten", self.accounts_link),
             ("Abteilungslisten", self.rosters_link),
             ("Registrieren", self.register_link),
@@ -834,13 +838,19 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assert_failure("Tab did not reach Abmelden")
         self.logout_route.fetch.assert_not_called()
 
+    def test_rejects_contracts_link_out_of_tab_order(self) -> None:
+        self.contracts_link.evaluate.side_effect = None
+        self.contracts_link.evaluate.return_value = False
+        self.assert_failure("Tab did not reach Verträge")
+        self.logout_route.fetch.assert_not_called()
+
     def test_foreign_role_error_returns_to_overview_by_keyboard(self) -> None:
         self.assertEqual(self.run_cli(ADDRESS)[0], 0)
         board_url = f"{ORIGIN}/roles/board/"
         for width in (390, 1440):
             self.assertEqual(
                 [key for w, url, key in self.keys if w == width and url == board_url],
-                ["Tab", "Enter"],
+                ["Tab", "Tab", "Enter"],
             )
         self.home_link.press.assert_not_called()
 

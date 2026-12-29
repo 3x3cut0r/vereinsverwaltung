@@ -19,6 +19,8 @@ from config.club.models import (
     AccountRevision,
     Affiliation,
     ClubProfile,
+    Contract,
+    ContractPolicy,
     Department,
     Member,
     Membership,
@@ -60,6 +62,8 @@ def demo_state() -> tuple[list[object], ...]:
         list(Member.objects.order_by("pk").values()),
         list(Membership.objects.order_by("pk").values()),
         list(Affiliation.objects.order_by("pk").values()),
+        list(Contract.objects.order_by("pk").values()),
+        list(ContractPolicy.objects.order_by("pk").values()),
     )
 
 
@@ -139,6 +143,58 @@ def test_import_demo_refuses_duplicate(imported_demo: str) -> None:
     assert_unchanged(before)
 
 
+def add_contract_state(state: str) -> None:
+    if state == "contract":
+        Contract.objects.create(kind=Contract.Kind.INDIVIDUAL)
+    else:
+        ContractPolicy.objects.update_or_create(pk=1, defaults={"enabled": True})
+
+
+@pytest.mark.parametrize("state", ["contract", "enabled-policy"])
+def test_import_demo_refuses_contract_state_before_prompt(state: str) -> None:
+    add_contract_state(state)
+    before = demo_state()
+    with patch(PASSWORD_READER) as prompt, pytest.raises(CommandError):
+        call_command("import_demo", "1")
+    prompt.assert_not_called()
+    assert_unchanged(before)
+
+
+@pytest.mark.parametrize("state", ["contract", "enabled-policy"])
+def test_import_demo_rechecks_contract_state_after_prompt(state: str) -> None:
+    password = token_urlsafe(24)
+    before: tuple[list[object], ...] = ()
+
+    def confirm_password() -> str:
+        nonlocal before
+        add_contract_state(state)
+        before = demo_state()
+        return password
+
+    with (
+        patch(
+            "sandbox.management.commands.import_demo.confirmed_password",
+            side_effect=confirm_password,
+        ),
+        pytest.raises(CommandError),
+    ):
+        call_command("import_demo", "1")
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db")
+def test_demo_allows_disabled_contract_policy() -> None:
+    policy, _ = ContractPolicy.objects.update_or_create(pk=1, defaults={"enabled": False})
+    password = token_urlsafe(24)
+    with patch(PASSWORD_READER, side_effect=[password] * 2):
+        call_command("import_demo", "1")
+    Person.objects.update(first_name="Edited")
+    call_command("reset_demo", "--confirm", "tsv_local")
+    assert_reference_rows()
+    policy.refresh_from_db()
+    assert not policy.enabled
+
+
 def test_import_demo_refuses_custom_fields() -> None:
     NoteField.objects.create(label="Custom")
     password = token_urlsafe(24)
@@ -204,6 +260,17 @@ def test_reset_demo_refuses_non_demo_profile() -> None:
 def test_reset_demo_refuses_non_local_environment(environment: str) -> None:
     before = demo_state()
     with override_settings(ENVIRONMENT=environment), pytest.raises(CommandError):
+        call_command("reset_demo", "--confirm", "tsv_local")
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db", "imported_demo")
+@pytest.mark.parametrize("state", ["contract", "enabled-policy"])
+def test_reset_demo_refuses_contract_state(state: str) -> None:
+    Person.objects.update(first_name="Edited")
+    add_contract_state(state)
+    before = demo_state()
+    with pytest.raises(CommandError):
         call_command("reset_demo", "--confirm", "tsv_local")
     assert_unchanged(before)
 

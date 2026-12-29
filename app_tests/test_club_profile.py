@@ -207,7 +207,7 @@ def test_empty_upgrade_is_existing(previous_club_schema: Apps) -> None:
     profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
     assert not profile_schema.get_model("club", "ClubProfile")._default_manager.exists()
 
-    call_command("migrate", "club", DEMO_PROVENANCE_MIGRATION, interactive=False, verbosity=0)
+    call_command("migrate", "club", interactive=False, verbosity=0)
 
     assert_no_club_activity()
     assert not ClubProfile.objects.exists()
@@ -236,7 +236,7 @@ def test_populated_upgrade_preserves_account_and_club_records(previous_club_sche
     profile_schema = migrate_to_historical_club_schema(PROFILE_MIGRATION)
     assert not profile_schema.get_model("club", "ClubProfile")._default_manager.exists()
 
-    call_command("migrate", "club", DEMO_PROVENANCE_MIGRATION, interactive=False, verbosity=0)
+    call_command("migrate", "club", interactive=False, verbosity=0)
 
     assert list(User.objects.values_list("pk", "username", "email")) == [
         (user.pk, "upgrade-account", "upgrade@example.invalid"),
@@ -358,7 +358,7 @@ def test_demo_provenance_upgrade_and_reverse_preserve_records(isolated_migration
     assert drafts.values(*draft_fields).get(pk=draft.pk) == draft_fields
     assert not drafts.filter(pk=demo.pk).exists()
 
-    migrate_to_historical_club_schema(DEMO_PROVENANCE_MIGRATION)
+    call_command("migrate", "club", interactive=False, verbosity=0)
     profile.refresh_from_db()
     upgraded_draft.refresh_from_db()
     assert not SetupDraft.objects.filter(pk=demo.pk).exists()

@@ -53,6 +53,14 @@ The read-only roster projection in `config/club/models.py` is separate from acco
 
 T03 covers member lists, search, details, admission, corrections, exits and department history, including member numbers and configurable note fields. Administrators have read access and manage fields; membership users edit members. Restricted access requires both membership and treasurer roles. The T02a roster projection remains separate from the T03 membership model.
 
+## T04 contract scope
+
+The [implemented T04 contract scope](MEMBERS.md#t04-contracts) separates dated individual or family member roles from the contract payer and payer-specific mandate evidence. Membership maintains contracts; treasury reads only necessary membership assignment and manages payer and evidence; administrators alone toggle optional department scopes. Scope intervals are inclusive and a member can have at most one contract per scope on any date. Department scopes default off and cannot be disabled after a department contract exists. Unknown roles require review. Payer changes end the previous assignment the day before the switch and do not transfer evidence.
+
+T04 creates no automatic fees and includes no fee rules. See the [T04 test mapping](TESTS.md#t04-contract-test-mapping) for the corresponding test names.
+
+IBAN and account data are outside T04. Protected IBAN handling is a separate prerequisite for payment import or SEPA; evidence alone is not authority to debit.
+
 ## Environments
 
 | Environment | Purpose and revision | Isolation and access |

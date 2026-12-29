@@ -1,0 +1,50 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Verträge" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "Verträge" %}</h1>
+
+  {% if can_manage or can_pay %}
+    <ul>
+      {% for contract in contracts %}
+        <li>
+          <a href="{% url 'contract_detail' contract.pk %}"><strong>{{ contract.get_kind_display }} Nr. {{ contract.pk }}</strong></a>
+          <p class="contract-meta">
+            {% if contract.department %}{{ contract.department.name }}{% else %}{% translate "Gesamtverein" %}{% endif %}
+          </p>
+        </li>
+      {% empty %}
+        <li>{% translate "Noch keine Verträge vorhanden." %}</li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+
+  {% if can_manage %}
+    <section class="member-section" aria-labelledby="create-contract">
+      <h2 id="create-contract">{% translate "Vertrag anlegen" %}</h2>
+      <form class="member-form contract-form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="create">
+        {{ create_form.as_div }}
+        <button type="submit">{% translate "Vertrag anlegen" %}</button>
+      </form>
+    </section>
+  {% endif %}
+
+  <section class="member-section" aria-labelledby="department-contracts">
+    <h2 id="department-contracts">{% translate "Abteilungsverträge" %}</h2>
+    {% if enabled %}
+      <p>{% translate "Neue Verträge können einer Abteilung zugeordnet werden." %}</p>
+    {% else %}
+      <p>{% translate "Neue Verträge können derzeit nur für den Gesamtverein angelegt werden." %}</p>
+    {% endif %}
+    {% if can_configure %}
+      <form class="member-form contract-form" method="post">
+        {% csrf_token %}
+        <input type="hidden" name="action" value="policy">
+        {{ policy_form.as_div }}
+        <button type="submit">{% translate "Einstellung speichern" %}</button>
+      </form>
+    {% endif %}
+  </section>
+{% endblock %}

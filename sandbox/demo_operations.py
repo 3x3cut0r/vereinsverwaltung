@@ -15,6 +15,8 @@ from django.views.decorators.debug import sensitive_variables
 from config.club.models import (
     Affiliation,
     ClubProfile,
+    Contract,
+    ContractPolicy,
     Department,
     InstallationState,
     Member,
@@ -68,6 +70,12 @@ def admin_email(package: DemoPackage) -> str:
 def require_fresh_target() -> None:
     if installation_state() != InstallationState.FRESH or Group.objects.exists():
         raise DemoError("Die Installation enthält bereits Daten.")
+    _require_no_contract_state()
+
+
+def _require_no_contract_state() -> None:
+    if Contract.objects.exists() or ContractPolicy.objects.filter(enabled=True).exists():
+        raise DemoError("Die Installation enthält bereits Vertragsdaten oder Vertragsfreigaben.")
 
 
 def _check_note_fields() -> None:
@@ -84,13 +92,23 @@ def _lock_data() -> None:
     # Row locks alone cannot exclude new rows between inventory checks and writes.
     try:
         with connection.cursor() as cursor:
+            cursor.execute("SELECT setting::int FROM pg_settings WHERE name = 'lock_timeout'")
+            timeout = cursor.fetchone()[0]
+            bound_wait = not timeout or timeout > 10000
+            if bound_wait:
+                cursor.execute("SET LOCAL lock_timeout = '10s'")
             cursor.execute(
                 "LOCK TABLE auth_user, auth_group, auth_user_groups, auth_user_user_permissions, "
                 "auth_group_permissions, club_department, club_department_heads, club_person, "
                 "club_member, club_membership, club_affiliation, club_notefield, club_membernote, "
-                "club_rosterperson IN SHARE ROW EXCLUSIVE MODE NOWAIT"
+                "club_rosterperson, club_contractpolicy, club_contract, club_contractmember, "
+                "club_payerassignment, club_mandate IN SHARE ROW EXCLUSIVE MODE"
             )
+            if bound_wait:
+                cursor.execute("SELECT set_config('lock_timeout', %s, true)", [str(timeout)])
     except OperationalError as error:
+        if getattr(error.__cause__, "sqlstate", None) != "55P03":
+            raise
         raise DemoError("Daten werden gerade bearbeitet. Versuche es später erneut.") from error
 
 
@@ -213,6 +231,7 @@ def reset_demo(confirmation: str) -> None:
     package = package_for(profile.demo_version)
     _require_original(profile.demo_key == package.key)
     _lock_data()
+    _require_no_contract_state()
     _check_note_fields()
     _require_original(profile.demo_inventory == _inventory())
     _require_original(not MemberNote.objects.exists() and not RosterPerson.objects.exists())

@@ -87,7 +87,14 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 
 ### Membership features after G15
 
-- [ ] **T04 · Families and mandates** – After G15, support non-member payers, family history, mandate changes and separate permissions. F01, F02, A02.
+- [x] **T04 · Families and mandates** – After G15, support non-member payers, family history, mandate changes and separate permissions. F01–F04, A02–A03.
+  - Verification history:
+  - 29.12.2026: `make test-environments` passed the 612-test baseline, then stopped on seven missing contract types/imports with the new tests. Next: implement dated roles, optional department scopes and treasury-only evidence. F03, A03.
+  - Separate prerequisite before payment import or SEPA: implement protected full IBAN storage and recovery after confirming encryption, key management, permissions and retention. No bank account fields or payment authorisation in T04.
+  - `make test-environments` stopped at CI startup on a runtime form type error. Corrected the form base, scoped ending assignments to their exact period and added database overlap checks. Next: verify the integrated migration and workflows.
+  - Review added payer name snapshots and future-mandate checks. `make test-environments` reached mypy with 11 errors. Corrected relationship and field typing. Next: repeat the full suite.
+  - Two `make check` runs encountered intermittent demo lock contention. `make test-environments` reproduced both immediate refusals in two-connection tests. Keep all inventory locks, but bound the wait for each lock and honour shorter timeouts. Next: rerun `make check`.
+  - The disposable harness identified PostgreSQL autovacuum blocking the inventory lock beyond one second. With the wait capped at ten seconds per lock and normal maintenance enabled, final `PYTHONUNBUFFERED=1 make check` passed: 110 repository tests, 679 application tests, strict docs and 390/1440 px smoke. Next: T05.
   - Record dated family roles separately from payer links. Review unknown roles at import (T06). F04.
 - [ ] **T05 · Beiträge** – Nach T04 versionierte Tarife, Stichtage, begründete Ausnahmen, schreibfreie Berechnung. B01–B05.
 - [ ] **T05a · Collection schedule** – After T05, configurable second run (default 1 December), optional manual collections, separate late-entry follow-up and non-SEPA exclusion. B02, B09, P03.
@@ -144,3 +151,4 @@ Pro Sitzung eine Zeile ergänzen. Fehlende Werkzeuge, spätere Entscheidungen un
 | 29.12.2026 | G13 · GC08 policies | `make check` passed. [Policy boundaries](docs/RULES.md#club-policy-boundaries-g13) distinguish TSV examples, legacy candidates and unresolved decisions. | No financial engine, live migration or macOS Docker Desktop fallback tested. | G14: two-installation regression checks. |
 | 29.12.2026 | G14 · Regression checks | `make check` passed. [Two-database smoke and tracked source guard](docs/TESTS.md#generic-club-acceptance) cover both setup paths and session isolation. | One build, not two servers. No live DEV acceptance or macOS Docker Desktop fallback. | G15: handoff before T04. |
 | 29.12.2026 | G15 · GC08 handoff | `make check` passed: 109 repository tests, 612 application tests, strict docs and 390/1440 px smoke. [Feature matrix](docs/TESTS.md#feature-handoff-g15) verified. | No live DEV acceptance or macOS Docker Desktop fallback. Bank profile and unresolved financial decisions remain open. | T04: dated family roles, independent payers and mandate permissions. |
+| 29.12.2026 | T04 · Families and mandates | `make check` passed. [Contract tests](docs/TESTS.md#t04-contract-test-mapping) cover dated scopes, payer changes, mandate evidence and access. | No account storage, collection, live DEV acceptance or macOS Docker Desktop fallback. | T05: versioned tariffs and read-only calculation. |

@@ -142,6 +142,12 @@ def check_link_target(link: Locator, path: str) -> None:
         raise SmokeFailure("An expected sandbox link is missing or has the wrong target.")
 
 
+def tab_to_contracts(page: Page) -> None:
+    contracts = page.get_by_role("link", name="Verträge", exact=True)
+    check_link_target(contracts, "/contracts/")
+    tab_to(page, contracts, "Verträge")
+
+
 def follow_link(
     page: Page, link: Locator, origin: str, path: str, *, tab_label: str | None = None
 ) -> None:
@@ -162,6 +168,7 @@ def check_foreign_role(page: Page, origin: str, width: int) -> None:
         raise SmokeFailure("The foreign role error heading 'Nicht gefunden' is missing.")
     check_layout(page, width)
     home = page.get_by_role("link", name="Zur Startseite", exact=True)
+    tab_to_contracts(page)
     follow_link(page, home, origin, "/overview/", tab_label="Zur Startseite")
 
 
@@ -266,6 +273,7 @@ def check_members(
     submit_redirect: Callable[[Callable[[], None], str, str | re.Pattern[str]], str],
 ) -> None:
     menu = page.locator("summary").filter(has_text=re.compile(r"^\s*Menü\s*$"))
+    tab_to_contracts(page)
     if width == 390:
         tab_to(page, menu, "Menü")
         page.keyboard.press("Enter")
@@ -424,6 +432,7 @@ def check_page(
     check_members(page, origin, width, submit_redirect)
     load_page(page, f"{origin}/samples/")
     logout = page.get_by_role("button", name="Abmelden", exact=True)
+    tab_to_contracts(page)
     if width == 390:
         tab_to(page, menu, "Menü")
         page.keyboard.press("Enter")
