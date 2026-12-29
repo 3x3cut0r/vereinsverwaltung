@@ -1,6 +1,6 @@
 # Vereinsverwaltung
 
-Self-hosted membership and department management for one club per installation. TSV Aschach 1946 e. V. is the reference club, not a requirement for using the software.
+Self-hosted membership and department management for one club per installation. TSV Aschach 1946 e. V. is the reference club. Its [fee rules and proposed legacy field mappings](docs/RULES.md#club-policy-boundaries-g13) are not application defaults.
 
 **Development status:** Club branding and registration policy are configurable. The [synthetic reference package](docs/ARCHITECTURE.md#synthetic-reference-package) supports explicit fresh non-production import; see [demo provisioning and reset](docs/DEVELOPMENT.md#demo-provisioning-g11).
 

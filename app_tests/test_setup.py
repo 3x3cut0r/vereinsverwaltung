@@ -12,7 +12,15 @@ from django.db.models import QuerySet
 from django.test import Client
 from django.utils import timezone
 
-from config.club.models import ClubProfile, SetupDraft
+from config.club.models import (
+    ClubProfile,
+    Department,
+    Member,
+    NoteField,
+    Person,
+    RosterPerson,
+    SetupDraft,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -93,6 +101,29 @@ def test_fresh_setup_requires_operator_approval_and_creates_one_app_admin(fresh:
     assert 400 <= client.post(SETUP, data | csrf).status_code < 500
     assert User.objects.count() == 1
     assert_configured()
+
+
+def test_music_club_setup_does_not_inherit_reference_data(client: Client, fresh: None) -> None:
+    setup_id = review(client, REVIEW)
+    call_command("approve_setup", setup_id)
+    assert client.post(SETUP, credentials(setup_id)).status_code == 302
+
+    assert_configured()
+    profile = ClubProfile.objects.get()
+    assert profile.registration_domain == ""
+    assert (profile.demo_key, profile.demo_version, profile.demo_inventory) == ("", "", {})
+    admin = User.objects.get()
+    assert admin.email == admin.username == EMAIL
+    assert list(admin.groups.values_list("name", flat=True)) == ["administrator"]
+    assert not Department.objects.exists()
+    assert not Member.objects.exists()
+    assert not Person.objects.exists()
+    assert not RosterPerson.objects.exists()
+    assert set(NoteField.objects.values_list("label", "restricted")) == {
+        ("Allgemeine Notiz", False),
+        ("Beitrags-Notiz", True),
+        ("zwischenzeitlich ausgetreten", False),
+    }
 
 
 @pytest.mark.parametrize("reason", ["unapproved", "expired", "wrong-session", "wrong-id"])
