@@ -79,7 +79,11 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
   - 29.12.2026: GC01 scanner unit cases went from red to green. The pipeline test reproduced missing two-installation coverage. Next: verify separate PostgreSQL databases in the disposable local stack.
   - `make test-local-stack` reproduced loss of the original music session cookie after a rejected cross-installation request. Use a separate visitor for each negative check and recheck both original sessions. Next: repeat smoke and run `make check`.
   - `make test-local-stack` passed after isolating visitor cookies. Restricted the scanner to tracked sources and isolated the fixture index. Final `PYTHONUNBUFFERED=1 make check` passed: 108 repository tests, 612 application tests per run, both databases and 390/1440 px smoke. Next: G15.
-- [ ] **G15 · Handoff** – Map remaining feature tasks to configurable policies and reference cases; record verification before T04. GC08.
+- [x] **G15 · Handoff** – Map remaining feature tasks to configurable policies and reference cases; record verification before T04. GC08.
+  - 29.12.2026: `.venv-tools/bin/python -m unittest tests.test_documentation` reported all 16 missing feature mappings. Next: verify the [handoff](docs/TESTS.md#feature-handoff-g15) and run `make check`.
+  - Review identified missing access, duplicate-fee and release checks. The stronger test reproduced gaps for T04, T05 and T09. Added A03, B06 and X07 where applicable; exclude task dependencies from acceptance IDs. Next: full verification.
+  - Initial `make check` passed. Expanded case ranges in the regression test and reproduced missing A03 links for upload and preview permissions. Added both links. Next: repeat `make check`.
+  - Final `PYTHONUNBUFFERED=1 make check` and the focused documentation tests passed. All 16 tasks have policy and reference cases. This verifies the handoff, not future runtime controls. Next: T04.
 
 ### Membership features after G15
 
@@ -139,3 +143,4 @@ Pro Sitzung eine Zeile ergänzen. Fehlende Werkzeuge, spätere Entscheidungen un
 | 28.12.2026 | G12 · GC07 startup | `make check` passed. Fresh local startup offers explicit setup choices; disposable stacks verify restart persistence and environment restrictions. | No live DEV proxy acceptance or macOS Docker Desktop fallback. | G13: separate club policies. |
 | 29.12.2026 | G13 · GC08 policies | `make check` passed. [Policy boundaries](docs/RULES.md#club-policy-boundaries-g13) distinguish TSV examples, legacy candidates and unresolved decisions. | No financial engine, live migration or macOS Docker Desktop fallback tested. | G14: two-installation regression checks. |
 | 29.12.2026 | G14 · Regression checks | `make check` passed. [Two-database smoke and tracked source guard](docs/TESTS.md#generic-club-acceptance) cover both setup paths and session isolation. | One build, not two servers. No live DEV acceptance or macOS Docker Desktop fallback. | G15: handoff before T04. |
+| 29.12.2026 | G15 · GC08 handoff | `make check` passed: 109 repository tests, 612 application tests, strict docs and 390/1440 px smoke. [Feature matrix](docs/TESTS.md#feature-handoff-g15) verified. | No live DEV acceptance or macOS Docker Desktop fallback. Bank profile and unresolved financial decisions remain open. | T04: dated family roles, independent payers and mandate permissions. |
