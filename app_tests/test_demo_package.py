@@ -25,6 +25,22 @@ class DemoPackageTests(SimpleTestCase):
                 reference_package(version)
         self.assertEqual(mail.outbox, [])
 
+    def test_v1_payload_allows_departments_but_no_policy_or_mapping(self) -> None:
+        package = reference_package("1")
+        self.assertEqual(
+            set(vars(package)),
+            {"key", "version", "name", "short_name", "departments", "accounts", "members"},
+        )
+        self.assertEqual(set(vars(package.departments[0])), {"name", "released_to_board"})
+        self.assertEqual(set(vars(package.accounts[0])), {"role", "head_of"})
+        member = package.members[0]
+        self.assertEqual(set(vars(member)), {"number", "first_name", "last_name", "periods"})
+        period = member.periods[0]
+        self.assertEqual(set(vars(period)), {"start", "affiliations", "notice", "end"})
+        self.assertEqual(
+            set(vars(period.affiliations[0])), {"department", "start", "end", "end_at_club_exit"}
+        )
+
     def test_departments_and_reserved_role_accounts(self) -> None:
         package = reference_package("1")
         self.assertCountEqual(

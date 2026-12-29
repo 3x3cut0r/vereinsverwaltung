@@ -8,6 +8,31 @@ This document records reference policies and decisions, not a guide to implement
 
 **G12 decision (28.12.2026, source: user confirmation):** `make dev` starts noninteractively without `seed_local`, `demo_accounts` or automatic data and preserves existing data. Fresh users choose normal setup or separately reviewed and approved demo setup at `/setup/`, or an operator explicitly imports demo version `1`. The T02 Sample set is not automatic; there is no data takeover. Legacy `make dev-reset` and `make dev-password` remain separate and unchanged, not G11 operations; see their [existing semantics](DEVELOPMENT.md#stack-isolation).
 
+## Club policy boundaries (G13)
+
+**Scope confirmation (29.12.2026, source: user confirmation):** Separate general rules from club-specific decisions, examples, reporting codes and source-specific legacy mapping candidates. This section records the intended policy boundary, not an implementation claim.
+
+- **General rules:** One installation serves one club. Club-specific rates, dates, eligibility and mappings must be explicitly configured or confirmed, with their source and effective date retained. Do not infer missing financial rules or silently apply another club's values. Show affected cases and amounts in previews and block their release until the relevant decision is confirmed; independent cases may proceed without a silent partial release.
+- **TSV reference:** The fee schedule below cites the admission page and the schedule dated 29.03.2025; verify the current resolution before a real run. The planning decisions dated 21.12.2026 identify their source and, where specified, their applicable dates. Examples, including the 15 April annual run, the 1 July half-fee boundary and the configurable 1 December second run, are TSV cases, not general defaults. A decision's recording date alone does not establish its effective date.
+- **Future decisions:** Record their source, decision date, effective date and applicable club, cases and periods when confirmed. Until then, keep affected cases blocked rather than inventing applicability or a financial default.
+- **GC08 contract:** A music club without TSV departments, fee rules or import mappings must explicitly configure its own policies; unresolved financial cases remain blocked. See [generic club acceptance](TESTS.md#generic-club-acceptance). This is an acceptance case, not evidence that it has passed.
+
+### Legacy mapping candidates and reporting codes
+
+Keep file mappings specific to the source export. None of these candidates is enabled by normal setup or by demo import.
+
+| Source field | Candidate use | Block until confirmed |
+| --- | --- | --- |
+| `UID` | Match records across exports | Verify stability and uniqueness before linking records. |
+| `Abweichender Zahler UID` | Identify a separate payer | Require an unambiguous match; a shared payer does not define a family. |
+| `BeitragBerechnetBis` | Review previously calculated periods | Confirm field semantics and cutover date. Never infer an unpaid fee from this field. |
+
+The three existing [note definitions](#membership-history-and-custom-fields-m06-i05-r07) are not mapping decisions. Preserve their labels and access restrictions. A date in free text does not establish a membership period.
+
+The BLSV table below records TSV reporting assignments and BLSV reference codes, not legacy import mappings. The [demo reference](DEMO.md) is evidence only within its stated observation limits; it does not establish these mappings or missing financial rules.
+
+## TSV reference schedule (2025)
+
 Quelle sind die [Beitrittsseite](https://www.tsv-aschach.de/mitglied-werden-neu/) und die Datei „Beitragsordnung TSV Aschach 2025.pdf“ vom 29.03.2025 im [Vereinsordner](https://drive.google.com/drive/folders/19C8NaNvjKsmgEOYXC9oAHCC1oSzHFVZz). Vor dem ersten echten Lauf den aktuellen Beschlussstand prüfen. Keine Beträge im Quellcode festschreiben.
 
 | Tarif | Pro Jahr | Neueintritt ab 1. Juli |
@@ -39,7 +64,9 @@ Source: club representative, 21.12.2026. Start with one administrator. Administr
 
 G09 implements this policy; see the [registration behavior](ARCHITECTURE.md#one-club-per-installation) and GC05 for test mappings and their limits.
 
-Proposed list defaults below. Treat viewing, editing, export (including PDF/Excel), bulk email and SEPA release as separate permissions. Scope rows **and fields** before filtering, searching or counting. Apply the same restrictions to direct links, reports and downloads.
+### Proposed TSV list permissions
+
+The table is a reference proposal, not a set of automatic grants. Treat viewing, editing, export (including PDF/Excel), bulk email and SEPA release as separate permissions. Scope rows **and fields** before filtering, searching or counting. Apply the same restrictions to direct links, reports and downloads.
 
 | Role | Visible lists | Restrictions |
 |---|---|---|
@@ -144,6 +171,8 @@ TSV decision, 21.12.2026: select the calendar year in which the member reaches a
 Club decision, 22.12.2026: keep Django and PostgreSQL on the club VPS. The production hostname is `vereinsverwaltung.tsv-aschach.de`. This does not change the email registration domain. New features must be testable locally and on a separate protected DEV URL using synthetic data only. No live mail or production access from development or CI. Direct commits to `develop` are allowed; `main` requires the [review and release process](ARCHITECTURE.md#from-a-change-to-a-release). Approval of a change is not approval to deploy it (ENV01–ENV03, CI01–CI02, REL01).
 
 ## Offene Entscheidungen vor betroffenen Läufen
+
+The following decisions remain open for the affected club, records and periods. Before releasing a BLSV return, also confirm the reporting-year template, cutoff, multiple-sport representation and unresolved assignments.
 
 1. Confirm invoice requirements, billing contacts, correction handling and the mail service before enabling automatic delivery. Confirm club VPS capacity, separate test hosting, protected DEV address, production access policy and responsible operators before provisioning.
 2. How are mid-year family additions, birthday-mode adjustments and subsequent-year catch-up charges calculated? Confirm the treatment of leap-day birthdays and exceptional tariffs before applying affected changes.
