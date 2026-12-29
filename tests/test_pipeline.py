@@ -67,6 +67,11 @@ class PipelineTests(unittest.TestCase):
         for command in ("tools/test_local_stack.sh", "tools/test_environments.py"):
             self.assertIn(command, plan)
 
+    def test_local_start_never_runs_provisioning_commands(self) -> None:
+        plan = subprocess.check_output(["make", "-n", "dev"], text=True)
+        self.assertIn("up --build --wait", plan)
+        self.assertNotIn("manage.py", plan)
+
     def test_failed_migration_or_check_still_removes_only_the_disposable_stack(self) -> None:
         for variant in ("dev", "ci"):
             project = Project(variant, {})

@@ -1,5 +1,6 @@
 """Provision a bundled synthetic club or restore its verified records in place."""
 
+import re
 from datetime import datetime
 from uuid import uuid4
 
@@ -38,6 +39,14 @@ def demo_allowed() -> bool:
     if environment == "ci":
         return bool(database == "test_tsv_ci")
     if environment not in {"local", "dev"}:
+        return False
+    if environment == "dev" and not (
+        not settings.DEBUG
+        and settings.SECURE_SSL_REDIRECT
+        and settings.CSRF_COOKIE_SECURE
+        and settings.SESSION_COOKIE_SECURE
+        and re.fullmatch(settings.DEV_REVISION_PATTERN, settings.DEV_REVISION)
+    ):
         return False
     target = f"{settings.DB_PREFIX}_{environment}"
     return database in {target, f"test_{target}"}

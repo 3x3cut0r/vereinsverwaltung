@@ -112,6 +112,12 @@ ClubProfile.objects.update_or_create(
 )
 
 compose up --build --wait --wait-timeout 120
+manage shell -c '
+from config.club.models import InstallationState, installation_state
+from sandbox.models import Sample
+if installation_state() != InstallationState.FRESH or Sample.objects.exists():
+    raise RuntimeError("Local startup provisioned data")
+'
 compose exec -T gateway sh -ec '
     if ip route | grep -q "^default" || ip -6 route | grep -q "^default"; then
         printf "Gateway allows egress\n" >&2
@@ -134,6 +140,10 @@ RESPONSE=$(multipart_response 1025 /club/profile/)
     || fail 'Expected the default 1 MiB body limit outside the exact profile path.'
 [[ $(multipart_response 2049 /club/profile/) == 413: ]] \
     || fail 'Expected the 2 MiB body limit on the profile path.'
+SETUP=$(curl -q --noproxy '*' --fail --silent --show-error --max-time 10 "http://$ADDRESS/setup/")
+[[ $SETUP == *'name="name"'* && $SETUP == *'name="demo_version"'* ]] \
+    || fail 'Expected both fresh setup choices.'
+manage seed_local
 browser_smoke
 
 manage check
@@ -142,10 +152,25 @@ manage migrate --check
 compose exec -T web python -m pytest -q -o cache_dir=/tmp/pytest --tb=short
 manage shell -c 'from sandbox.models import Sample; Sample.objects.filter(pk="demo-1").update(label="Local edit")'
 manage shell -c 'from sandbox.models import Sample; Sample.objects.create(code="smoke", label="Restart probe")'
+manage shell -c '
+from django.contrib.auth.models import User
+from sandbox.models import Sample
+Sample.objects.get(pk="demo-3").delete()
+User.objects.create_user(username="administrator@example.invalid", is_active=False)
+'
 
 compose down
 compose up --wait --wait-timeout 120
 verify_marker
+manage shell -c '
+from django.contrib.auth.models import User
+from sandbox.models import Sample
+from config.club.models import ClubProfile
+ClubProfile.objects.get(pk=1, name="Music Club Smoke Test", fresh_marker=False, demo_key="")
+account = User.objects.get(username="administrator@example.invalid", is_active=False)
+if account.has_usable_password() or account.groups.exists() or Sample.objects.filter(pk="demo-3").exists():
+    raise RuntimeError("Local restart restored deleted data or changed account access")
+'
 if ERROR=$(compose exec -T -e TSV_PROJECT=tsv-prod web python manage.py seed_local --reset 2>&1); then
     fail 'Cross-stack reset was accepted.'
 fi

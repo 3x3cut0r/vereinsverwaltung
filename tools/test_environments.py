@@ -588,10 +588,22 @@ if os.environ.get('DEV_REVISION') != {revision!r} or settings.DEV_REVISION != {r
 
 PROBE = """\
 from pathlib import Path
+from config.club.models import InstallationState, installation_state
 from django.conf import settings
 from django.core import mail
 from django.core.mail.backends.locmem import EmailBackend
 from django.db import connection
+if installation_state() != InstallationState.FRESH:
+    raise RuntimeError('Startup provisioned club data')
+if '{variant}' == 'prod':
+    from django.core.management import get_commands
+    if any(name in get_commands() for name in ('import_demo', 'reset_demo', 'demo_accounts', 'seed_local')):
+        raise RuntimeError('Production exposes demo commands')
+else:
+    from sandbox.demo_operations import demo_allowed
+    from sandbox.models import Sample
+    if Sample.objects.exists() or demo_allowed() != ('{variant}' == 'dev'):
+        raise RuntimeError('Unexpected demo provisioning or availability')
 if any(row.split()[1] == '00000000' for row in Path('/proc/net/route').read_text().splitlines()[1:]):
     raise RuntimeError('Unexpected default route')
 if any(row.split()[1] == '00' and row.split()[-1] != 'lo' for row in Path('/proc/net/ipv6_route').read_text().splitlines()):
