@@ -8,6 +8,10 @@
     <p>{% if contract.department %}{{ contract.department.name }}{% else %}{% translate "Gesamtverein" %}{% endif %}</p>
   </div>
 
+  {% if can_pay %}
+    <p class="member-actions"><a href="{% url 'contract_fees' contract.pk %}">{% translate "Beiträge zum Vertrag" %}</a></p>
+  {% endif %}
+
   <section class="member-section" aria-labelledby="contract-members">
     <h2 id="contract-members">{% translate "Mitglieder im Vertrag" %}</h2>
     <ul>

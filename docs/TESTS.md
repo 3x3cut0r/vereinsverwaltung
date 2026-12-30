@@ -123,6 +123,20 @@ These names map only the stated contract behavior; they do not establish executi
 
 IBAN and account data are outside T04 and require a separate protected-handling follow-up; these mappings do not cover IBAN behavior.
 
+### T05 fee test mapping
+
+The following tests map portions of B01–B06, not complete acceptance or execution results. Reference rates and dates are test inputs, not defaults.
+
+- **B01:** `app_tests/test_fee_calculation.py::test_b01_reference_tariff_columns_on_june_30_and_july_1`.
+- **B02:** `app_tests/test_fee_calculation.py::test_b02_entry_uses_effective_date_and_configured_rates` covers entry calculation, not collection scheduling or manual collection.
+  `test_later_family_member_does_not_restart_the_contract` checks that a later family addition cannot trigger the lower rate for the whole contract. `app_tests/test_fee_views.py::test_existing_contract_cannot_claim_late_rate_by_changing_entry` checks the same safeguard for an individual contract.
+- **B03:** `app_tests/test_fee_calculation.py::test_b03_transition_requires_confirmation_and_uses_explicit_assignment` covers confirmed transitions and explicit assignment, not automatic age transitions.
+- **B04:** `app_tests/test_fee_calculation.py::test_b04_exception_only_applies_in_its_window` and `test_b04_reduction_without_amount_requires_review`.
+- **B05:** `app_tests/test_fee_calculation.py::test_b05_year_switch_preserves_previous_tariff`.
+- **B06:** `app_tests/test_fee_calculation.py::test_b06_incomplete_coverage_requires_review`, `test_b06_no_fee_without_active_known_role_and_year_tariff` and `test_b06_two_departments_one_base_fee_after_coverage_ends_without_writes`.
+
+`app_tests/test_fee_views.py::test_calculation_uses_configured_late_boundary_without_writes` and `test_unconfirmed_calculation_requires_review_without_writes` also map individual calculation behavior. Collection and batch preview remain outside T05.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |

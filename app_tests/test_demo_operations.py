@@ -3,6 +3,7 @@
 from collections import Counter
 from collections.abc import Iterator
 from datetime import date
+from decimal import Decimal
 from secrets import token_urlsafe
 from unittest.mock import patch
 
@@ -22,11 +23,14 @@ from config.club.models import (
     Contract,
     ContractPolicy,
     Department,
+    InstallationState,
     Member,
     Membership,
     NoteField,
     Person,
+    TariffVersion,
 )
+from sandbox.demo_operations import _lock_data
 from sandbox.demo_package import reference_package
 
 pytestmark = pytest.mark.django_db
@@ -64,6 +68,7 @@ def demo_state() -> tuple[list[object], ...]:
         list(Affiliation.objects.order_by("pk").values()),
         list(Contract.objects.order_by("pk").values()),
         list(ContractPolicy.objects.order_by("pk").values()),
+        list(TariffVersion.objects.order_by("pk").values()),
     )
 
 
@@ -148,6 +153,58 @@ def add_contract_state(state: str) -> None:
         Contract.objects.create(kind=Contract.Kind.INDIVIDUAL)
     else:
         ContractPolicy.objects.update_or_create(pk=1, defaults={"enabled": True})
+
+
+def add_tariff(author: User) -> None:
+    TariffVersion.objects.create(
+        name="Active",
+        year=2026,
+        annual_date=date(2026, 4, 15),
+        late_date=date(2026, 7, 1),
+        full_amount=Decimal("70.00"),
+        late_amount=Decimal("35.00"),
+        source="Synthetic tariff decision",
+        created_by=author,
+    )
+
+
+@pytest.mark.parametrize("during_prompt", [False, True])
+def test_import_demo_refuses_unassigned_tariff(during_prompt: bool) -> None:
+    author = User.objects.create_user(username="tariff-author@example.invalid")
+    password = token_urlsafe(24)
+    if not during_prompt:
+        add_tariff(author)
+    before = demo_state()
+
+    def confirm_password() -> str:
+        nonlocal before
+        add_tariff(author)
+        before = demo_state()
+        return password
+
+    with (
+        # A tariff author alone also makes the installation non-fresh.
+        patch("sandbox.demo_operations.installation_state", return_value=InstallationState.FRESH),
+        patch(
+            "sandbox.management.commands.import_demo.confirmed_password",
+            side_effect=confirm_password,
+        ) as prompt,
+        pytest.raises(CommandError, match="Beitragsdaten"),
+    ):
+        call_command("import_demo", "1")
+    assert prompt.call_count == int(during_prompt)
+    assert_unchanged(before)
+
+
+def test_demo_locks_fee_tables() -> None:
+    _lock_data()
+    with connection.cursor() as cursor:
+        cursor.execute(
+            "SELECT relation::regclass::text FROM pg_locks "
+            "WHERE pid = pg_backend_pid() AND mode = 'ShareRowExclusiveLock' AND granted"
+        )
+        locked_tables = {row[0] for row in cursor.fetchall()}
+    assert {"club_tariffversion", "club_feeassignment", "club_feeexception"} <= locked_tables
 
 
 @pytest.mark.parametrize("state", ["contract", "enabled-policy"])
@@ -271,6 +328,16 @@ def test_reset_demo_refuses_contract_state(state: str) -> None:
     add_contract_state(state)
     before = demo_state()
     with pytest.raises(CommandError):
+        call_command("reset_demo", "--confirm", "tsv_local")
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db", "imported_demo")
+def test_reset_demo_refuses_unassigned_tariff() -> None:
+    Person.objects.update(first_name="Edited")
+    add_tariff(User.objects.get(username="administrator@example.invalid"))
+    before = demo_state()
+    with pytest.raises(CommandError, match="Beitragsdaten"):
         call_command("reset_demo", "--confirm", "tsv_local")
     assert_unchanged(before)
 

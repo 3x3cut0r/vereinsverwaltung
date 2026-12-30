@@ -4,6 +4,10 @@
 {% block content %}
   <h1>{% translate "Verträge" %}</h1>
 
+  {% if can_pay %}
+    <p class="member-actions"><a href="{% url 'tariffs' %}">{% translate "Beitragstarife verwalten" %}</a></p>
+  {% endif %}
+
   {% if can_manage or can_pay %}
     <ul>
       {% for contract in contracts %}
@@ -12,6 +16,11 @@
           <p class="contract-meta">
             {% if contract.department %}{{ contract.department.name }}{% else %}{% translate "Gesamtverein" %}{% endif %}
           </p>
+          {% if can_pay %}
+            <p class="contract-meta">
+              <a href="{% url 'contract_fees' contract.pk %}">{% blocktranslate with kind=contract.get_kind_display number=contract.pk %}Beiträge für {{ kind }} Nr. {{ number }}{% endblocktranslate %}</a>
+            </p>
+          {% endif %}
         </li>
       {% empty %}
         <li>{% translate "Noch keine Verträge vorhanden." %}</li>

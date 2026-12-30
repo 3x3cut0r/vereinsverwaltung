@@ -61,6 +61,14 @@ T04 creates no automatic fees and includes no fee rules. See the [T04 test mappi
 
 IBAN and account data are outside T04. Protected IBAN handling is a separate prerequisite for payment import or SEPA; evidence alone is not authority to debit.
 
+## T05 fee scope
+
+The [decision confirmed on 29.12.2026](RULES.md) restricts tariff management at `/fees/` and explicit assignment at `/contracts/<pk>/fees/` to treasury. Each tariff version records its source, annual and late dates, and two explicit euro amounts. There are no club-specific defaults. A unique constraint prevents a second assignment for the same contract year. Exception writes lock the contract before checking for overlapping dates.
+
+An explicitly requested annual calculation is read-only. Confirm existing membership or the actual entry date, prior coverage through a date or none, and resolved transitions. Use the annual date or a later entry date as the effective date; the later amount applies from the late date inclusive. Unknown or partial coverage and unknown family roles require review, not inferred values.
+
+Contract exceptions have bounded inclusive dates and a reason; they cannot overlap. Waiver and honorary exceptions yield zero, reduction specifies a fixed final amount, and deferral retains the amount while blocking collection. T05 does not automate age changes, create charges, collect fees or provide a batch preview. Later preview and release workflows are separate.
+
 ## Environments
 
 | Environment | Purpose and revision | Isolation and access |

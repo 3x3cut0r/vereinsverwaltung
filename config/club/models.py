@@ -1,4 +1,5 @@
 from datetime import date, datetime, timedelta
+from decimal import Decimal
 from enum import StrEnum
 from uuid import UUID, uuid4
 
@@ -321,5 +322,109 @@ class Mandate(models.Model):
             models.UniqueConstraint(fields=["payer", "start"], name="club_mandate_unique_start"),
             models.UniqueConstraint(
                 fields=["payer"], condition=models.Q(end__isnull=True), name="club_mandate_one_open"
+            ),
+        ]
+
+
+class TariffVersion(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    name: models.CharField[str, str] = models.CharField(max_length=100)
+    year: models.PositiveSmallIntegerField[int, int] = models.PositiveSmallIntegerField()
+    annual_date: models.DateField[date, date] = models.DateField()
+    late_date: models.DateField[date, date] = models.DateField()
+    full_amount: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=10, decimal_places=2
+    )
+    late_amount: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=10, decimal_places=2
+    )
+    source: models.CharField[str, str] = models.CharField(max_length=200)
+    created_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["name", "year"], name="club_tariffversion_name_year"),
+            models.CheckConstraint(
+                condition=models.Q(year__range=(1, 9999)), name="club_tariffversion_valid_year"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(late_date__gt=models.F("annual_date")),
+                name="club_tariffversion_valid_dates",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(full_amount__gte=0, late_amount__gte=0),
+                name="club_tariffversion_nonnegative_amounts",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(name__regex=_NONBLANK_NAME, source__regex=_NONBLANK_NAME),
+                name="club_tariffversion_required_text",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return f"{self.name} ({self.year})"
+
+
+class FeeAssignment(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    contract: models.ForeignKey[Contract, Contract] = models.ForeignKey(
+        Contract, on_delete=models.PROTECT
+    )
+    tariff: models.ForeignKey[TariffVersion, TariffVersion] = models.ForeignKey(
+        TariffVersion, on_delete=models.PROTECT
+    )
+    year: models.PositiveSmallIntegerField[int, int] = models.PositiveSmallIntegerField()
+    created_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["contract", "year"], name="club_feeassignment_contract_year"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(year__range=(1, 9999)), name="club_feeassignment_valid_year"
+            ),
+        ]
+
+
+class FeeException(models.Model):
+    class Kind(models.TextChoices):
+        WAIVER = "waiver", _("Erlass")
+        HONORARY = "honorary", _("Ehrenmitgliedschaft")
+        REDUCTION = "reduction", _("Ermäßigung")
+        DEFERRAL = "deferral", _("Stundung")
+
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    contract: models.ForeignKey[Contract, Contract] = models.ForeignKey(
+        Contract, on_delete=models.PROTECT
+    )
+    start: models.DateField[date, date] = models.DateField()
+    end: models.DateField[date, date] = models.DateField()
+    kind: models.CharField[str, str] = models.CharField(max_length=10, choices=Kind.choices)
+    amount: models.DecimalField[Decimal | None, Decimal | None] = models.DecimalField(
+        max_digits=10, decimal_places=2, null=True, blank=True
+    )
+    reason: models.CharField[str, str] = models.CharField(max_length=200)
+    created_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(end__gte=models.F("start")), name="club_feeexception_valid_dates"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(kind__in=("waiver", "honorary", "reduction", "deferral")),
+                name="club_feeexception_valid_kind",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(amount__isnull=True) | models.Q(amount__gte=0),
+                name="club_feeexception_nonnegative_amount",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reason__regex=_NONBLANK_NAME),
+                name="club_feeexception_required_reason",
             ),
         ]

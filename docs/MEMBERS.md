@@ -35,3 +35,13 @@ T04 implements the contract scope confirmed on 29.12.2026. See the [test mapping
 - Fee rules and automatic fees are outside T04.
 
 IBAN and account data are outside T04. Protected IBAN handling is a separate follow-up; mandate evidence alone does not establish authority to debit.
+
+## T05 fees
+
+Only treasury can manage [annual fees](ARCHITECTURE.md#t05-fee-scope).
+
+1. Open `/fees/` and enter a tariff for one year, including its source, both dates and both euro amounts. Add a new version for the next year.
+2. Open the contract and check the year before assigning the tariff. A second assignment cannot replace it. Record any exception with its reason and inclusive dates. For a reduction enter the final amount, not the discount.
+3. Check one year. Leave entry blank for an existing contract. For a new contract, enter the first assignment date, not the date another family member joined. Confirm coverage even when there is none (leave the date blank and check the confirmation). Verify transitions, including birthdays, manually. Resolve any review notice before relying on an amount.
+
+The check does not save its inputs, create charges or collect fees. A deferral keeps the amount visible but blocks collection.
