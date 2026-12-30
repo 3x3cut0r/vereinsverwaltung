@@ -1,0 +1,89 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Vertragsbeiträge" %}: {{ contract.get_kind_display }} Nr. {{ contract.pk }}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'contract_detail' contract.pk %}">{% translate "Zurück zum Vertrag" %}</a></p>
+  <div class="member-record">
+    <h1>{% translate "Vertragsbeiträge" %}</h1>
+    <p>{{ contract.get_kind_display }} Nr. {{ contract.pk }}</p>
+    <p>{% if contract.department %}{{ contract.department.name }}{% else %}{% translate "Gesamtverein" %}{% endif %}</p>
+  </div>
+  <p class="member-actions"><a href="{% url 'tariffs' %}">{% translate "Beitragstarife verwalten" %}</a></p>
+
+  <section class="member-section" aria-labelledby="fee-preview">
+    <h2 id="fee-preview">{% translate "Beitragsvorschau" %}</h2>
+    <p id="fee-preview-help">{% translate "Die Vorschau speichert nichts und löst weder eine Zahlung noch einen Einzug aus." %}</p>
+    <form class="member-form contract-form" method="post" aria-labelledby="fee-preview" aria-describedby="fee-preview-help">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="calculate">
+      {{ calculate_form.as_div }}
+      <button type="submit">{% translate "Beitrag berechnen" %}</button>
+    </form>
+    {% if result %}
+      <section class="member-section member-record" aria-labelledby="fee-result">
+        <h3 id="fee-result">{% translate "Ergebnis der Vorschau" %}</h3>
+        <p><strong{% if result.status == "review" %} class="contract-review"{% endif %}>
+          {% if result.status == "due" %}{% translate "Beitrag fällig" %}
+          {% elif result.status == "covered" %}{% translate "Beitrag bereits abgedeckt" %}
+          {% elif result.status == "review" %}{% translate "Prüfung erforderlich – keine Zahlung" %}
+          {% elif result.status == "exempt" %}{% translate "Vom Beitrag befreit" %}
+          {% elif result.status == "deferred" %}{% translate "Beitrag gestundet" %}
+          {% endif %}
+        </strong></p>
+        {% if result.reason %}<p>{{ result.reason }}</p>{% endif %}
+        {% if result.amount is not None %}
+          <p>{% translate "Berechneter Betrag:" %} <strong>{{ result.amount|floatformat:2 }}&nbsp;EUR</strong></p>
+        {% endif %}
+        {% if result.effective_date %}
+          <p>{% translate "Maßgebliches Datum:" %} {{ result.effective_date|date:"d.m.Y" }}</p>
+        {% endif %}
+        {% if result.tariff %}
+          <p>{% translate "Tarif:" %} {{ result.tariff.name }} ({{ result.tariff.year }})</p>
+        {% endif %}
+      </section>
+    {% endif %}
+  </section>
+
+  <section class="member-section" aria-labelledby="fee-assignments">
+    <h2 id="fee-assignments">{% translate "Zugeordnete Tarife" %}</h2>
+    <ul>
+      {% for assignment in assignments %}
+        <li><strong>{{ assignment.year }}</strong>: {{ assignment.tariff.name }}</li>
+      {% empty %}
+        <li>{% translate "Diesem Vertrag wurde noch kein Tarif zugeordnet." %}</li>
+      {% endfor %}
+    </ul>
+    <form class="member-form contract-form" method="post" aria-labelledby="assign-tariff">
+      <h3 id="assign-tariff">{% translate "Tarif zuordnen" %}</h3>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="assign">
+      {{ assign_form.as_div }}
+      <button type="submit">{% translate "Tarif zuordnen" %}</button>
+    </form>
+  </section>
+
+  <section class="member-section" aria-labelledby="fee-exceptions">
+    <h2 id="fee-exceptions">{% translate "Beitragsausnahmen" %}</h2>
+    <ul>
+      {% for exception in exceptions %}
+        <li>
+          <strong>{{ exception.get_kind_display }}</strong>
+          <p class="contract-meta">{% translate "Vom" %} {{ exception.start|date:"d.m.Y" }} {% translate "bis einschließlich" %} {{ exception.end|date:"d.m.Y" }}</p>
+          {% if exception.amount is not None %}
+            <p class="contract-meta">{% translate "Ermäßigter Beitrag:" %} {{ exception.amount|floatformat:2 }}&nbsp;EUR</p>
+          {% endif %}
+          <p class="contract-meta">{% translate "Begründung:" %} {{ exception.reason }}</p>
+        </li>
+      {% empty %}
+        <li>{% translate "Für diesen Vertrag sind keine Beitragsausnahmen erfasst." %}</li>
+      {% endfor %}
+    </ul>
+    <form class="member-form contract-form" method="post" aria-labelledby="record-exception">
+      <h3 id="record-exception">{% translate "Ausnahme erfassen" %}</h3>
+      {% csrf_token %}
+      <input type="hidden" name="action" value="exception">
+      {{ exception_form.as_div }}
+      <button type="submit">{% translate "Ausnahme speichern" %}</button>
+    </form>
+  </section>
+{% endblock %}

@@ -58,6 +58,8 @@ Verify the target and a recoverable backup before migration. Reversing `0007_dem
 
 The T04 `0008_contracts` migration is additive. Verify the target and a recoverable backup before applying it; rolling it back loses the new contract records. Reapplying it cannot recover those records. This migration guidance does not establish that T04 acceptance has passed.
 
+Migration `0009_fees` adds empty tariff, assignment and exception tables. Verify the target and a recoverable backup first. Reversing this migration drops those records; rehearse recovery on an isolated synthetic copy.
+
 ### Local synthetic account
 
 Before G12, local startup could create the following legacy accounts with a shared synthetic password. Startup no longer creates them or prompts for a password. Never use a real password or put it in a command or file.

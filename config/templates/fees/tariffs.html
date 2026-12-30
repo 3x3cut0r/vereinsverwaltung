@@ -1,0 +1,36 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Beitragstarife" %}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'contracts' %}">{% translate "Zurück zu den Verträgen" %}</a></p>
+  <h1>{% translate "Beitragstarife" %}</h1>
+  <p>{% translate "Tarife gelten für ein Beitragsjahr und werden dem jeweiligen Vertrag zugeordnet." %}</p>
+
+  <section class="member-section" aria-labelledby="existing-tariffs">
+    <h2 id="existing-tariffs">{% translate "Erfasste Tarife" %}</h2>
+    <ul>
+      {% for tariff in tariffs %}
+        <li>
+          <strong>{{ tariff.name }} ({{ tariff.year }})</strong>
+          <p class="contract-meta">{% translate "Jahresstichtag:" %} {{ tariff.annual_date|date:"d.m.Y" }}<br>
+            {% translate "Voller Beitrag:" %} {{ tariff.full_amount|floatformat:2 }}&nbsp;EUR</p>
+          <p class="contract-meta">{% translate "Stichtag für späten Eintritt:" %} {{ tariff.late_date|date:"d.m.Y" }}<br>
+            {% translate "Beitrag bei spätem Eintritt:" %} {{ tariff.late_amount|floatformat:2 }}&nbsp;EUR</p>
+          <p class="contract-meta">{% translate "Quelle:" %} {{ tariff.source }}</p>
+        </li>
+      {% empty %}
+        <li>{% translate "Noch keine Beitragstarife erfasst." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="member-section" aria-labelledby="create-tariff">
+    <h2 id="create-tariff">{% translate "Tarif anlegen" %}</h2>
+    <form class="member-form contract-form" method="post" aria-labelledby="create-tariff">
+      {% csrf_token %}
+      <input type="hidden" name="action" value="tariff">
+      {{ tariff_form.as_div }}
+      <button type="submit">{% translate "Tarif anlegen" %}</button>
+    </form>
+  </section>
+{% endblock %}

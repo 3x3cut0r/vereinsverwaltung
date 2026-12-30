@@ -12,6 +12,8 @@ This document records reference policies and decisions, not a guide to implement
 
 The implemented contract workflows are described in the [membership guide](MEMBERS.md#t04-contracts); the [test mapping](TESTS.md#t04-contract-test-mapping) identifies their scope.
 
+**T05 decision (29.12.2026, source: user confirmation):** Treasury alone manages versioned tariffs at `/fees/` and explicitly assigns a tariff once per contract year at `/contracts/<pk>/fees/`. Each version has an annual date, a late date, two explicit euro amounts and a source; there are no general defaults. An explicit read-only annual calculation requires confirmation of existing membership or the actual entry date, prior coverage through a date or no prior coverage, and resolved transitions. The effective date is the annual date or a later entry date; the later rate applies from the late date inclusive. Unknown or partial coverage and unknown family roles require review. Bounded, inclusive exceptions require a reason and cannot overlap within a contract: waiver or honorary membership sets zero, reduction sets a fixed final amount, and deferral retains the amount but blocks collection. T05 has no automatic age changes, charges, collection or batch preview. See the [implementation status](ARCHITECTURE.md#t05-fee-scope).
+
 ## Club policy boundaries (G13)
 
 **Scope confirmation (29.12.2026, source: user confirmation):** Separate general rules from club-specific decisions, examples, reporting codes and source-specific legacy mapping candidates. This section records the intended policy boundary, not an implementation claim.
