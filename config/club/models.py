@@ -428,3 +428,51 @@ class FeeException(models.Model):
                 name="club_feeexception_required_reason",
             ),
         ]
+
+
+class CollectionSchedule(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    year: models.PositiveSmallIntegerField[int, int] = models.PositiveSmallIntegerField(unique=True)
+    second_date: models.DateField[date, date] = models.DateField()
+    allow_other: models.BooleanField[bool, bool] = models.BooleanField(default=False)
+    updated_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    updated_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(second_date__year=models.F("year")),
+                name="club_collectionschedule_second_date_in_year",
+            ),
+        ]
+
+
+class CollectionPlan(models.Model):
+    class Method(models.TextChoices):
+        SEPA = "sepa", _("Lastschrift")
+        OTHER = "other", _("Andere (kein SEPA)")
+
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    assignment: models.OneToOneField[FeeAssignment, FeeAssignment] = models.OneToOneField(
+        FeeAssignment, on_delete=models.PROTECT, related_name="collection_plan"
+    )
+    method: models.CharField[str, str] = models.CharField(
+        max_length=5, choices=Method.choices, default=Method.SEPA
+    )
+    manual_date: models.DateField[date | None, date | None] = models.DateField(
+        null=True, blank=True
+    )
+    updated_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    updated_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(method__in=("sepa", "other")),
+                name="club_collectionplan_valid_method",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(manual_date__isnull=True) | models.Q(method="sepa"),
+                name="club_collectionplan_manual_date_requires_sepa",
+            ),
+        ]

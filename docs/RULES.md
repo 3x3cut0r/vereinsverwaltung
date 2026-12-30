@@ -14,6 +14,8 @@ The implemented contract workflows are described in the [membership guide](MEMBE
 
 **T05 decision (29.12.2026, source: user confirmation):** Treasury alone manages versioned tariffs at `/fees/` and explicitly assigns a tariff once per contract year at `/contracts/<pk>/fees/`. Each version has an annual date, a late date, two explicit euro amounts and a source; there are no general defaults. An explicit read-only annual calculation requires confirmation of existing membership or the actual entry date, prior coverage through a date or no prior coverage, and resolved transitions. The effective date is the annual date or a later entry date; the later rate applies from the late date inclusive. Unknown or partial coverage and unknown family roles require review. Bounded, inclusive exceptions require a reason and cannot overlap within a contract: waiver or honorary membership sets zero, reduction sets a fixed final amount, and deferral retains the amount but blocks collection. T05 has no automatic age changes, charges, collection or batch preview. See the [implementation status](ARCHITECTURE.md#t05-fee-scope).
 
+**T05a decision (30.12.2026, source: user confirmation):** Treasury plans a `second_date` per year at `/fees/collections/`; December 1 is a suggestion that requires explicit selection, never an implicit date. The annual date comes from the tariff. Other payment methods require explicit enablement for the year, default off and apply per contract year. At `/fees/collections/<assignment.pk>/`, a manual date replaces the scheduled date only for that contract year and may cross calendar years. Require confirmed coverage and transitions, a positive amount and a mandate valid on that date. Entries after the second date stay in a separate follow-up section even after a manual date is set. The planning workflow is implemented; calendar dates remain provisional and coverage and transition confirmations are not persisted. Management is not authorization; actual collection, transmission, release and IBAN handling are excluded.
+
 ## Club policy boundaries (G13)
 
 **Scope confirmation (29.12.2026, source: user confirmation):** Separate general rules from club-specific decisions, examples, reporting codes and source-specific legacy mapping candidates. This section records the intended policy boundary, not an implementation claim.
@@ -93,11 +95,11 @@ Source: club representative, 21.12.2026. No admission or department surcharges. 
 | Case | Fee for the entry year | Collection plan |
 |---|---|---|
 | Existing member or entry through 15 April | Full | Annual run on 15 April |
-| Entry 16 April through 30 June | Full | Second run, default 1 December, or manual collection |
+| Entry 16 April through 30 June | Full | Second run, suggested 1 December, or manual collection |
 | Entry from 1 July through the second run | Half, due immediately | Same configurable second run or manual collection |
 | Entry after the second run through year end | Half, due immediately | Show in the manual follow-up list, separate from next April's regular fee |
 
-The club confirmed 1 December as the configurable default, resolving the earlier T00 timing question. Keep the agreed tariff boundaries independent of the run date. A manual selection is available at any time for eligible fees and uses the same approval, mandate, date and duplicate checks as a scheduled run. A committed export locks the same fee and period out of subsequent runs, including December. Preview, invoice creation and a rolled-back export do not consume it. A failed debit is a review case, not an automatic retry.
+The 30.12.2026 T05a decision supersedes the earlier default: 1 December is a suggestion and requires explicit selection. Keep the agreed tariff boundaries independent of the run date. A manual selection is available at any time for eligible fees and uses the same approval, mandate, date and duplicate checks as a scheduled run. A committed export locks the same fee and period out of subsequent runs, including December. Preview, invoice creation and a rolled-back export do not consume it. A failed debit is a review case, not an automatic retry.
 
 Track export, reported submission and payment separately. The treasurer can confirm a successful batch and mark individual exceptions without treating them as paid. Keep the actor, time and reason for corrections. No bank connection, general ledger or automatic collection of returned items.
 

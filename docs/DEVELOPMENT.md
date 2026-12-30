@@ -60,6 +60,8 @@ The T04 `0008_contracts` migration is additive. Verify the target and a recovera
 
 Migration `0009_fees` adds empty tariff, assignment and exception tables. Verify the target and a recoverable backup first. Reversing this migration drops those records; rehearse recovery on an isolated synthetic copy.
 
+The T05a migration `0010_collection_schedule` adds collection planning tables. Its rollback loses collection planning data; verify the target and a recoverable backup and rehearse recovery on an isolated synthetic copy before migration or rollback.
+
 ### Local synthetic account
 
 Before G12, local startup could create the following legacy accounts with a shared synthetic password. Startup no longer creates them or prompts for a password. Never use a real password or put it in a command or file.

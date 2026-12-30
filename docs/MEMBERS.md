@@ -1,6 +1,6 @@
 # Membership guide
 
-This guide describes the implemented T03 membership and T04 contract workflows.
+This guide describes the implemented membership, contract, fee and collection planning workflows.
 
 ## Access
 
@@ -45,3 +45,11 @@ Only treasury can manage [annual fees](ARCHITECTURE.md#t05-fee-scope).
 3. Check one year. Leave entry blank for an existing contract. For a new contract, enter the first assignment date, not the date another family member joined. Confirm coverage even when there is none (leave the date blank and check the confirmation). Verify transitions, including birthdays, manually. Resolve any review notice before relying on an amount.
 
 The check does not save its inputs, create charges or collect fees. A deferral keeps the amount visible but blocks collection.
+
+## T05a collection planning
+
+Treasury manages each year's `second_date` at `/fees/collections/`. December 1 is a suggestion that must be explicitly selected, not an implicit date; the annual date comes from the tariff. Other payment methods are explicitly enabled per year, default off, and apply per contract year.
+
+At `/fees/collections/<assignment.pk>/`, a manual date replaces the scheduled date only for that contract year and may fall in another calendar year. Planning requires confirmed coverage and transitions, a positive amount and a mandate valid on that date. Entries after the second date remain in a separate follow-up section even after a manual date is set.
+
+Calendar dates are provisional. Coverage and transition confirmations are not persisted; provide them again when checking or saving a plan. Managing a plan is not authorization. T05a does not collect, transmit or release payments, or handle IBANs.

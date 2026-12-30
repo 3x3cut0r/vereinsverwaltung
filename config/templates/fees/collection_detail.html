@@ -1,0 +1,59 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Beitrag zur Einzugsplanung" %}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'collection_list' %}">{% translate "Zurück zur Einzugsplanung" %}</a></p>
+  <div class="member-record">
+    <h1>{% translate "Beitrag zur Einzugsplanung" %}</h1>
+    <p>{{ assignment.contract.get_kind_display }} Nr. {{ assignment.contract.pk }}: {{ assignment.tariff.name }} ({{ assignment.year }})</p>
+  </div>
+  <p class="member-actions"><a href="{% url 'contract_fees' assignment.contract.pk %}">{% translate "Zu den Vertragsbeiträgen" %}</a></p>
+
+  <section class="member-section" aria-labelledby="collection-plan">
+    <h2 id="collection-plan">{% translate "Gespeicherte Planung" %}</h2>
+    {% if plan %}
+      <p>{% if plan.method == "other" %}{% translate "Andere Zahlungsart, kein Lastschrifttermin." %}
+        {% elif plan.manual_date %}{% translate "Vorläufiger, manuell erfasster Lastschrifttermin:" %} <time datetime="{{ plan.manual_date|date:'Y-m-d' }}">{{ plan.manual_date|date:"d.m.Y" }}</time>
+        {% else %}{% translate "Lastschrift ohne manuellen Termin." %}{% endif %}</p>
+    {% else %}
+      <p>{% translate "Für diesen Beitrag ist noch keine Planung gespeichert." %}</p>
+    {% endif %}
+    {% if other_disabled %}
+      <p><strong class="contract-review">{% translate "Prüfung erforderlich: Andere Zahlungsarten sind für dieses Beitragsjahr deaktiviert." %}</strong> {% translate "Die gespeicherte Zahlungsart bleibt unverändert. Es erfolgt keine automatische Umstellung auf Lastschrift." %}</p>
+    {% endif %}
+  </section>
+
+  <section class="member-section" aria-labelledby="collection-check">
+    <h2 id="collection-check">{% translate "Planung prüfen und speichern" %}</h2>
+    <p id="collection-check-help">{% translate "Beim Prüfen wird nichts gespeichert. Alle Termine sind vorläufig. Auch eine gespeicherte Planung ist keine Freigabe und löst keinen Einzug aus." %}</p>
+    <form class="member-form contract-form" method="post" aria-labelledby="collection-check" aria-describedby="collection-check-help">
+      {% csrf_token %}
+      {{ form.as_div }}
+      <div class="member-actions">
+        <button type="submit" name="action" value="check">{% translate "Angaben prüfen" %}</button>
+        <button type="submit" name="action" value="save">{% translate "Planung speichern" %}</button>
+      </div>
+    </form>
+  </section>
+
+  {% if result %}
+    <section class="member-section member-record" aria-labelledby="collection-result">
+      <h2 id="collection-result">{% translate "Prüfergebnis" %}</h2>
+      <p><strong{% if result.status == "review" or result.status == "follow_up" %} class="contract-review"{% endif %}>
+        {% if result.status == "review" %}{% translate "Weitere Prüfung erforderlich" %}
+        {% elif result.status == "excluded" %}{% translate "Vom Einzug ausgeschlossen" %}
+        {% elif result.status == "planned" %}{% translate "Vorläufige Planung – nicht zum Einzug freigegeben" %}
+        {% elif result.status == "follow_up" %}{% translate "Nachbearbeitung erforderlich – nicht zum Einzug freigegeben" %}
+        {% endif %}
+      </strong></p>
+      {% if result.reason %}<p>{{ result.reason }}</p>{% endif %}
+      {% if result.late and result.status != "follow_up" %}<p class="contract-review">{% translate "Nachlauf: nicht zum Einzug freigegeben." %}</p>{% endif %}
+      {% if result.amount is not None %}
+        <p>{% translate "Berechneter Betrag:" %} <strong>{{ result.amount|floatformat:2 }}&nbsp;EUR</strong></p>
+      {% endif %}
+      {% if result.collection_date %}
+        <p>{% translate "Vorläufiger Termin laut Prüfung:" %} <time datetime="{{ result.collection_date|date:'Y-m-d' }}">{{ result.collection_date|date:"d.m.Y" }}</time></p>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}
