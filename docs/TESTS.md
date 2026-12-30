@@ -145,6 +145,14 @@ These tests map parts of B02, B09 and P03; they do not establish execution resul
 - **B09:** `app_tests/test_collection_schedule.py::test_b09_after_second_manual_follow_up_stays_separate_from_next_annual_fee` maps late follow-up, a manual date and the separate next-year fee. `app_tests/test_collection_views.py::test_listing_keeps_late_follow_up_visible_before_any_plan_is_saved` maps the separate list. `test_other_requires_opt_in_and_blank_manual_date` and `app_tests/test_collection_schedule.py::test_other_method_never_enters_sepa_plan` map optional non-SEPA planning.
 - **P03:** `app_tests/test_collection_schedule.py::test_p03_mandate_must_be_valid_on_the_collection_day`, `test_p03_positive_due_without_any_mandate_requires_review` and `test_p03_non_collectible_fees_are_excluded` map individual blockers and exclusions. `app_tests/test_collection_views.py::test_sepa_check_is_read_only_and_non_planned_save_is_blocked` maps read-only checks and blocked saves. The combined three-person preview and explicit release review remain outside this mapping and T05a.
 
+### T05b voucher test mapping
+
+These names map existing tests, not execution results or complete acceptance.
+
+- **V01:** `app_tests/test_voucher_credit.py::test_v01_confirmed_credit_applies_after_fee_reduction`, `test_v01_unconfirmed_voucher_does_not_reduce_fee`, `test_v01_credit_amount_and_t05a_collection_target` and `test_v01_confirmed_credit_does_not_lift_deferral` address credit calculation and planning. `app_tests/test_voucher_views.py::test_v01_v02_fingerprints_are_program_scoped_and_codes_are_case_sensitive` covers duplicate codes per programme; `test_v01_past_acceptance_or_filing_limit_blocks_activation_registration_and_confirmation` covers expired limits.
+- **V01, V02 boundary:** `app_tests/test_voucher_credit.py::test_v01_reimbursement_outcome_does_not_change_member_credit` addresses reimbursement and rejection without changing the credit.
+- **V02:** `app_tests/test_voucher_views.py::test_v01_v02_manual_lifecycle_keeps_credit_and_sends_no_mail` maps manual submission, reimbursement and rejection without changing the credit. Its `assert_listed` helper explicitly checks the pending submission, pending reimbursement and rejected labels in the list, as well as list and detail entries. `test_v02_submission_date_must_be_between_confirmation_and_deadline_and_not_future` maps submission date boundaries.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |

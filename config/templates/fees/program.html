@@ -1,0 +1,9 @@
+{% load i18n %}
+<dl>
+  <dt>{% translate "Aussteller" %}</dt><dd>{{ program.issuer }}</dd>
+  <dt>{% translate "Teilnahmebedingungen" %}</dt><dd>{{ program.eligibility }}</dd>
+  <dt>{% translate "Offizielle Hinweise" %}</dt><dd>{{ program.instructions }}</dd>
+  <dt>{% translate "Einreichungsweg" %}</dt><dd>{{ program.submission_route }}</dd>
+  <dt>{% translate "Annahme bis" %}</dt><dd>{{ program.expires_on|date:"d.m.Y" }}</dd>
+  <dt>{% translate "Einreichen bis" %}</dt><dd>{{ program.deadline|date:"d.m.Y" }}</dd>
+</dl>

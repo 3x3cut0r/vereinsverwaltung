@@ -34,6 +34,10 @@
           {% endif %}
         </strong></p>
         {% if result.reason %}<p>{{ result.reason }}</p>{% endif %}
+        {% if result.credit %}
+          <p>{% translate "Beitrag vor Gutschrift:" %} {{ result.gross|floatformat:2 }}&nbsp;EUR</p>
+          <p>{% translate "Bestätigte Gutscheine:" %} {{ result.credit|floatformat:2 }}&nbsp;EUR</p>
+        {% endif %}
         {% if result.amount is not None %}
           <p>{% translate "Berechneter Betrag:" %} <strong>{{ result.amount|floatformat:2 }}&nbsp;EUR</strong></p>
         {% endif %}

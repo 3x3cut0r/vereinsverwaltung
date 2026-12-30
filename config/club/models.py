@@ -5,6 +5,7 @@ from uuid import UUID, uuid4
 
 from django.contrib.auth.models import User
 from django.db import models
+from django.db.models.functions import Lower
 from django.utils import timezone
 from django.utils.translation import gettext_lazy as _
 
@@ -474,5 +475,91 @@ class CollectionPlan(models.Model):
             models.CheckConstraint(
                 condition=models.Q(manual_date__isnull=True) | models.Q(method="sepa"),
                 name="club_collectionplan_manual_date_requires_sepa",
+            ),
+        ]
+
+
+class VoucherProgram(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    name: models.CharField[str, str] = models.CharField(max_length=100)
+    issuer: models.CharField[str, str] = models.CharField(max_length=150)
+    instructions: models.TextField[str, str] = models.TextField()
+    submission_route: models.CharField[str, str] = models.CharField(max_length=200)
+    eligibility: models.TextField[str, str] = models.TextField()
+    value: models.DecimalField[Decimal, Decimal] = models.DecimalField(
+        max_digits=10, decimal_places=2
+    )
+    expires_on: models.DateField[date, date] = models.DateField()
+    deadline: models.DateField[date, date] = models.DateField()
+    verified_at: models.DateTimeField[datetime | None, datetime | None] = models.DateTimeField(
+        null=True, blank=True
+    )
+    verified_by: models.ForeignKey[User | None, User | None] = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
+    created_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(value__gt=0), name="club_voucherprogram_value_positive"
+            ),
+            models.UniqueConstraint(
+                Lower("issuer"),
+                Lower("name"),
+                name="club_voucherprogram_identity",
+            ),
+        ]
+
+    def __str__(self) -> str:
+        return self.name
+
+
+class Voucher(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    program: models.ForeignKey[VoucherProgram, VoucherProgram] = models.ForeignKey(
+        VoucherProgram, on_delete=models.PROTECT, related_name="vouchers"
+    )
+    assignment: models.ForeignKey[FeeAssignment, FeeAssignment] = models.ForeignKey(
+        FeeAssignment, on_delete=models.PROTECT, related_name="vouchers"
+    )
+    member: models.ForeignKey[Member, Member] = models.ForeignKey(
+        Member, on_delete=models.PROTECT, related_name="vouchers"
+    )
+    fingerprint: models.CharField[str, str] = models.CharField(max_length=64)
+    created_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now_add=True)
+    confirmed_at: models.DateTimeField[datetime | None, datetime | None] = models.DateTimeField(
+        null=True, blank=True
+    )
+    confirmed_by: models.ForeignKey[User | None, User | None] = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
+    submitted_on: models.DateField[date | None, date | None] = models.DateField(
+        null=True, blank=True
+    )
+    reimbursed_on: models.DateField[date | None, date | None] = models.DateField(
+        null=True, blank=True
+    )
+    rejected_on: models.DateField[date | None, date | None] = models.DateField(
+        null=True, blank=True
+    )
+    submission_reference: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
+    submitted_by: models.ForeignKey[User | None, User | None] = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
+    resolved_by: models.ForeignKey[User | None, User | None] = models.ForeignKey(
+        User, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(
+                fields=["program", "fingerprint"], name="club_voucher_program_fingerprint"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(reimbursed_on__isnull=True) | models.Q(rejected_on__isnull=True),
+                name="club_voucher_outcomes_exclusive",
             ),
         ]

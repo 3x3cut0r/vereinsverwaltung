@@ -28,6 +28,8 @@ from config.club.models import (
     RosterPerson,
     SetupDraft,
     TariffVersion,
+    Voucher,
+    VoucherProgram,
     installation_state,
 )
 from sandbox.demo_package import DemoPackage, reference_package
@@ -79,7 +81,12 @@ def _require_no_contract_or_fee_state() -> None:
     if Contract.objects.exists() or ContractPolicy.objects.filter(enabled=True).exists():
         raise DemoError("Die Installation enthält bereits Vertragsdaten oder Vertragsfreigaben.")
     # Collection plans require a fee assignment, which requires a contract.
-    if TariffVersion.objects.exists() or CollectionSchedule.objects.exists():
+    if (
+        TariffVersion.objects.exists()
+        or CollectionSchedule.objects.exists()
+        or VoucherProgram.objects.exists()
+        or Voucher.objects.exists()
+    ):
         raise DemoError("Die Installation enthält bereits Beitragsdaten.")
 
 
@@ -108,7 +115,8 @@ def _lock_data() -> None:
                 "club_member, club_membership, club_affiliation, club_notefield, club_membernote, "
                 "club_rosterperson, club_contractpolicy, club_contract, club_contractmember, "
                 "club_payerassignment, club_mandate, club_tariffversion, club_feeassignment, "
-                "club_feeexception, club_collectionschedule, club_collectionplan "
+                "club_feeexception, club_collectionschedule, club_collectionplan, "
+                "club_voucherprogram, club_voucher "
                 "IN SHARE ROW EXCLUSIVE MODE"
             )
             if bound_wait:

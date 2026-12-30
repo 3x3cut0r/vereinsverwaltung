@@ -30,6 +30,8 @@ from config.club.models import (
     NoteField,
     Person,
     TariffVersion,
+    Voucher,
+    VoucherProgram,
 )
 from sandbox.demo_operations import _lock_data
 from sandbox.demo_package import reference_package
@@ -71,6 +73,8 @@ def demo_state() -> tuple[list[object], ...]:
         list(ContractPolicy.objects.order_by("pk").values()),
         list(TariffVersion.objects.order_by("pk").values()),
         list(CollectionSchedule.objects.order_by("pk").values()),
+        list(VoucherProgram.objects.order_by("pk").values()),
+        list(Voucher.objects.order_by("pk").values()),
     )
 
 
@@ -174,8 +178,24 @@ def add_collection_schedule(author: User) -> None:
     CollectionSchedule.objects.create(year=2026, second_date=date(2026, 11, 20), updated_by=author)
 
 
+def add_voucher_program(author: User) -> None:
+    VoucherProgram.objects.create(
+        name="Synthetic sports voucher program",
+        issuer="Example Sports Office",
+        instructions="File the voucher manually.",
+        submission_route="Manual submission",
+        eligibility="Synthetic test member is eligible.",
+        value=Decimal("40.00"),
+        expires_on=date(2026, 10, 31),
+        deadline=date(2026, 11, 30),
+        created_by=author,
+    )
+
+
 @pytest.mark.parametrize(
-    "add_state", [add_tariff, add_collection_schedule], ids=["tariff", "schedule"]
+    "add_state",
+    [add_tariff, add_collection_schedule, add_voucher_program],
+    ids=["tariff", "schedule", "voucher-program"],
 )
 @pytest.mark.parametrize("during_prompt", [False, True])
 def test_import_demo_refuses_independent_fee_state(
@@ -221,6 +241,8 @@ def test_demo_locks_fee_tables() -> None:
         "club_feeexception",
         "club_collectionschedule",
         "club_collectionplan",
+        "club_voucherprogram",
+        "club_voucher",
     } <= locked_tables
 
 
@@ -351,7 +373,9 @@ def test_reset_demo_refuses_contract_state(state: str) -> None:
 
 @pytest.mark.usefixtures("local_demo_db", "imported_demo")
 @pytest.mark.parametrize(
-    "add_state", [add_tariff, add_collection_schedule], ids=["tariff", "schedule"]
+    "add_state",
+    [add_tariff, add_collection_schedule, add_voucher_program],
+    ids=["tariff", "schedule", "voucher-program"],
 )
 def test_reset_demo_refuses_independent_fee_state(add_state: Callable[[User], None]) -> None:
     Person.objects.update(first_name="Edited")

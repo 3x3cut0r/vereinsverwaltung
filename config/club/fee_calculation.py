@@ -1,14 +1,22 @@
 """Read-only annual fee previews for explicitly assigned contract tariffs."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 from decimal import Decimal
 from typing import Literal
 
-from django.db.models import Q
+from django.db.models import Count, Exists, OuterRef, Q, QuerySet, Sum
 from django.utils.translation import gettext as _
 
-from .models import Contract, ContractMember, FeeAssignment, FeeException, Membership, TariffVersion
+from .models import (
+    Contract,
+    ContractMember,
+    FeeAssignment,
+    FeeException,
+    Membership,
+    TariffVersion,
+    Voucher,
+)
 
 type FeeStatus = Literal["due", "covered", "review", "exempt", "deferred"]
 
@@ -22,6 +30,70 @@ class FeeResult:
     effective_date: date | None
     tariff: TariffVersion | None
     reason: str
+    credit: Decimal = ZERO
+    gross: Decimal | None = None
+
+
+def confirmed_vouchers() -> QuerySet[Voucher]:
+    return Voucher.objects.filter(
+        confirmed_at__isnull=False,
+        confirmed_by__isnull=False,
+        program__verified_at__isnull=False,
+        program__verified_by__isnull=False,
+    )
+
+
+def voucher_credits(assignment_id: int | None = None) -> dict[int, Decimal | None]:
+    """Return confirmed totals by fee assignment, or None for stale eligibility."""
+    year = OuterRef("assignment__year")
+    open_or_overlapping = Q(end__isnull=True) | Q(end__year__gte=year)
+    contract_members = ContractMember.objects.filter(
+        open_or_overlapping,
+        contract_id=OuterRef("assignment__contract_id"),
+        member_id=OuterRef("member_id"),
+        start__year__lte=year,
+    ).exclude(role=ContractMember.Role.UNKNOWN)
+    memberships = Membership.objects.filter(
+        open_or_overlapping, member_id=OuterRef("member_id"), start__year__lte=year
+    )
+    vouchers = confirmed_vouchers()
+    if assignment_id is not None:
+        vouchers = vouchers.filter(assignment_id=assignment_id)
+    totals = vouchers.values("assignment_id").annotate(
+        total=Sum("program__value"),
+        stale=Count("pk", filter=~Exists(contract_members) | ~Exists(memberships)),
+    )
+    return {
+        key: None if stale else total
+        for key, total, stale in totals.values_list("assignment_id", "total", "stale")
+    }
+
+
+def apply_credit(result: FeeResult, credit: Decimal | None) -> FeeResult:
+    if result.amount is None:
+        return result
+    if credit is None:
+        return _review(
+            _("Die Gutscheinberechtigung passt nicht mehr zum Beitragsjahr. Bitte prüfen."),
+            result.effective_date,
+            result.tariff,
+        )
+    if not credit or result.status not in {"due", "deferred"}:
+        return result
+    remaining = result.amount - credit
+    credited = replace(result, amount=remaining, gross=result.amount, credit=credit)
+    if remaining < ZERO:
+        return replace(
+            credited,
+            status="review",
+            amount=None,
+            reason=_("Guthaben übersteigt den Beitrag. Bitte prüfen, keine Auszahlung."),
+        )
+    if not remaining:
+        return replace(credited, status="exempt", reason=_("Durch Gutschein vollständig gedeckt."))
+    if result.status == "deferred":
+        return credited
+    return replace(credited, reason=_("Restbeitrag nach bestätigter Gutschrift."))
 
 
 def _review(
@@ -174,4 +246,5 @@ def calculate_fee(
             contract=contract, start__lte=effective_date, end__gte=effective_date
         )[:2]
     )
-    return apply_rate(tariff, effective_date, exceptions)
+    result = apply_rate(tariff, effective_date, exceptions)
+    return apply_credit(result, voucher_credits(assignment.pk).get(assignment.pk, ZERO))

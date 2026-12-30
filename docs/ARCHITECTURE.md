@@ -75,6 +75,12 @@ Contract exceptions have bounded inclusive dates and a reason; they cannot overl
 
 Planning management is not authorization. T05a excludes actual collection, transmission, release and IBAN handling. Rolling back `0010_collection_schedule` loses planning data; see [migration guidance](DEVELOPMENT.md#demo-provisioning-g11).
 
+### T05b vouchers
+
+**Confirmed design, 30.12.2026:** Treasury alone uses `/fees/vouchers/`. Programmes require explicit activation and configured issuer, fixed value, eligibility rules, instructions, submission route, expiry and deadline; both dates are inclusive local dates. Voucher codes and submission references are stored as programme-specific fingerprints; retain both originals externally, outside the application. Codes are case-sensitive and surrounding whitespace is stripped. Code fingerprints are unique within a programme; submission-reference fingerprints have no such uniqueness constraint. Confirm each credit for a member and contract year, apply it after exceptions and send excess to review. Unconfirmed vouchers do not reduce fees. Track manual submission, reimbursement and rejection separately, without automatic reversal. No programme is active by default.
+
+The `0011_vouchers` migration requires backup and rollback precautions; see [migration guidance](DEVELOPMENT.md#demo-provisioning-g11).
+
 ## Environments
 
 | Environment | Purpose and revision | Isolation and access |

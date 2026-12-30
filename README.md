@@ -22,6 +22,8 @@ Treasurers can [configure tariffs and check annual fees](docs/MEMBERS.md#t05-fee
 
 [T05a collection planning](docs/MEMBERS.md#t05a-collection-planning) is implemented with provisional dates; it does not authorize or perform collection.
 
+[T05b vouchers](docs/MEMBERS.md#t05b-vouchers) support confirmed fee credits and manual submission tracking. Programme rules and externally held references require treasury review; submission and reimbursement remain manual.
+
 ## Start mit OpenCode
 
 1. ZIP inklusive versteckter Ordner im Repo-Root entpacken. OpenCode dort mit `opencode` starten. Ein eigenes Modell ist nicht vorgegeben.
