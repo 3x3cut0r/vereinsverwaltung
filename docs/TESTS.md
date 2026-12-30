@@ -39,7 +39,7 @@ Acceptance for G01–G15 includes implemented and planned cases. Run both paths 
 
 ## Feature handoff (G15)
 
-This matrix maps future acceptance criteria, not implementation or execution evidence. Reference amounts and dates are case inputs, not general club defaults. Under GC08, club-specific policy requires explicit configuration; show unresolved financial cases and block their release without silently dropping them or treating unknown amounts as zero.
+This matrix maps acceptance criteria, not execution evidence. Some task scopes are implemented; their mappings do not establish complete acceptance. Reference amounts and dates are case inputs, not general club defaults. Under GC08, club-specific policy requires explicit configuration; show unresolved financial cases and block their release without silently dropping them or treating unknown amounts as zero.
 
 T04 implements dated contract roles, independent payer links and mandate evidence. The [T04 test mapping](#t04-contract-test-mapping) identifies the related tests and remaining boundaries; the broader acceptance cases remain in the matrix below.
 
@@ -136,6 +136,14 @@ The following tests map portions of B01–B06, not complete acceptance or execut
 - **B06:** `app_tests/test_fee_calculation.py::test_b06_incomplete_coverage_requires_review`, `test_b06_no_fee_without_active_known_role_and_year_tariff` and `test_b06_two_departments_one_base_fee_after_coverage_ends_without_writes`.
 
 `app_tests/test_fee_views.py::test_calculation_uses_configured_late_boundary_without_writes` and `test_unconfirmed_calculation_requires_review_without_writes` also map individual calculation behavior. Collection and batch preview remain outside T05.
+
+### T05a collection planning test mapping
+
+These tests map parts of B02, B09 and P03; they do not establish execution results or complete acceptance. Calendar dates are provisional, confirmations are not persisted, and planning does not release payments.
+
+- **B02:** `app_tests/test_collection_schedule.py::test_b02_auto_dates_and_tariff_boundaries` maps annual and second dates and tariff boundaries. `app_tests/test_collection_views.py::test_schedule_post_creates_and_updates_one_year` and `test_invalid_schedule_does_not_change_data` map year configuration and invalid inputs. December 1 is an explicit suggestion, not a default.
+- **B09:** `app_tests/test_collection_schedule.py::test_b09_after_second_manual_follow_up_stays_separate_from_next_annual_fee` maps late follow-up, a manual date and the separate next-year fee. `app_tests/test_collection_views.py::test_listing_keeps_late_follow_up_visible_before_any_plan_is_saved` maps the separate list. `test_other_requires_opt_in_and_blank_manual_date` and `app_tests/test_collection_schedule.py::test_other_method_never_enters_sepa_plan` map optional non-SEPA planning.
+- **P03:** `app_tests/test_collection_schedule.py::test_p03_mandate_must_be_valid_on_the_collection_day`, `test_p03_positive_due_without_any_mandate_requires_review` and `test_p03_non_collectible_fees_are_excluded` map individual blockers and exclusions. `app_tests/test_collection_views.py::test_sepa_check_is_read_only_and_non_planned_save_is_blocked` maps read-only checks and blocked saves. The combined three-person preview and explicit release review remain outside this mapping and T05a.
 
 ### Acceptance matrix
 

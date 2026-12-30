@@ -20,6 +20,8 @@ T04 implements [contracts](docs/MEMBERS.md#t04-contracts) with dated individual 
 
 Treasurers can [configure tariffs and check annual fees](docs/MEMBERS.md#t05-fees) for a single contract without creating a charge.
 
+[T05a collection planning](docs/MEMBERS.md#t05a-collection-planning) is implemented with provisional dates; it does not authorize or perform collection.
+
 ## Start mit OpenCode
 
 1. ZIP inklusive versteckter Ordner im Repo-Root entpacken. OpenCode dort mit `opencode` starten. Ein eigenes Modell ist nicht vorgegeben.

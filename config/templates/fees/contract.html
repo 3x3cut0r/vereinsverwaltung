@@ -8,7 +8,10 @@
     <p>{{ contract.get_kind_display }} Nr. {{ contract.pk }}</p>
     <p>{% if contract.department %}{{ contract.department.name }}{% else %}{% translate "Gesamtverein" %}{% endif %}</p>
   </div>
-  <p class="member-actions"><a href="{% url 'tariffs' %}">{% translate "Beitragstarife verwalten" %}</a></p>
+  <p class="member-actions">
+    <a href="{% url 'tariffs' %}">{% translate "Beitragstarife verwalten" %}</a>
+    <a href="{% url 'collection_list' %}">{% translate "Zur Einzugsplanung" %}</a>
+  </p>
 
   <section class="member-section" aria-labelledby="fee-preview">
     <h2 id="fee-preview">{% translate "Beitragsvorschau" %}</h2>
@@ -48,7 +51,7 @@
     <h2 id="fee-assignments">{% translate "Zugeordnete Tarife" %}</h2>
     <ul>
       {% for assignment in assignments %}
-        <li><strong>{{ assignment.year }}</strong>: {{ assignment.tariff.name }}</li>
+        <li><a href="{% url 'collection_detail' pk=assignment.pk %}"><strong>{{ assignment.year }}</strong>: {{ assignment.tariff.name }} – {% translate "Einzug planen" %}</a></li>
       {% empty %}
         <li>{% translate "Diesem Vertrag wurde noch kein Tarif zugeordnet." %}</li>
       {% endfor %}

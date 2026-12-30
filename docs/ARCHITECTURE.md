@@ -69,6 +69,12 @@ An explicitly requested annual calculation is read-only. Confirm existing member
 
 Contract exceptions have bounded inclusive dates and a reason; they cannot overlap. Waiver and honorary exceptions yield zero, reduction specifies a fixed final amount, and deferral retains the amount while blocking collection. T05 does not automate age changes, create charges, collect fees or provide a batch preview. Later preview and release workflows are separate.
 
+### T05a collection planning
+
+**Implemented decision, 30.12.2026 (user confirmed):** Treasury manages a `second_date` per year at `/fees/collections/`; December 1 is only a suggestion and requires explicit selection, while the annual date comes from the tariff. Other payment methods require explicit annual enablement, default off, and apply per contract year. At `/fees/collections/<assignment.pk>/`, a manual date replaces that year's scheduled date and may cross calendar years. Require confirmed coverage and transitions, a positive amount and a mandate valid on the selected date. Entries after the second date remain in a separate follow-up section even after a manual date is set. Calendar dates are provisional; coverage and transition confirmations are not persisted.
+
+Planning management is not authorization. T05a excludes actual collection, transmission, release and IBAN handling. Rolling back `0010_collection_schedule` loses planning data; see [migration guidance](DEVELOPMENT.md#demo-provisioning-g11).
+
 ## Environments
 
 | Environment | Purpose and revision | Isolation and access |

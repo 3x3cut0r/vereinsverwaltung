@@ -15,6 +15,7 @@ from django.views.decorators.debug import sensitive_variables
 from config.club.models import (
     Affiliation,
     ClubProfile,
+    CollectionSchedule,
     Contract,
     ContractPolicy,
     Department,
@@ -77,8 +78,8 @@ def require_fresh_target() -> None:
 def _require_no_contract_or_fee_state() -> None:
     if Contract.objects.exists() or ContractPolicy.objects.filter(enabled=True).exists():
         raise DemoError("Die Installation enthält bereits Vertragsdaten oder Vertragsfreigaben.")
-    # Fee assignments and exceptions require a contract; tariffs can exist independently.
-    if TariffVersion.objects.exists():
+    # Collection plans require a fee assignment, which requires a contract.
+    if TariffVersion.objects.exists() or CollectionSchedule.objects.exists():
         raise DemoError("Die Installation enthält bereits Beitragsdaten.")
 
 
@@ -107,7 +108,8 @@ def _lock_data() -> None:
                 "club_member, club_membership, club_affiliation, club_notefield, club_membernote, "
                 "club_rosterperson, club_contractpolicy, club_contract, club_contractmember, "
                 "club_payerassignment, club_mandate, club_tariffversion, club_feeassignment, "
-                "club_feeexception IN SHARE ROW EXCLUSIVE MODE"
+                "club_feeexception, club_collectionschedule, club_collectionplan "
+                "IN SHARE ROW EXCLUSIVE MODE"
             )
             if bound_wait:
                 cursor.execute("SELECT set_config('lock_timeout', %s, true)", [str(timeout)])

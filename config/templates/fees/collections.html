@@ -1,0 +1,97 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Einzugsplanung" %}{% endblock %}
+{% block page_styles %}
+  .collection-follow-up { border-inline-start: .25rem solid #932a11; padding-inline-start: 1rem; }
+{% endblock %}
+{% block content %}
+  <p><a href="{% url 'tariffs' %}">{% translate "Zurück zu den Beitragstarifen" %}</a></p>
+  <h1>{% translate "Einzugsplanung" %}</h1>
+  <p>{% translate "Alle Termine sind vorläufig. Die Planung erteilt keine Freigabe und löst keinen Einzug aus." %}</p>
+
+  <section class="member-section" aria-labelledby="collection-schedule">
+    <h2 id="collection-schedule">{% translate "Zweiter Termin im Beitragsjahr" %}</h2>
+    <ul>
+      {% for schedule in schedules %}
+        <li>
+          <strong>{{ schedule.year }}:</strong> {% translate "Vorläufiger Termin:" %} <time datetime="{{ schedule.second_date|date:'Y-m-d' }}">{{ schedule.second_date|date:"d.m.Y" }}</time>
+          <p class="contract-meta">
+            {% if schedule.allow_other %}{% translate "Andere Zahlungsarten in den Planungseinstellungen aktiviert." %}
+            {% else %}{% translate "Nur Lastschrift vorgesehen." %}{% endif %}
+          </p>
+          {% if schedule.year in stale_years %}
+            <p class="contract-meta"><strong class="contract-review">{% translate "Der zweite Termin muss im Beitragsjahr nach dem Jahreslauf liegen." %}</strong></p>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li>{% translate "Noch kein zweiter Termin hinterlegt." %}</li>
+      {% endfor %}
+    </ul>
+    <form class="member-form contract-form" method="post" aria-labelledby="collection-schedule-form" aria-describedby="collection-schedule-help">
+      <h3 id="collection-schedule-form">{% translate "Zweiten Termin festlegen" %}</h3>
+      <p id="collection-schedule-help">{% translate "Der 1. Dezember ist nur ein Vorschlag. Gib einen eigenen Termin ein oder wähle den Vorschlag aus." %}</p>
+      {% csrf_token %}
+      {{ form.as_div }}
+      <button type="submit">{% translate "Jahresplanung speichern" %}</button>
+    </form>
+  </section>
+
+  <section class="member-section" aria-labelledby="collection-regular">
+    <h2 id="collection-regular">{% translate "Reguläre Planung" %}</h2>
+    <ul>
+      {% for row in regular %}
+        <li>
+          <a href="{% url 'collection_detail' pk=row.assignment.pk %}">{{ row.assignment.contract.get_kind_display }} Nr. {{ row.assignment.contract.pk }}: {{ row.assignment.tariff.name }} ({{ row.assignment.year }})</a>
+          <p class="contract-meta">
+            {% if row.target and not row.needs_review %}{% translate "Vorläufiger Zieltermin:" %} <time datetime="{{ row.target|date:'Y-m-d' }}">{{ row.target|date:"d.m.Y" }}</time>
+            {% elif row.needs_review %}<strong class="contract-review">{% if row.reason %}{{ row.reason }}{% else %}{% translate "Prüfung erforderlich: Es fehlt ein gültiges Lastschriftmandat oder die Termindaten sind unklar." %}{% endif %}</strong>
+            {% elif row.reason %}{{ row.reason }}
+            {% else %}{% translate "Kein Zieltermin vorgesehen." %}{% endif %}
+          </p>
+          <p class="contract-meta">
+            {% if row.plan %}{% translate "Planung gespeichert" %}{% else %}{% translate "Noch keine Planung gespeichert" %}{% endif %}
+          </p>
+        </li>
+      {% empty %}
+        <li>{% translate "Keine Beitragszuordnungen in der regulären Planung." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="member-section collection-follow-up" aria-labelledby="collection-follow-up">
+    <h2 id="collection-follow-up">{% translate "Nachbearbeitung (Nachlauf)" %}</h2>
+    <p><strong class="contract-review">{% translate "Nicht zum Einzug freigegeben." %}</strong> {% translate "Prüfe diese Beitragszuordnungen einzeln. Sie gehören nicht zum regulären Lauf." %}</p>
+    <ul>
+      {% for row in follow_up %}
+        <li>
+          <a href="{% url 'collection_detail' pk=row.assignment.pk %}">{{ row.assignment.contract.get_kind_display }} Nr. {{ row.assignment.contract.pk }}: {{ row.assignment.tariff.name }} ({{ row.assignment.year }})</a>
+          <p class="contract-meta">
+            {% if row.target and not row.needs_review %}{% translate "Vorläufiger Termin zur Prüfung:" %} <time datetime="{{ row.target|date:'Y-m-d' }}">{{ row.target|date:"d.m.Y" }}</time>
+            {% elif row.needs_review %}<strong class="contract-review">{% if row.reason %}{{ row.reason }}{% else %}{% translate "Prüfung erforderlich: Es fehlt ein gültiges Lastschriftmandat oder die Termindaten sind unklar." %}{% endif %}</strong>
+            {% elif row.reason %}{{ row.reason }}
+            {% else %}{% translate "Kein Zieltermin vorgesehen." %}{% endif %}
+          </p>
+        </li>
+      {% empty %}
+        <li>{% translate "Keine Beitragszuordnungen in der Nachbearbeitung." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+
+  <section class="member-section" aria-labelledby="collection-other">
+    <h2 id="collection-other">{% translate "Andere Zahlungsarten" %}</h2>
+    <p>{% translate "Für diese Beitragszuordnungen gibt es keinen Lastschrifttermin." %}</p>
+    <ul>
+      {% for row in other %}
+        <li>
+          <a href="{% url 'collection_detail' pk=row.assignment.pk %}">{{ row.assignment.contract.get_kind_display }} Nr. {{ row.assignment.contract.pk }}: {{ row.assignment.tariff.name }} ({{ row.assignment.year }})</a>
+          {% if row.needs_review %}
+            <p class="contract-meta"><strong class="contract-review">{% translate "Prüfung erforderlich: Andere Zahlungsarten sind für dieses Beitragsjahr deaktiviert." %}</strong> {% translate "Die gespeicherte Zahlungsart bleibt unverändert. Es erfolgt keine automatische Umstellung auf Lastschrift." %}</p>
+          {% endif %}
+        </li>
+      {% empty %}
+        <li>{% translate "Keine Beitragszuordnungen mit anderer Zahlungsart." %}</li>
+      {% endfor %}
+    </ul>
+  </section>
+{% endblock %}

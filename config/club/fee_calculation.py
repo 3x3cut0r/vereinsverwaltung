@@ -63,14 +63,10 @@ def _eligibility_issue(contract: Contract, effective_date: date) -> str | None:
     return None
 
 
-def _apply_exception(
-    contract: Contract, tariff: TariffVersion, effective_date: date, rate: Decimal
+def apply_rate(
+    tariff: TariffVersion, effective_date: date, exceptions: list[FeeException]
 ) -> FeeResult:
-    exceptions = list(
-        FeeException.objects.filter(
-            contract=contract, start__lte=effective_date, end__gte=effective_date
-        )[:2]
-    )
+    rate = tariff.late_amount if effective_date >= tariff.late_date else tariff.full_amount
     if not exceptions:
         status: FeeStatus = "exempt" if rate == ZERO else "due"
         return FeeResult(status, rate, effective_date, tariff, _("Betrag gemäß Tarif."))
@@ -173,5 +169,9 @@ def calculate_fee(
                 _("Das Beitragsjahr ist nur teilweise abgedeckt."), effective_date, tariff
             )
 
-    rate = tariff.late_amount if effective_date >= tariff.late_date else tariff.full_amount
-    return _apply_exception(contract, tariff, effective_date, rate)
+    exceptions = list(
+        FeeException.objects.filter(
+            contract=contract, start__lte=effective_date, end__gte=effective_date
+        )[:2]
+    )
+    return apply_rate(tariff, effective_date, exceptions)
