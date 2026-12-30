@@ -62,6 +62,8 @@ Migration `0009_fees` adds empty tariff, assignment and exception tables. Verify
 
 The T05a migration `0010_collection_schedule` adds collection planning tables. Its rollback loses collection planning data; verify the target and a recoverable backup and rehearse recovery on an isolated synthetic copy before migration or rollback.
 
+The T05b migration `0011_vouchers` adds voucher programme and voucher tables. Before applying or reversing it, verify the target and a recoverable backup, inspect its operations and rehearse migration and recovery on an isolated synthetic copy. Rollback discards voucher records; reapplying the migration does not restore them.
+
 ### Local synthetic account
 
 Before G12, local startup could create the following legacy accounts with a shared synthetic password. Startup no longer creates them or prompts for a password. Never use a real password or put it in a command or file.

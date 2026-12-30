@@ -18,6 +18,7 @@ from config.club import (
     registration,
     rosters,
     setup,
+    vouchers,
 )
 
 handler400 = views.bad_request
@@ -52,6 +53,8 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("contracts/<int:pk>/", contracts.contract_detail, name="contract_detail"),
     path("contracts/<int:pk>/fees/", fees.contract_fees, name="contract_fees"),
     path("fees/", fees.tariffs, name="tariffs"),
+    path("fees/vouchers/", vouchers.vouchers, name="vouchers"),
+    path("fees/vouchers/<int:pk>/", vouchers.voucher_detail, name="voucher_detail"),
     path("fees/collections/", collections.collection_list, name="collection_list"),
     path("fees/collections/<int:pk>/", collections.collection_detail, name="collection_detail"),
 ]

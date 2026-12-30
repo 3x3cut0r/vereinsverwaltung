@@ -13,7 +13,7 @@ from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 from .collection_schedule import evaluate, route_date
-from .fee_calculation import apply_rate
+from .fee_calculation import ZERO, apply_credit, apply_rate, voucher_credits
 from .fees import _treasurer
 from .models import (
     CollectionPlan,
@@ -91,6 +91,7 @@ def _calendar(
     periods: dict[int, list[tuple[date, date]]] = defaultdict(list)
     evidence: dict[int, list[tuple[date, date]]] = defaultdict(list)
     exceptions: dict[int, list[FeeException]] = defaultdict(list)
+    credits = voucher_credits()
     for exception in FeeException.objects.select_related("contract"):
         exceptions[exception.contract.pk].append(exception)
     for key, start, end in ContractMember.objects.values_list("contract_id", "start", "end"):
@@ -123,7 +124,9 @@ def _calendar(
         if first:
             effective = max(first, assignment.tariff.annual_date)
             active = [item for item in exceptions[key] if item.start <= effective <= item.end]
-            rate = apply_rate(assignment.tariff, effective, active)
+            rate = apply_credit(
+                apply_rate(assignment.tariff, effective, active), credits.get(assignment.pk, ZERO)
+            )
             if rate.status != "due":
                 reason = rate.reason
                 target = None

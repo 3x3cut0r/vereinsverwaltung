@@ -53,3 +53,11 @@ Treasury manages each year's `second_date` at `/fees/collections/`. December 1 i
 At `/fees/collections/<assignment.pk>/`, a manual date replaces the scheduled date only for that contract year and may fall in another calendar year. Planning requires confirmed coverage and transitions, a positive amount and a mandate valid on that date. Entries after the second date remain in a separate follow-up section even after a manual date is set.
 
 Calendar dates are provisional. Coverage and transition confirmations are not persisted; provide them again when checking or saving a plan. Managing a plan is not authorization. T05a does not collect, transmit or release payments, or handle IBANs.
+
+## T05b vouchers
+
+Treasury manages vouchers at `/fees/vouchers/`. Configure each programme with its fixed value, issuer, eligibility rules, official instructions, submission route, expiry and deadline; expiry and deadline are inclusive local dates. No programme is active by default. Treasury must explicitly activate each programme and confirm each voucher for a member and contract year.
+
+Identify a programme by its official programme name, including its edition, and issuer. The name and issuer pair is unique without regard to case. Historical campaigns are reference data, not active programmes; verify and configure a current programme separately. If membership is lost, review eligibility rather than assuming it continues.
+
+Codes come from external issuers. The application stores voucher codes and submission references as programme-specific fingerprints, not as originals. Retain both originals externally for manual submission and reference; the application does not provide their external storage. Codes are case-sensitive and surrounding whitespace is stripped. Apply confirmed credits after fee exceptions; unconfirmed vouchers do not reduce the fee. Excess credit requires review, not a negative debit or payout. Submission is manual; pending and rejected cases remain visible for review. A declined reimbursement requires manual review independently of the member credit, without automatically reversing it. See the [decision](RULES.md#sports-vouchers-v01v02).

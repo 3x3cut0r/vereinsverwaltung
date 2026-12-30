@@ -1,0 +1,42 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Gutschein prüfen" %}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'vouchers' %}">{% translate "Zur Fristenliste" %}</a></p>
+  <h1>{{ voucher.program.name }} · {{ voucher.program.value|floatformat:2 }} EUR</h1>
+  <p>{% translate "Mitglied" %} {{ voucher.member.number }} · <a href="{% url 'contract_fees' voucher.assignment.contract.pk %}">{% translate "Vertrag" %} {{ voucher.assignment.contract.pk }} · {{ voucher.assignment.year }}</a></p>
+  {% include "fees/program.html" with program=voucher.program %}
+  {% if error %}<p role="alert">{{ error }}</p>{% endif %}
+  {% if not voucher.confirmed_at %}
+    <form method="post" class="member-form">
+      {% csrf_token %}
+      <label><input type="checkbox" required name="verified"> {% translate "Original, Mitglied, Berechtigung und Beitragsjahr geprüft" %}</label>
+      <button name="action" value="confirm">{% translate "Gutschrift bestätigen" %}</button>
+    </form>
+  {% else %}
+    <p>{% translate "Gutschrift bestätigt am" %} {{ voucher.confirmed_at|date:"d.m.Y" }}</p>
+    {% if not voucher.submitted_on %}
+      <h2>{% translate "Manuelle Einreichung dokumentieren" %}</h2>
+      <p>{% translate "Die Referenz bleibt extern. Gespeichert wird nur ein Prüfabdruck." %}</p>
+      <form method="post" class="member-form">
+        {% csrf_token %}
+        <label>{% translate "Eingereicht am" %}<input type="date" name="date" required></label>
+        <label>{% translate "Einreichungsreferenz, nicht Gutscheincode" %}<input type="password" name="reference" autocomplete="off" required maxlength="100"></label>
+        <button name="action" value="submit">{% translate "Einreichung vermerken" %}</button>
+      </form>
+    {% else %}
+      <p>{% translate "Eingereicht am" %} {{ voucher.submitted_on|date:"d.m.Y" }}</p>
+      {% if voucher.reimbursed_on %}<p>{% translate "Erstattet am" %} {{ voucher.reimbursed_on|date:"d.m.Y" }}</p>
+      {% elif voucher.rejected_on %}<p>{% translate "Abgelehnt am" %} {{ voucher.rejected_on|date:"d.m.Y" }}. {% translate "Bitte prüfen. Die Gutschrift bleibt bestehen." %}</p>
+      {% else %}
+        <h2>{% translate "Erstattung offen" %}</h2>
+        <form method="post" class="member-form">
+          {% csrf_token %}
+          <label>{% translate "Datum des Ergebnisses" %}<input type="date" name="date" required></label>
+          <button name="action" value="reimburse">{% translate "Erstattung vermerken" %}</button>
+          <button name="action" value="reject">{% translate "Ablehnung vermerken" %}</button>
+        </form>
+      {% endif %}
+    {% endif %}
+  {% endif %}
+{% endblock %}

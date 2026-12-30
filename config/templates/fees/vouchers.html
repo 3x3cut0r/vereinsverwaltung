@@ -1,0 +1,58 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Sportgutscheine" %}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'tariffs' %}">{% translate "Zurück zu den Beitragstarifen" %}</a></p>
+  <h1>{% translate "Sportgutscheine" %}</h1>
+  <p>{% translate "Reiche die Originale selbst beim Aussteller ein. Die Anwendung übermittelt keine Daten." %}</p>
+  {% if activation_error %}<p role="alert">{{ activation_error }}</p>{% endif %}
+  <section class="member-section">
+    <h2>{% translate "Einreichungsfristen und Erstattungen" %}</h2>
+    <ul>
+      {% for item in vouchers %}
+        <li>
+          <strong>{{ item.program.deadline|date:"d.m.Y" }}</strong> ·
+          <a href="{% url 'voucher_detail' item.pk %}">{{ item.program.name }} · {% translate "Mitglied" %} {{ item.member.number }} · {{ item.assignment.year }} · Nr. {{ item.pk }}</a>
+          <p class="contract-meta">
+            {% if item.rejected_on %}<strong class="contract-review">{% translate "Abgelehnt – Erstattung prüfen" %}</strong>
+            {% elif item.reimbursed_on %}{% translate "Erstattet" %}
+            {% elif item.submitted_on %}{% translate "Eingereicht – Erstattung offen" %}
+            {% elif item.program.deadline < today %}<strong class="contract-review">{% translate "Einreichungsfrist überschritten" %}</strong>
+            {% elif item.confirmed_at %}{% translate "Bestätigt – Einreichung offen" %}
+            {% else %}{% translate "Bestätigung offen" %}{% endif %}
+          </p>
+        </li>
+      {% empty %}<li>{% translate "Noch keine Gutscheine erfasst." %}</li>{% endfor %}
+    </ul>
+  </section>
+  <section class="member-section">
+    <h2>{% translate "Gutschein erfassen" %}</h2>
+    <p>{% translate "Bewahre den Originalcode extern auf. Erst die Bestätigung reduziert den Beitrag." %}</p>
+    <form method="post" class="member-form">
+      {% csrf_token %}{{ register_form.as_div }}
+      <button name="action" value="register">{% translate "Gutschein zur Prüfung erfassen" %}</button>
+    </form>
+  </section>
+  <section class="member-section">
+    <h2>{% translate "Förderprogramme" %}</h2>
+    {% for program in programs %}
+      <h3>{{ program.name }} · {{ program.value|floatformat:2 }} EUR</h3>
+      {% include "fees/program.html" %}
+      {% if program.expires_on < today or program.deadline < today %}
+        <p>{% translate "Abgelaufen" %}</p>
+      {% elif program.verified_at %}<p>{% translate "Geprüft und aktiv" %}</p>
+      {% else %}
+        <form method="post" class="member-form">
+          {% csrf_token %}<input type="hidden" name="program" value="{{ program.pk }}">
+          <label><input type="checkbox" required name="verified"> {% translate "Regeln, Wert und Fristen geprüft" %}</label>
+          <button name="action" value="activate">{% translate "Programm aktivieren" %}</button>
+        </form>
+      {% endif %}
+    {% empty %}<p>{% translate "Lege zuerst ein Programm anhand der offiziellen Bedingungen an." %}</p>{% endfor %}
+    <h3>{% translate "Neues Programm" %}</h3>
+    <form method="post" class="member-form">
+      {% csrf_token %}{{ program_form.as_div }}
+      <button name="action" value="program">{% translate "Inaktiv anlegen" %}</button>
+    </form>
+  </section>
+{% endblock %}
