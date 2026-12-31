@@ -24,6 +24,8 @@ Treasurers can [configure tariffs and check annual fees](docs/MEMBERS.md#t05-fee
 
 [T05b vouchers](docs/MEMBERS.md#t05b-vouchers) support confirmed fee credits and manual submission tracking. Programme rules and externally held references require treasury review; submission and reimbursement remain manual.
 
+The [T06 import](docs/MEMBERS.md#t06-import) implements a neutral, source-specific mapping with preview and confirmation. Use synthetic input only for development and testing; implementation does not establish production acceptance.
+
 ## Start mit OpenCode
 
 1. ZIP inklusive versteckter Ordner im Repo-Root entpacken. OpenCode dort mit `opencode` starten. Ein eigenes Modell ist nicht vorgegeben.

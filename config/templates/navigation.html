@@ -16,6 +16,10 @@
   {% if navigation.members %}
     <a href="{% url 'member-list' %}">{% translate "Mitglieder" %}</a>
   {% endif %}
+  {% if navigation.member_import %}
+    {% url 'member_import' as member_import_url %}
+    <a href="{{ member_import_url }}"{% if request.path == member_import_url %} aria-current="page"{% endif %}>{% translate "Mitglieder importieren" %}</a>
+  {% endif %}
   {% if navigation.rosters %}
     <a href="{% url 'rosters' %}">{% translate "Abteilungslisten" %}</a>
   {% endif %}

@@ -61,3 +61,19 @@ Treasury manages vouchers at `/fees/vouchers/`. Configure each programme with it
 Identify a programme by its official programme name, including its edition, and issuer. The name and issuer pair is unique without regard to case. Historical campaigns are reference data, not active programmes; verify and configure a current programme separately. If membership is lost, review eligibility rather than assuming it continues.
 
 Codes come from external issuers. The application stores voucher codes and submission references as programme-specific fingerprints, not as originals. Retain both originals externally for manual submission and reference; the application does not provide their external storage. Codes are case-sensitive and surrounding whitespace is stripped. Apply confirmed credits after fee exceptions; unconfirmed vouchers do not reduce the fee. Excess credit requires review, not a negative debit or payout. Submission is manual; pending and rejected cases remain visible for review. A declined reimbursement requires manual review independently of the member credit, without automatically reversing it. See the [decision](RULES.md#sports-vouchers-v01v02).
+
+## T06 import
+
+The T06 workflow is implemented. Only the importer role may use `/imports/`. Supply an explicit source and cutover date and map the columns without club-specific defaults. Source and UID together identify a record uniquely. Use synthetic input only for development and testing; this does not establish production acceptance or access to private data.
+
+- Accept UTF-8 CSV with semicolon or comma delimiters, BIFF8 XLS, or XLSX. Excel files must have exactly one sheet and contain only literal text or empty cells, including identifiers and dates; formulas, macros, embedded objects and external links are rejected. Limit uploads to 1 MiB, 5,000 rows including the header, 100 columns and 4,096 characters per field.
+- Required mappings: `uid`, `number`, `first_name`, `last_name`, `start`. Optional: `end`, repeated `department`, `note`, `interruption`, `payer_uid` and `coverage`. Dates use ISO or `DD.MM.YYYY`; preserve identifiers as text, including leading zeros.
+- Departments must match existing names. A payer UID must identify a member in the same source; it is for review only and has no financial effect. Coverage is also for review only and has no financial effect. Preserve interruption text as supplied; an exit with a parenthesized re-entry is only a candidate for review.
+- Preview first, then upload the same file contents and extension with the same source, cutover date and mapping to confirm within 15 minutes in the same session. The HTTP request limit is 2 MiB including form fields, separate from the 1 MiB file limit. Do not include payment data. An exact replay is a no-op; changed records are conflicts, not updates. See the [decision](RULES.md#t06-import-decision).
+
+For a synthetic CSV trial, save the following as UTF-8, choose a synthetic source and cutover date, and map each column to the matching field:
+
+```csv
+uid;number;first_name;last_name;start
+0001;0042;Alex;Example;2024-01-01
+```

@@ -1,0 +1,116 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Mitglieder importieren" %}{% endblock %}
+{% block page_styles %}
+  .import-form h2 { font-size: 1.25rem; }
+  .import-form fieldset { padding: .5rem 1rem 1rem; }
+  .import-form legend { font-weight: 650; }
+  .import-form .helptext, .import-hint { max-width: 62ch; }
+  .import-fields > div { margin-block-end: 1rem; }
+  .import-columns, .import-row dl {
+    display: grid; gap: .75rem 1rem;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  }
+  .import-columns label { margin-block-start: 0; }
+  .import-row { border-block-start: 1px solid #bbcec5; padding-block: 1rem; }
+  .import-row h3 { margin: 0; font-size: 1.05rem; }
+  .import-row dt { font-weight: 650; }
+  .import-row dd { margin: 0; }
+  .import-row .import-note { grid-column: 1 / -1; }
+  .import-note dd { white-space: pre-wrap; }
+  .import-actions button[value=preview]:not(:only-child) { background: transparent; color: #075646; }
+  .import-actions button[value=preview]:not(:only-child):hover { background: #e6efe9; }
+  nav a[aria-current=page] { font-weight: 700; }
+{% endblock %}
+{% block content %}
+  <h1>{% translate "Mitglieder importieren" %}</h1>
+  <p class="import-hint">{% translate "Prüfe zuerst die Vorschau. Beim Import werden nur neue Mitglieder angelegt. Bestehende Mitglieder bleiben unverändert. Lass Bankdaten aus der Datei weg." %}</p>
+
+  {% if imported is not None %}
+    <p role="status">{% blocktranslate %}Neu importierte Mitglieder: {{ imported }}.{% endblocktranslate %}</p>
+  {% endif %}
+
+  <form method="post" action="{% url 'member_import' %}" enctype="multipart/form-data" class="member-form import-form">
+    {% csrf_token %}
+    <fieldset>
+      <legend>{% translate "Importdatei" %}</legend>
+      <p class="import-hint">{% translate "CSV in UTF-8 mit Semikolon oder Komma, oder Excel (XLS, XLSX) mit Zellen im Textformat. Wähle die Datei bei jedem Absenden erneut aus." %}</p>
+      <div class="import-fields">{{ form.as_div }}</div>
+    </fieldset>
+
+    {% if columns %}
+      <fieldset>
+        <legend>{% translate "Spalten zuordnen" %}</legend>
+        <p class="import-hint">{% translate "Wähle für jede unbekannte Spalte ausdrücklich ein Zielfeld oder die angebotene Option zum Überspringen." %}</p>
+        <div class="import-columns">
+          {% for column in columns %}
+            <div>
+              <label for="map_{{ column.index }}">
+                {% blocktranslate with number=forloop.counter header=column.header|default:"—" %}Spalte {{ number }}: {{ header }}{% endblocktranslate %}
+              </label>
+              <select name="map_{{ column.index }}" id="map_{{ column.index }}" required>
+                <option value="">{% translate "Bitte auswählen" %}</option>
+                {% for value, label in choices %}
+                  {% if value %}<option value="{{ value }}"{% if value == column.selected %} selected{% endif %}>{{ label }}</option>{% endif %}
+                {% endfor %}
+              </select>
+            </div>
+          {% endfor %}
+        </div>
+      </fieldset>
+    {% endif %}
+
+    {% if conflicts %}
+      <section aria-labelledby="import-conflicts">
+        <h2 id="import-conflicts">{% translate "Konflikte" %}</h2>
+        <p>{% translate "Korrigiere die Datei oder die Zuordnung und erstelle eine neue Vorschau." %}</p>
+        <ul class="errorlist">
+          {% for conflict in conflicts %}<li>{{ conflict }}</li>{% endfor %}
+        </ul>
+      </section>
+    {% endif %}
+
+    {% if rows %}
+      <section aria-labelledby="import-preview">
+        <h2 id="import-preview">{% translate "Vorschau" %}</h2>
+        {% for row in rows %}
+          <article class="import-row">
+            <h3>
+              {% blocktranslate with line=row.line %}Zeile {{ line }}{% endblocktranslate %}:
+              {% if row.existing %}{% translate "Bereits vorhanden" %}{% else %}{% translate "Neu" %}{% endif %}
+            </h3>
+            <dl>
+              <div><dt>{% translate "Quell-ID" %}</dt><dd>{{ row.uid|default:"—" }}</dd></div>
+              <div><dt>{% translate "Mitgliedsnummer" %}</dt><dd>{{ row.number|default:"—" }}</dd></div>
+              <div><dt>{% translate "Vorname" %}</dt><dd>{{ row.first_name|default:"—" }}</dd></div>
+              <div><dt>{% translate "Nachname" %}</dt><dd>{{ row.last_name|default:"—" }}</dd></div>
+              <div><dt>{% translate "Eintritt" %}</dt><dd>{{ row.start|default:"—" }}</dd></div>
+              <div><dt>{% translate "Austritt" %}</dt><dd>{{ row.end|default:"—" }}</dd></div>
+              <div><dt>{% translate "Abteilungen" %}</dt><dd>{{ row.departments|join:", "|default:"—" }}</dd></div>
+              <div><dt>{% translate "Unterbrechung" %}</dt><dd>{{ row.interruption|default:"—" }}</dd></div>
+              <div><dt>{% translate "Quell-ID der zahlenden Person (Prüfhinweis)" %}</dt><dd>{{ row.payer_uid|default:"—" }}</dd></div>
+              <div><dt>{% translate "Altdeckung (Prüfhinweis)" %}</dt><dd>{{ row.coverage|default:"—" }}</dd></div>
+              <div class="import-note"><dt>{% translate "Notiz" %}</dt><dd>{{ row.note|default:"—" }}</dd></div>
+            </dl>
+          </article>
+        {% endfor %}
+      </section>
+    {% endif %}
+
+    {% if token %}
+      <input type="hidden" name="token" value="{{ token }}">
+      <label for="import-confirm">
+        <input type="checkbox" name="confirm" id="import-confirm">
+        {% translate "Ich habe die Vorschau geprüft und bestätige den Import neuer Mitglieder." %}
+      </label>
+    {% endif %}
+    <div class="member-actions import-actions">
+      <button type="submit" name="action" value="preview">
+        {% if token or columns %}{% translate "Vorschau neu erstellen" %}{% else %}{% translate "Vorschau erstellen" %}{% endif %}
+      </button>
+      {% if token %}
+        <button type="submit" name="action" value="confirm">{% translate "Neue Mitglieder importieren" %}</button>
+      {% endif %}
+    </div>
+  </form>
+{% endblock %}
