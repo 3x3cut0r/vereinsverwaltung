@@ -32,6 +32,18 @@ class FieldForm(NoteFieldModelForm):
 class MemberForm(forms.Form):
     first_name = forms.CharField(label=_("Vorname"), max_length=100)
     last_name = forms.CharField(label=_("Nachname"), max_length=100)
+    title = forms.CharField(label=_("Titel"), max_length=100, required=False)
+    name_suffix = forms.CharField(label=_("Namenszusatz"), max_length=100, required=False)
+    gender = forms.ChoiceField(
+        label=_("Geschlecht"),
+        choices=[("", _("Keine Angabe")), *Person.Gender.choices],
+        required=False,
+    )
+    birth_date = forms.DateField(
+        label=_("Geburtsdatum"),
+        widget=forms.DateInput(attrs={"type": "date"}, format="%Y-%m-%d"),
+        required=False,
+    )
 
 
 @never_cache
@@ -79,7 +91,15 @@ def edit(request: HttpRequest, pk: int | None = None) -> HttpResponse:
         )
     else:
         member = get_object_or_404(Member.objects.select_for_update(), pk=pk)
-        form.initial.update(first_name=member.person.first_name, last_name=member.person.last_name)
+        person = member.person
+        form.initial.update(
+            first_name=person.first_name,
+            last_name=person.last_name,
+            title=person.title,
+            name_suffix=person.name_suffix,
+            gender=person.gender,
+            birth_date=person.birth_date,
+        )
         form.fields["revision"] = forms.IntegerField(
             widget=forms.HiddenInput, initial=member.revision
         )
@@ -123,6 +143,10 @@ def save_member(form: MemberForm, member: Member | None, keys: dict[str, NoteFie
     person = member.person if member else Person()
     person.first_name = data["first_name"]
     person.last_name = data["last_name"]
+    person.title = data["title"]
+    person.name_suffix = data["name_suffix"]
+    person.gender = data["gender"]
+    person.birth_date = data["birth_date"]
     person.save()
     if member is None:
         member = allocate_member(person)

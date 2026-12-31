@@ -11,6 +11,7 @@ from django.views.decorators.http import require_safe
 from config import views
 from config.club import (
     accounts,
+    blsv,
     collections,
     contracts,
     fees,
@@ -51,6 +52,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("rosters/<int:pk>/", rosters.detail, name="roster"),
     path("members/", include("config.club.member_urls")),
     path("imports/", imports.member_import, name="member_import"),
+    path("reports/blsv/", blsv.blsv_report, name="blsv_report"),
     path("contracts/", contracts.contract_list, name="contracts"),
     path("contracts/<int:pk>/", contracts.contract_detail, name="contract_detail"),
     path("contracts/<int:pk>/fees/", fees.contract_fees, name="contract_fees"),
