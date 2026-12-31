@@ -23,7 +23,7 @@ SETUP = "/setup/"
 DEMO_REVIEW = {"action": "review", "demo_version": "1"}
 DEMO_CHOICE = b'name="demo_version"'
 PASSWORD_READER = "sandbox.management.commands.import_demo.read_password"
-RESET_ARGS = ("--confirm", "tsv_local")
+RESET_ARGS = ("--confirm", "club_local")
 PACKAGE = reference_package("1")
 REMOTE_SECURITY = {
     "DEBUG": False,
@@ -44,7 +44,7 @@ UNPROTECTED_DEV = [
 @pytest.fixture(autouse=True)
 def fresh_test_db(db: None) -> Iterator[None]:
     assert settings.ENVIRONMENT in {"ci", "local"}
-    assert connection.settings_dict["NAME"] == f"test_tsv_{settings.ENVIRONMENT}"
+    assert connection.settings_dict["NAME"] == f"test_club_{settings.ENVIRONMENT}"
     assert connection.in_atomic_block
     ClubProfile.objects.update_or_create(
         pk=1, defaults={"name": "", "short_name": "", "fresh_marker": True}
@@ -100,8 +100,8 @@ def assert_import_refused_before_prompt() -> None:
 def test_fresh_local_offers_normal_setup_and_demo_review(
     client: Client, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setitem(connection.settings_dict, "NAME", "test_tsv_local")
-    with override_settings(ENVIRONMENT="local", PROJECT="tsv-local", DB_PREFIX="tsv"):
+    monkeypatch.setitem(connection.settings_dict, "NAME", "test_club_local")
+    with override_settings(ENVIRONMENT="local", PROJECT="club-local", DB_PREFIX="club"):
         response = client.get(SETUP)
         assert response.status_code == 200
         assert b'name="name"' in response.content
@@ -183,8 +183,8 @@ def test_unprotected_dev_cannot_complete_approved_demo(
 
 @contextmanager
 def blocked_target(environment: str, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
-    prefix = "tsv" if environment == "ci" else "exampleclub"
-    project = "tsv-ci-12-34" if environment == "ci" else "exampleclub-prod"
+    prefix = "club" if environment == "ci" else "exampleclub"
+    project = "club-ci-12-34" if environment == "ci" else "exampleclub-prod"
     # A non-test CI name is only a guard input, never a database connection target.
     with (
         monkeypatch.context() as simulated,
@@ -210,7 +210,7 @@ def test_blocked_target_has_no_demo_choice_or_forged_review_or_reset(
         assert page.status_code == 200
         assert DEMO_CHOICE not in page.content
 
-        for data in (DEMO_REVIEW, {"action": "reset", "confirm": "tsv_local"}):
+        for data in (DEMO_REVIEW, {"action": "reset", "confirm": "club_local"}):
             response = client.post(SETUP, data, secure=True)
             assert response.status_code == 200 or 400 <= response.status_code < 500
             assert "setup_id" not in client.session

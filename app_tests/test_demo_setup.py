@@ -32,7 +32,7 @@ EXISTING_PROFILE = {"name": "Musikverein Morgenklang", "short_name": "MVM"}
 def isolated_demo_setup() -> Iterator[None]:
     environment = settings.ENVIRONMENT
     assert environment in {"local", "ci"}
-    assert connection.settings_dict["NAME"] == f"test_tsv_{environment}"
+    assert connection.settings_dict["NAME"] == f"test_club_{environment}"
     ClubProfile.objects.update_or_create(
         pk=1, defaults={"name": "", "short_name": "", "fresh_marker": True}
     )

@@ -12,5 +12,5 @@ Start with [member management](MEMBERS.md) to find a member, update a record or 
 
 ## Reference examples
 
-- [TSV Aschach policies](RULES.md) illustrate one club's requirements. They are not defaults for other clubs.
+- [Reference club policies](RULES.md) illustrate one club's requirements. They are not defaults for other clubs.
 - [DFBnet workflow research](DEMO.md) compares external workflows with proposed designs. It is not a guide to the local sandbox or a demo data import.

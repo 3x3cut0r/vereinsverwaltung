@@ -45,10 +45,10 @@ PACKAGE = reference_package("1")
 def local_demo_db(db: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     environment = settings.ENVIRONMENT
     assert environment in {"ci", "local"}
-    assert connection.settings_dict["NAME"] == f"test_tsv_{environment}"
+    assert connection.settings_dict["NAME"] == f"test_club_{environment}"
     assert connection.in_atomic_block
     # Simulate the name guard without leaving the open pytest transaction.
-    monkeypatch.setitem(connection.settings_dict, "NAME", "test_tsv_local")
+    monkeypatch.setitem(connection.settings_dict, "NAME", "test_club_local")
     with override_settings(ENVIRONMENT="local"):
         yield
 
@@ -130,7 +130,7 @@ def assert_reference_rows() -> None:
 
 def test_import_demo_installs_full_reference_package(imported_demo: str) -> None:
     assert settings.ENVIRONMENT in {"ci", "local"}
-    assert connection.settings_dict["NAME"] == f"test_tsv_{settings.ENVIRONMENT}"
+    assert connection.settings_dict["NAME"] == f"test_club_{settings.ENVIRONMENT}"
     assert_reference_rows()
     assert User.objects.count() == len(PACKAGE.accounts)
     for account in PACKAGE.accounts:
@@ -285,7 +285,7 @@ def test_demo_allows_disabled_contract_policy() -> None:
     with patch(PASSWORD_READER, side_effect=[password] * 2):
         call_command("import_demo", "1")
     Person.objects.update(first_name="Edited")
-    call_command("reset_demo", "--confirm", "tsv_local")
+    call_command("reset_demo", "--confirm", "club_local")
     assert_reference_rows()
     policy.refresh_from_db()
     assert not policy.enabled
@@ -331,7 +331,7 @@ def test_import_demo_rolls_back_after_membership_write_fails() -> None:
 
 
 @pytest.mark.usefixtures("local_demo_db", "imported_demo")
-@pytest.mark.parametrize("args", [(), ("--confirm", "test_tsv_local")], ids=["missing", "wrong"])
+@pytest.mark.parametrize("args", [(), ("--confirm", "test_club_local")], ids=["missing", "wrong"])
 def test_reset_demo_requires_exact_confirmation(args: tuple[str, ...]) -> None:
     before = demo_state()
     with pytest.raises(CommandError):
@@ -347,7 +347,7 @@ def test_reset_demo_refuses_non_demo_profile() -> None:
     )
     before = demo_state()
     with pytest.raises(CommandError):
-        call_command("reset_demo", "--confirm", "tsv_local")
+        call_command("reset_demo", "--confirm", "club_local")
     assert_unchanged(before)
 
 
@@ -356,7 +356,7 @@ def test_reset_demo_refuses_non_demo_profile() -> None:
 def test_reset_demo_refuses_non_local_environment(environment: str) -> None:
     before = demo_state()
     with override_settings(ENVIRONMENT=environment), pytest.raises(CommandError):
-        call_command("reset_demo", "--confirm", "tsv_local")
+        call_command("reset_demo", "--confirm", "club_local")
     assert_unchanged(before)
 
 
@@ -367,7 +367,7 @@ def test_reset_demo_refuses_contract_state(state: str) -> None:
     add_contract_state(state)
     before = demo_state()
     with pytest.raises(CommandError):
-        call_command("reset_demo", "--confirm", "tsv_local")
+        call_command("reset_demo", "--confirm", "club_local")
     assert_unchanged(before)
 
 
@@ -382,7 +382,7 @@ def test_reset_demo_refuses_independent_fee_state(add_state: Callable[[User], No
     add_state(User.objects.get(username="administrator@example.invalid"))
     before = demo_state()
     with pytest.raises(CommandError, match="Beitragsdaten"):
-        call_command("reset_demo", "--confirm", "tsv_local")
+        call_command("reset_demo", "--confirm", "club_local")
     assert_unchanged(before)
 
 
@@ -411,7 +411,7 @@ def test_reset_demo_refuses_mixed_data(change: str) -> None:
         original.delete()
     before = demo_state()
     with pytest.raises(CommandError):
-        call_command("reset_demo", "--confirm", "tsv_local")
+        call_command("reset_demo", "--confirm", "club_local")
     assert_unchanged(before)
 
 
@@ -423,7 +423,7 @@ def test_reset_demo_rolls_back_after_partial_restore() -> None:
         patch.object(Membership, "save", side_effect=IntegrityError()),
         pytest.raises(CommandError),
     ):
-        call_command("reset_demo", "--confirm", "tsv_local")
+        call_command("reset_demo", "--confirm", "club_local")
     assert_unchanged(before)
 
 
@@ -446,7 +446,7 @@ def test_reset_demo_restores_edits_in_place_without_changing_passwords() -> None
     user.save(update_fields=["password"])
     passwords = dict(User.objects.values_list("pk", "password"))
 
-    call_command("reset_demo", "--confirm", "tsv_local")
+    call_command("reset_demo", "--confirm", "club_local")
 
     for row in (profile, member, person, period, affiliation):
         row.refresh_from_db()

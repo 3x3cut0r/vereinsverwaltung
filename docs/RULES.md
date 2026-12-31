@@ -25,9 +25,9 @@ The implemented contract workflows are described in the [membership guide](MEMBE
 **Scope confirmation (29.12.2026, source: user confirmation):** Separate general rules from club-specific decisions, examples, reporting codes and source-specific legacy mapping candidates. This section records the intended policy boundary, not an implementation claim.
 
 - **General rules:** One installation serves one club. Club-specific rates, dates, eligibility and mappings must be explicitly configured or confirmed, with their source and effective date retained. Do not infer missing financial rules or silently apply another club's values. Show affected cases and amounts in previews and block their release until the relevant decision is confirmed; independent cases may proceed without a silent partial release.
-- **TSV reference:** The fee schedule below cites the admission page and the schedule dated 29.03.2025; verify the current resolution before a real run. The planning decisions dated 21.12.2026 identify their source and, where specified, their applicable dates. Examples, including the 15 April annual run, the 1 July half-fee boundary and the configurable 1 December second run, are TSV cases, not general defaults. A decision's recording date alone does not establish its effective date.
+- **Reference club:** The fee schedule below cites the admission page and the schedule dated 29.03.2025; verify the current resolution before a real run. The planning decisions dated 21.12.2026 identify their source and, where specified, their applicable dates. Examples, including the 15 April annual run, the 1 July half-fee boundary and the configurable 1 December second run, are reference-club cases, not general defaults. A decision's recording date alone does not establish its effective date.
 - **Future decisions:** Record their source, decision date, effective date and applicable club, cases and periods when confirmed. Until then, keep affected cases blocked rather than inventing applicability or a financial default.
-- **GC08 contract:** A music club without TSV departments, fee rules or import mappings must explicitly configure its own policies; unresolved financial cases remain blocked. See [generic club acceptance](TESTS.md#generic-club-acceptance). This is an acceptance case, not evidence that it has passed.
+- **GC08 contract:** A music club without the reference club's departments, fee rules or import mappings must explicitly configure its own policies; unresolved financial cases remain blocked. See [generic club acceptance](TESTS.md#generic-club-acceptance). This is an acceptance case, not evidence that it has passed.
 
 ### Legacy mapping candidates and reporting codes
 
@@ -41,9 +41,9 @@ Keep file mappings specific to the source export. None of these candidates is en
 
 The three existing [note definitions](#membership-history-and-custom-fields-m06-i05-r07) are not mapping decisions. Preserve their labels and access restrictions. A date in free text does not establish a membership period.
 
-The BLSV table below records TSV reporting assignments and BLSV reference codes, not legacy import mappings. The [demo reference](DEMO.md) is evidence only within its stated observation limits; it does not establish these mappings or missing financial rules.
+The BLSV table below records reference-club reporting assignments and BLSV reference codes, not legacy import mappings. The [demo reference](DEMO.md) is evidence only within its stated observation limits; it does not establish these mappings or missing financial rules.
 
-## TSV reference schedule (2025)
+## Reference club schedule (2025)
 
 Quelle sind die [Beitrittsseite](https://www.tsv-aschach.de/mitglied-werden-neu/) und die Datei „Beitragsordnung TSV Aschach 2025.pdf“ vom 29.03.2025 im [Vereinsordner](https://drive.google.com/drive/folders/19C8NaNvjKsmgEOYXC9oAHCC1oSzHFVZz). Vor dem ersten echten Lauf den aktuellen Beschlussstand prüfen. Keine Beträge im Quellcode festschreiben.
 
@@ -62,7 +62,7 @@ Quelle sind die [Beitrittsseite](https://www.tsv-aschach.de/mitglied-werden-neu/
 - Austritt zum Jahresende mit vier Wochen Frist. Eingangsdatum und bestätigtes Ende getrennt speichern. Grenzfälle zur Prüfung vorlegen.
 - Fußball, Tischtennis, Volleyball, Gymnastik, Mountainbike, Kickboxen und Walking als änderbare Ausgangsdaten. Mehrere Abteilungen begründen allein keinen zweiten Grundbeitrag.
 
-## TSV planning decisions · 21.12.2026
+## Reference club planning decisions · 21.12.2026
 
 Source: the club representative's requirements and clarification on age changes and reporting dates. These are product requirements, not amendments to the fee schedule above. Acceptance cases: [TESTS.md](TESTS.md).
 
@@ -76,7 +76,7 @@ Source: club representative, 21.12.2026. Start with one administrator. Administr
 
 G09 implements this policy; see the [registration behavior](ARCHITECTURE.md#one-club-per-installation) and GC05 for test mappings and their limits.
 
-### Proposed TSV list permissions
+### Proposed reference-club list permissions
 
 The table is a reference proposal, not a set of automatic grants. Treat viewing, editing, export (including PDF/Excel), bulk email and SEPA release as separate permissions. Scope rows **and fields** before filtering, searching or counting. Apply the same restrictions to direct links, reports and downloads.
 
@@ -149,13 +149,13 @@ Source: club representative, 21.12.2026. Automate routine cases; show only excep
 
 ### Annual BLSV return (R01–R02, R05–R06) · required
 
-Produce a real Excel workbook (`.xlsx` or `.xls` according to the confirmed annual specification), **never CSV**, for manual submission. The [BLSV annual return page](https://www.blsv.de/startseite/verein/vereinsverwaltung/blsv-bestandserhebung/) lists the 1–31 January filing window via verein360 and changes for 2027. That window does not establish a membership cutoff or workbook layout. Excel is a TSV requirement; verify the accepted format against the reporting year's blank template.
+Produce a real Excel workbook (`.xlsx` or `.xls` according to the confirmed annual specification), **never CSV**, for manual submission. The [BLSV annual return page](https://www.blsv.de/startseite/verein/vereinsverwaltung/blsv-bestandserhebung/) lists the 1–31 January filing window via verein360 and changes for 2027. That window does not establish a membership cutoff or workbook layout. Excel is a reference-club requirement; verify the accepted format against the reporting year's blank template.
 
 The header-only sample `examples/blsv-export.csv` has seven columns: `Titel;Name;Vorname;Namenszusatz;Geschlecht;Geburtsdatum;Spartennummer`. This is a layout reference, **not** the output format. The [2027 guide, pp. 4, 7, 15–16](https://www.blsv.de/wp-content/uploads/2026/11/Leitfaden-zur-Bestandserhebung-2027.pdf) calls the last field `Spartenkennzeichen`. Title and name suffix are optional; surname, given name, gender (`m/w/d`), date of birth (`TT.MM.JJJJ`) and sport code are required.
 
-Sources: TSV's `Fachverbandszuordnung` screenshot and the club representative's confirmation for Walking (21.12.2026), compared with the [BLSV sport assignment list, December 2024](https://www.blsv.de/wp-content/uploads/2024/12/Zuordnungsliste-Sportfachverbaende_2024_12.pdf). The screenshot confirms seven import codes; the TSV sports map onto these departments as follows.
+Sources: the reference club's `Fachverbandszuordnung` screenshot and the club representative's confirmation for Walking (21.12.2026), compared with the [BLSV sport assignment list, December 2024](https://www.blsv.de/wp-content/uploads/2024/12/Zuordnungsliste-Sportfachverbaende_2024_12.pdf). The screenshot confirms seven import codes; the club's sports map onto these departments as follows.
 
-| TSV activity | verein360 assignment | TSV import code | BLSV reference (PDF page) |
+| Club activity | verein360 assignment | Club import code | BLSV reference (PDF page) |
 |---|---|---|---|
 | Fußball | Fußball | 9 | Fußball 9 (3) |
 | Tischtennis | Tischtennis | 33 | Tischtennis 33 (8) |
@@ -166,7 +166,7 @@ Sources: TSV's `Fachverbandszuordnung` screenshot and the club representative's 
 | Walking | Turnen | 34 | Leichtathletik 17 (8); review discrepancy |
 | Explicit other assignment | Sonstiges | 99 | Exceptional use only (FAQ p. 5) |
 
-Per the [2027 FAQ, p. 5](https://www.blsv.de/wp-content/uploads/2026/11/FAQ_Bestandserhebung_2027.pdf), clubs can override the default federation number. Store the `Kürzel für den Basisimport` as text separately from the federation number. Reuse verified mappings. Walking currently uses Turnen (34) by TSV practice, not a separate entry in the screenshot. Flag the difference for annual review before release, never silently remap it to 17. Do not confuse Walking with Nordic Walking (Ski, 30, p. 5).
+Per the [2027 FAQ, p. 5](https://www.blsv.de/wp-content/uploads/2026/11/FAQ_Bestandserhebung_2027.pdf), clubs can override the default federation number. Store the `Kürzel für den Basisimport` as text separately from the federation number. Reuse verified mappings. Walking currently uses Turnen (34) by the reference club's practice, not a separate entry in the screenshot. Flag the difference for annual review before release, never silently remap it to 17. Do not confuse Walking with Nordic Walking (Ski, 30, p. 5).
 
 Include active and passive members and all applicable sports. Do not default missing mappings to `99` or infer sports from the fee. Confirm the cutoff, workbook headers and representation of multiple sports against the current basis import before release. Preview counts and issues, restrict downloads and omit unrelated data. No automatic upload.
 
@@ -176,11 +176,11 @@ Include active and passive members and all applicable sports. Do not default mis
 
 #### Membership anniversaries
 
-TSV decision, 21.12.2026: select the calendar year in which the member reaches a milestone, not the number of completed years on the day the report runs. Default to **25 years and every five years thereafter** (25, 30, 35, 40, …). Keep individual and multiple milestones configurable.
+Reference-club decision, 21.12.2026: select the calendar year in which the member reaches a milestone, not the number of completed years on the day the report runs. Default to **25 years and every five years thereafter** (25, 30, 35, 40, …). Keep individual and multiple milestones configurable.
 
 - Include each milestone once if its anniversary falls between 1 January and 31 December of the selected year, inclusive. Show the actual date and whether it is upcoming or reached. For continuous membership starting 15.10.2002, the 25-year anniversary is 15.10.2027. It appears throughout the 2027 report, not again in early 2028.
 - Count confirmed earlier membership periods after re-entry, exclude gaps and never count overlapping time twice. Use calendar anniversaries, not a fixed number of days per year. Do not project through a confirmed exit before the milestone.
-- **BLSV comparison:** The [BLSV/BSJ honours rules, 22 June 2024](https://www.blsv.de/wp-content/uploads/2025/03/Ehrenordnung_2024_0712.pdf) specify personal awards every five years starting at five, including five-year steps beyond 50 (III, p. 2). Each level can be awarded only once (I.5, p. 1). The rules do not prescribe a calendar-year report or how to count gaps. The 25-year default and annual preview are TSV choices, not proof of eligibility for early presentation. A preview is not an award.
+- **BLSV comparison:** The [BLSV/BSJ honours rules, 22 June 2024](https://www.blsv.de/wp-content/uploads/2025/03/Ehrenordnung_2024_0712.pdf) specify personal awards every five years starting at five, including five-year steps beyond 50 (III, p. 2). Each level can be awarded only once (I.5, p. 1). The rules do not prescribe a calendar-year report or how to count gaps. The 25-year default and annual preview are reference-club choices, not proof of eligibility for early presentation. A preview is not an award.
 
 ## Development and production boundary
 

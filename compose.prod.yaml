@@ -3,8 +3,8 @@ name: ${CLUB_PROJECT_PREFIX-club}-prod
 services:
   preflight:
     environment: &prod
-      TSV_ENVIRONMENT: prod
-      TSV_PROD_STACK: "1"
+      CLUB_ENVIRONMENT: prod
+      CLUB_PROD_STACK: "1"
       CLUB_DEV_HOST: ${CLUB_DEV_HOST:?CLUB_DEV_HOST is required}
       CLUB_PROD_HOST: ${CLUB_PROD_HOST:?CLUB_PROD_HOST is required}
       CLUB_PROJECT_PREFIX: ${CLUB_PROJECT_PREFIX-club}
@@ -31,9 +31,9 @@ configs:
 
 secrets:
   prod_django_key:
-    environment: TSV_PROD_DJANGO_KEY
+    environment: CLUB_PROD_DJANGO_KEY
   prod_db_password:
-    environment: TSV_PROD_DB_PASSWORD
+    environment: CLUB_PROD_DB_PASSWORD
 
 volumes:
   database:

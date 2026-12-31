@@ -49,7 +49,7 @@ Enter only the administrator password, twice. The other seven accounts have unus
 Only a LOCAL operator may restore package member and department data and names in place:
 
 ```bash
-python manage.py reset_demo --confirm tsv_local
+python manage.py reset_demo --confirm club_local
 ```
 
 Reset does not change passwords, accounts, permissions, logo or registration, and refuses uncertain provenance, extra, missing or replaced rows, and changed assignments. There is no web reset and reset does not reopen setup.
@@ -103,11 +103,11 @@ Assign additional department heads through `/accounts/` to exercise their scope.
 
 ### Stack isolation
 
-Use only one active checkout per Docker daemon: the local Compose project is always `tsv-local`. `make dev-stop` preserves the database volume. With the stack running, legacy `make dev-reset` creates missing `demo-1` through `demo-3` Sample rows and restores their labels; it is not a G11 reset. Startup does not add Sample rows or other data, preserves existing data and does not import files from `examples/`.
+The G16 target uses only one active checkout per Docker daemon: the local Compose project is always `club-local`. `make dev-stop` preserves the database volume. With the stack running, legacy `make dev-reset` creates missing `demo-1` through `demo-3` Sample rows and restores their labels; it is not a G11 reset. Startup does not add Sample rows or other data, preserves existing data and does not import files from `examples/`.
 
-The local override sets `TSV_ENVIRONMENT=local`. PostgreSQL listens only on a shared Unix socket, not TCP. The sandbox role owns its database and can create disposable test databases. Keep the socket volume private to this local project. No passwords, mail credentials or host database settings are needed. Django generates a temporary signing key on startup and sends mail only to memory.
+The G16 target local override sets `CLUB_ENVIRONMENT=local`. PostgreSQL listens only on a shared Unix socket, not TCP. The sandbox role owns its database and can create disposable test databases. Keep the socket volume private to this local project. No passwords, mail credentials or host database settings are needed. Django generates a temporary signing key on startup and sends mail only to memory.
 
-Each stack combines `compose.yaml` with exactly one environment override; see the [environment design](ARCHITECTURE.md#one-build-definition-separate-stacks). DEV uses Docker Compose secret environment names `TSV_DEV_DJANGO_KEY` and `TSV_DEV_DB_PASSWORD`; production uses `TSV_PROD_DJANGO_KEY` and `TSV_PROD_DB_PASSWORD`. Generate distinct per-environment values: signing keys must contain at least 50 characters and database passwords at least 32, without whitespace. They are read from `/run/secrets`, not hardcoded. Do not use real data or external mail in these stacks.
+Each stack combines `compose.yaml` with exactly one environment override; see the [environment design](ARCHITECTURE.md#one-build-definition-separate-stacks). The G16 target uses secret environment names `CLUB_DEV_DJANGO_KEY` and `CLUB_DEV_DB_PASSWORD` for DEV, and `CLUB_PROD_DJANGO_KEY` and `CLUB_PROD_DB_PASSWORD` for production. Generate distinct per-environment values: signing keys must contain at least 50 characters and database passwords at least 32, without whitespace. They are read from `/run/secrets`, not hardcoded. Do not use real data or external mail in these stacks.
 
 Changing environment or project identity can point at a different database or volume; migrations can make rollback incompatible. For synthetic tests, verify the target and a recoverable backup before migration. On failure, stop and inspect the target; restore an isolated synthetic copy or return to a previous image only if its schema is compatible. Do not operate or reset real systems as part of these checks.
 
@@ -117,13 +117,13 @@ Changing environment or project identity can point at a different database or vo
 - `CLUB_PROJECT_PREFIX` and `CLUB_DB_PREFIX` are independently optional and each defaults to `club`. Each must match `[a-z][a-z0-9]{0,30}` and must not equal `pg`. The remote Compose top-level `name` selects `prefix-env`; the database and role are `prefix_env`. With defaults, DEV uses `club-dev` and `club_dev`.
 - The external database and files volumes are named `${COMPOSE_PROJECT_NAME}_database` and `${COMPOSE_PROJECT_NAME}_files`; the socket volume remains unchanged. Never share volumes between environments or installations.
 
-Remote Compose defaults to `club-dev` or `club-prod`, with database and role `club_dev` or `club_prod`. Local and CI remain unchanged. For an existing `tsv` installation, explicitly set both `CLUB_PROJECT_PREFIX=tsv` and `CLUB_DB_PREFIX=tsv` and retain its original Compose project name. Any `-p` override must match that intended project name.
+**G16 implemented, confirmed 31.12.2026:** There is no productive deployment. Local and CI identities use fixed `club` names; `CLUB_PROJECT_PREFIX` and `CLUB_DB_PREFIX` independently default to `club` for remote environments. No old-name aliases are supported. Rename operator environment and secret references to the new names. No data or volumes are automatically migrated or deleted. Verify the intended project identity before applying any override.
 
 For an existing installation, record its current project, database, role and volume identities and verify a recoverable backup before changing configuration. Keep the existing data mapped to the intended stack; stop if the expected volumes are missing rather than creating an empty installation. Provision a new installation with its own distinct identities and volumes. Rehearse upgrade and recovery on an isolated synthetic copy. If an upgrade fails, stop and restore the backup or return to the previous image only when its schema is compatible; never attach another stack's volumes as a shortcut.
 
 For GC02, rehearse backup, migration and rollback only on disposable populated synthetic stacks. Check record counts, ownership, storage and host isolation after recovery; refuse missing expected volumes. This rehearsal does not authorize or demonstrate operations on real installations or data.
 
-For disposable `tsv-check-...` DEV and production test projects, `make test-environments` runs migrations as a separate one-shot before starting Gunicorn. The runtime requires `migrate --check`; readiness checks database access and the HTTP redirect. A networkless Django runtime preflight must succeed before the database starts. The local nginx gateway removes its default route before listening and drops privileges; the web bridge is internal and PostgreSQL has no TCP network.
+For disposable `club-check-...` DEV and production test projects, the target design runs migrations as a separate one-shot before starting Gunicorn. The runtime requires `migrate --check`; readiness checks database access and the HTTP redirect. A networkless Django runtime preflight must succeed before the database starts. The local nginx gateway removes its default route before listening and drops privileges; the web bridge is internal and PostgreSQL has no TCP network.
 
 The following separate setup is for repository developer tools, not for starting the application:
 
@@ -149,7 +149,7 @@ The T01b check contract separates `make check-repo`, the original non-Docker lin
 
 For the T01 stack, start `make dev` before `make test-app`, which runs checks and pytest against a separate Django test database through the running local stack. `make test-local-stack` uses its own disposable local Docker project to exercise a fresh build, recreation and persistence. `make test-environments` uses `.venv-tools`, Docker Engine 28+ and Compose 2.33+ to check synthetic environments only. The T01b browser check uses Playwright installed through `make tools` and preinstalled Google Chrome stable headless on the host. It accesses only the dynamic localhost loopback gateway at 390 and 1440 pixels, using isolated synthetic samples. Checks do not deploy the application, use secrets or touch an existing stack.
 
-For G14, `make test-local-stack` (also part of `make check`) runs `app_tests/installations.py::check_installations` after pytest through `tools/test_local_stack.sh`. The probe accepts only its disposable LOCAL smoke project. Within the same web build, Django Client exercises normal music setup and the version 1 demo wizard with operator approvals against independently migrated PostgreSQL databases `test_music_local` and `test_tsv_local`. It checks login branding and membership inventory, then rechecks isolation and sessions. Both databases are removed with the smoke volume. This is not a two-server test and does not replace the focused GC01–GC08 tests or outstanding acceptance cases; see the [test contract](TESTS.md#generic-club-acceptance).
+For G14, `make test-local-stack` (also part of `make check`) runs `app_tests/installations.py::check_installations` after pytest through `tools/test_local_stack.sh`. The probe accepts only its disposable LOCAL smoke project. Within the same web build, Django Client exercises normal music setup and the version 1 demo wizard with operator approvals against independently migrated PostgreSQL test databases. It checks login branding and membership inventory, then rechecks isolation and sessions. Both databases are removed with the smoke volume. This is not a two-server test and does not replace the focused GC01–GC08 tests or outstanding acceptance cases; see the [test contract](TESTS.md#generic-club-acceptance).
 
 Formatting is an explicit, separate operation:
 
@@ -161,7 +161,7 @@ See the [coding guidelines](GUIDELINES.md) and the planned [acceptance criteria]
 
 ## Contributions and releases
 
-Do not commit directly to `main`. Direct commits to `develop` are permitted and must pass the same hooks. Pull requests to both branches are checked; only a same-repository `develop` to `main` pull request may target `main`. Promotion does not deploy automatically. Production release remains a separate manual decision.
+Do not commit directly to `main`. Direct commits to `develop` are permitted and must pass the same hooks. Full CI runs for pull requests on `opened`, `synchronize`, `reopened`, `ready_for_review` and `edited`, and for manual dispatch, not automatically on push. Edits revalidate the PR title and base target. A new run supersedes earlier runs for the same PR; manual dispatch runs an independent `manual-check` on the checked-out HEAD. Only a same-repository `develop` to `main` pull request may target `main`. Promotion does not deploy the application. Production release remains a separate manual decision.
 
 Use the commit template when creating a commit:
 
@@ -190,7 +190,7 @@ The `commit-msg` hook and CI enforce the header format described in the [guideli
 
 **External operator checks:** An authorized operator must verify CI02 server-side protection using the [administrator setup](#github-administrator-setup). Confirm that a direct push to `main` and a PR with a failing `ci-gate` are blocked. Separately, verify ENV03 on the isolated DEV host: HTTPS, isolated cookies, debug disabled, synthetic data and a banner matching the full candidate commit ID. Perform and record the affected browser acceptance against that revision. Stop on a mismatch or revision change and repeat acceptance against the new candidate; local rehearsal is not evidence of these external checks.
 
-Open or update the cumulative same-repository `develop` to `main` PR immediately after pushing checked work. Local testing and PR review do not require a remote host. For DEV acceptance, select a `develop` revision with green CI. A missing banner revision blocks acceptance just like a mismatch. Before merging, require acceptance of the current candidate and green CI on the current merge result. After green `main` CI, compare the source tree to be released with the accepted candidate; if it differs, retest before release. Merging does not deploy the application. Image digest, backup, migration and rollback belong to the separate manual T01d release process; do not rehearse a live release.
+Open or update the cumulative same-repository `develop` to `main` PR immediately after pushing checked work. Local testing and PR review do not require a remote host. For DEV acceptance, select a `develop` revision checked by a fresh independent manual CI run. A missing banner revision blocks acceptance just like a mismatch. Before merging, require acceptance of the current candidate and green CI on the current merge result. After a successful independent manual CI run on the checked-out `main` commit, compare the source tree to be released with the accepted candidate; if it differs, retest before release. Merging does not deploy the application. Image digest, backup, migration and rollback belong to the separate manual T01d release process; do not rehearse a live release.
 
 **Evidence template** (record outcomes, not secrets or real member data):
 
@@ -210,7 +210,7 @@ Leave external fields unverified until an authorized operator actually checks th
 
 ## GitHub administrator setup
 
-These are manual configuration steps, not a statement that the settings are already active. Confirm that the repository's GitHub plan supports the required branch protection features for a private repository.
+Read-only GitHub API inspection confirmed that the `main` rules require a pull request and `ci-gate`; an actual denial has not been tested. The following manual steps describe the intended configuration. Confirm that the repository's GitHub plan supports the required branch protection features for a private repository.
 
 1. In GitHub, open the repository's **Settings > Branches** and add a branch protection rule matching `main` (or configure an equivalent ruleset). Require a pull request before merging and require status checks to pass. Select the stable `ci-gate` check as required after it is available.
 2. Apply the protection to administrators and other bypass-capable roles; do not grant bypass access. Disable force pushes and branch deletion. Verify the effective rules for `main` and that an unapproved or failing change cannot merge.

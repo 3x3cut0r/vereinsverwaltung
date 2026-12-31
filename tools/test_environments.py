@@ -25,7 +25,7 @@ REMOTE_VARIANTS = ("dev", "prod")
 HOST_INPUTS = {variant: f"CLUB_{variant.upper()}_HOST" for variant in REMOTE_VARIANTS}
 CLUB_INPUTS = {key: f"{variant}.club.example.invalid" for variant, key in HOST_INPUTS.items()}
 REMOTE_PREFIX_DEFAULTS = {"CLUB_PROJECT_PREFIX": "club", "CLUB_DB_PREFIX": "club"}
-LEGACY_PREFIXES = dict.fromkeys(REMOTE_PREFIX_DEFAULTS, "tsv")
+REHEARSAL_SOURCE_PREFIXES = {"CLUB_PROJECT_PREFIX": "stage", "CLUB_DB_PREFIX": "data"}
 VOLUME_KEYS = ("database", "files", "socket")
 EXTERNAL_KEYS = VOLUME_KEYS[:2]
 OWNER_LABEL = "org.vereinsverwaltung.environment-harness"
@@ -73,9 +73,9 @@ class Project:
     def __init__(self, variant: str, env: dict[str, str]) -> None:
         self.variant, self.env = variant, CLUB_INPUTS | env
         self.remote = variant in REMOTE_VARIANTS
-        db_prefix = self.club_input("CLUB_DB_PREFIX") if self.remote else "tsv"
+        db_prefix = self.club_input("CLUB_DB_PREFIX") if self.remote else "club"
         self.database = f"{db_prefix}_{variant}"
-        self.name = f"tsv-check-{variant}-{secrets.randbelow(10**24):024d}"
+        self.name = f"club-check-{variant}-{secrets.randbelow(10**24):024d}"
         self.volume_owner = secrets.token_hex(16)
         self.external_attempts: set[str] = set()
         self.compose = ["docker", "compose", "--env-file", "/dev/null"]
@@ -120,7 +120,7 @@ class Project:
         model = json.loads(result.stdout)
         self.verify(model["name"] == name, f"expected resolved project name {name}")
         web = model["services"]["web"]["environment"]
-        self.verify(web["TSV_PROJECT"] == name, "wrong resolved application project")
+        self.verify(web["CLUB_PROJECT"] == name, "wrong resolved application project")
         for key in REMOTE_PREFIX_DEFAULTS:
             self.verify(web.get(key) == self.club_input(key), f"wrong resolved {key}")
         db = model["services"]["db"]["environment"]
@@ -168,9 +168,9 @@ class Project:
             db["depends_on"]["preflight"]["condition"] == "service_completed_successfully",
             "database can start before preflight",
         )
-        verify(web["environment"]["TSV_PROJECT"] == self.name, "wrong application project")
-        verify(web["environment"]["TSV_ENVIRONMENT"] == self.variant, "wrong environment")
-        verify(web["environment"][f"TSV_{self.variant.upper()}_STACK"] == "1", "missing marker")
+        verify(web["environment"]["CLUB_PROJECT"] == self.name, "wrong application project")
+        verify(web["environment"]["CLUB_ENVIRONMENT"] == self.variant, "wrong environment")
+        verify(web["environment"][f"CLUB_{self.variant.upper()}_STACK"] == "1", "missing marker")
         verify(db["environment"]["POSTGRES_DB"] == self.database, "wrong database")
         if self.remote:
             for key in (*CLUB_INPUTS, *REMOTE_PREFIX_DEFAULTS):
@@ -444,10 +444,7 @@ class Project:
     def rehearse_upgrade(self, target: Project) -> None:
         self.verify(self.remote and target.variant == self.variant, "wrong rehearsal variants")
         self.verify(self.name != target.name, "rehearsal projects must be separate")
-        self.verify(
-            (self.database, target.database) == (f"tsv_{self.variant}", f"club_{self.variant}"),
-            "wrong rehearsal database identities",
-        )
+        self.verify(self.database != target.database, "rehearsal databases must be separate")
         for key in EXTERNAL_KEYS:
             self.verify(
                 key in self.external_attempts
@@ -567,7 +564,7 @@ def secret_sources(service: Model) -> set[str]:
 
 def secret_inputs(variant: str) -> dict[str, str]:
     keys = ("django_key", "db_password") if variant in ("dev", "prod") else ()
-    return {f"{variant}_{key}": f"TSV_{variant.upper()}_{key.upper()}" for key in keys}
+    return {f"{variant}_{key}": f"CLUB_{variant.upper()}_{key.upper()}" for key in keys}
 
 
 CHECK_BLOCKED = """\
@@ -788,19 +785,17 @@ def main() -> None:
     args = parser.parse_args()
     missing = [name for name in FILES if not (ROOT / name).is_file()]
     require(not missing, "Missing Compose files: " + ", ".join(missing))
-    with tempfile.TemporaryDirectory(prefix="tsv-client-") as client_dir:
+    with tempfile.TemporaryDirectory(prefix="club-client-") as client_dir:
         check_projects(docker_env(client_dir), args.config_only)
 
 
 def check_projects(env: dict[str, str], config_only: bool) -> None:
     dev_env = env | {"DEV_REVISION": SYNTHETIC_DEV_REVISION}
-    prefix_env = dev_env | {"CLUB_PROJECT_PREFIX": "club", "CLUB_DB_PREFIX": "data"}
-    prefixed = Project("dev", prefix_env)
     projects = [
         Project(
             variant,
             (dev_env if variant == "dev" else env)
-            | (LEGACY_PREFIXES if variant in REMOTE_VARIANTS else {}),
+            | (REHEARSAL_SOURCE_PREFIXES if variant in REMOTE_VARIANTS else {}),
         )
         for variant in VARIANTS
     ]
@@ -808,7 +803,7 @@ def check_projects(env: dict[str, str], config_only: bool) -> None:
     dev_target, prod_target = upgrade_target(dev), upgrade_target(prod)
     for project in (dev_target, prod_target, dev, prod):
         project.validate_remote_identity()
-    for project in [*projects, prefixed]:
+    for project in projects:
         project.validate()
         print(f"{project.variant}: configuration OK")
     for revision in (None, ""):
@@ -824,7 +819,7 @@ def check_projects(env: dict[str, str], config_only: bool) -> None:
             "missing or empty DEV_REVISION was not rejected by Compose",
         )
     if not config_only:
-        invalid = Project("dev", dev_env | {"TSV_DEV_DJANGO_KEY": "invalid"})
+        invalid = Project("dev", dev_env | {"CLUB_DEV_DJANGO_KEY": "invalid"})
         invalid.validate()
         invalid.reject_bad_secret()
         print("dev: invalid key rejected before database startup")
@@ -838,8 +833,6 @@ def check_projects(env: dict[str, str], config_only: bool) -> None:
             print("prod: missing volume refusal and host rollback persistence OK")
             prod.rehearse_upgrade(prod_target)
             print("prod: synthetic upgrade and rollback OK")
-        with prefixed.probe():
-            print("dev: neutral database prefix and host rollback persistence OK")
 
 
 def upgrade_target(source: Project) -> Project:

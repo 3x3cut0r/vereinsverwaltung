@@ -54,7 +54,7 @@ def test_account_routes_deny_direct_access_after_role_loss(
         assert client.post(path, password_data()).status_code == 403
 
 
-@pytest.mark.parametrize("domain", ["tsv-aschach.de", "example.org"])
+@pytest.mark.parametrize("domain", ["example.net", "example.org"])
 def test_create_normalized_password_account_without_privileges(
     client: Client, administrator: User, domain: str
 ) -> None:

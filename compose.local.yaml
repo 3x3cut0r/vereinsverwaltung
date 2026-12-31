@@ -1,14 +1,16 @@
+name: club-local
+
 services:
   preflight:
     environment: &local
-      TSV_ENVIRONMENT: local
-      TSV_LOCAL_STACK: "1"
+      CLUB_ENVIRONMENT: local
+      CLUB_LOCAL_STACK: "1"
   db:
     configs:
       - source: bootstrap
         target: /docker-entrypoint-initdb.d/init.sql
     environment:
-      POSTGRES_DB: tsv_local
+      POSTGRES_DB: club_local
   web:
     build:
       target: local
@@ -51,7 +53,7 @@ services:
           }
         }
         RULES
-        exec su -s /bin/sh -c 'exec nginx -e stderr -c /etc/tsv-nginx.conf' nginx
+        exec su -s /bin/sh -c 'exec nginx -e stderr -c /etc/club-nginx.conf' nginx
     ports:
       - "127.0.0.1:${LOCAL_PORT:-8000}:8080"
     depends_on:
@@ -59,7 +61,7 @@ services:
         condition: service_healthy
     configs:
       - source: local_proxy
-        target: /etc/tsv-nginx.conf
+        target: /etc/club-nginx.conf
     healthcheck:
       test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
       interval: 2s

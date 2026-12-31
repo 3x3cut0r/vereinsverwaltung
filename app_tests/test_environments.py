@@ -24,7 +24,7 @@ from django.test import Client, override_settings
 from django.urls import NoReverseMatch, Resolver404, resolve, reverse
 from django.utils.html import strip_tags
 
-PROJECTS = {"local": "tsv-local", "ci": "tsv-ci-123-1", "dev": "club-dev", "prod": "club-prod"}
+PROJECTS = {"local": "club-local", "ci": "club-ci-123-1", "dev": "club-dev", "prod": "club-prod"}
 REMOTE_HOSTS = {
     "dev": "club-dev.example.invalid",
     "prod": "club-prod.example.invalid",
@@ -36,7 +36,7 @@ DEV_REVISIONS = ("0123456789abcdef0123" * 2, "fedcba9876543210" * 4)
 
 
 def environment_vars(environment: str, *, explicit_remote_prefixes: bool = True) -> dict[str, str]:
-    environ = {"TSV_ENVIRONMENT": environment, "TSV_PROJECT": PROJECTS[environment]}
+    environ = {"CLUB_ENVIRONMENT": environment, "CLUB_PROJECT": PROJECTS[environment]}
     if environment in REMOTE_HOSTS:
         environ.update(CLUB_DEV_HOST=REMOTE_HOSTS["dev"], CLUB_PROD_HOST=REMOTE_HOSTS["prod"])
         if explicit_remote_prefixes:
@@ -80,11 +80,13 @@ def load_settings(
 def test_environment_settings(environment: str, mounted_secrets: dict[Path, str]) -> None:
     config = load_settings(environment_vars(environment), mounted_secrets)
     assert config["ENVIRONMENT"] == environment
+    assert config["PROJECT"] == PROJECTS[environment]
+    assert config["CSRF_COOKIE_NAME"] == f"club_{environment}_csrf"
+    assert config["SESSION_COOKIE_NAME"] == f"club_{environment}_session"
     assert config["DEBUG"] is False
     database = config["DATABASES"]["default"]
     assert database["ENGINE"] == "django.db.backends.postgresql"
-    db_prefix = "club" if environment in REMOTE_HOSTS else "tsv"
-    assert database["NAME"] == database["USER"] == f"{db_prefix}_{environment}"
+    assert database["NAME"] == database["USER"] == f"club_{environment}"
     assert Path(database["HOST"]).is_absolute() and "," not in database["HOST"]
     if environment in ("local", "ci"):
         assert set(config["ALLOWED_HOSTS"]) == {"localhost", "127.0.0.1", "[::1]"}
@@ -140,13 +142,14 @@ def test_env03_dev_settings_reject_invalid_revision(
 
 
 def test_native_local_settings_allow_omitting_project() -> None:
-    config = load_settings({"TSV_ENVIRONMENT": "local"})
+    config = load_settings({"CLUB_ENVIRONMENT": "local"})
     assert config["ENVIRONMENT"] == "local"
+    assert config["PROJECT"] == "club-local"
 
 
 def test_reject_combined_overrides() -> None:
     with pytest.raises(ImproperlyConfigured):
-        load_settings(environment_vars("local") | {"TSV_CI_STACK": "1"})
+        load_settings(environment_vars("local") | {"CLUB_CI_STACK": "1"})
 
 
 def test_secrets_are_not_interchangeable(mounted_secrets: dict[Path, str]) -> None:
@@ -233,9 +236,7 @@ def test_g03_remote_settings_reject_shared_host(
     ("project_prefix", "db_prefix", "expected_project_prefix", "expected_db_prefix"),
     (
         pytest.param(None, None, "club", "club", id="defaults"),
-        pytest.param("tsv", "tsv", "tsv", "tsv", id="explicit-legacy"),
-        pytest.param("tsv", None, "tsv", "club", id="legacy-project-only"),
-        pytest.param(None, "tsv", "club", "tsv", id="legacy-db-only"),
+        pytest.param("custom", "data", "custom", "data", id="both-custom"),
         pytest.param("c", None, "c", "club", id="custom-project-only"),
         pytest.param(None, "d", "club", "d", id="custom-db-only"),
     ),
@@ -248,24 +249,28 @@ def test_g04_remote_prefixes_default_independently(
     expected_db_prefix: str,
     mounted_secrets: dict[Path, str],
 ) -> None:
+    expected_project = f"{expected_project_prefix}-{environment}"
     environ = environment_vars(environment, explicit_remote_prefixes=False) | {
-        "TSV_PROJECT": f"{expected_project_prefix}-{environment}",
+        "CLUB_PROJECT": expected_project,
     }
     if project_prefix is not None:
         environ["CLUB_PROJECT_PREFIX"] = project_prefix
     if db_prefix is not None:
         environ["CLUB_DB_PREFIX"] = db_prefix
-    database = load_settings(environ, mounted_secrets)["DATABASES"]["default"]
+    config = load_settings(environ, mounted_secrets)
+    assert config["PROJECT"] == expected_project
+    assert config["PROJECT_PREFIX"] == expected_project_prefix
+    database = config["DATABASES"]["default"]
     assert database["NAME"] == database["USER"] == f"{expected_db_prefix}_{environment}"
 
 
 @pytest.mark.parametrize("environment", REMOTE_HOSTS)
-@pytest.mark.parametrize("db_prefix", ({}, {"CLUB_DB_PREFIX": "tsv"}), ids=("default", "legacy"))
-def test_g04_legacy_project_requires_explicit_project_prefix(
+@pytest.mark.parametrize("db_prefix", ({}, {"CLUB_DB_PREFIX": "custom"}), ids=("default", "custom"))
+def test_g04_custom_project_requires_explicit_project_prefix(
     environment: str, db_prefix: dict[str, str], mounted_secrets: dict[Path, str]
 ) -> None:
     environ = environment_vars(environment, explicit_remote_prefixes=False) | db_prefix
-    environ["TSV_PROJECT"] = f"tsv-{environment}"
+    environ["CLUB_PROJECT"] = f"custom-{environment}"
     with pytest.raises(ImproperlyConfigured, match="Environment and Compose project do not match"):
         load_settings(environ, mounted_secrets)
 
@@ -278,7 +283,7 @@ def test_g03_remote_prefixes_allow_max_length(
     environ = environment_vars(environment) | {
         "CLUB_PROJECT_PREFIX": project_prefix,
         "CLUB_DB_PREFIX": db_prefix,
-        "TSV_PROJECT": f"{project_prefix}-{environment}",
+        "CLUB_PROJECT": f"{project_prefix}-{environment}",
     }
     database = load_settings(environ, mounted_secrets)["DATABASES"]["default"]
     assert database["NAME"] == database["USER"] == f"{db_prefix}_{environment}"
@@ -290,8 +295,13 @@ def test_g04_remote_prefixes_do_not_change_local_or_ci_identity(environment: str
         "CLUB_PROJECT_PREFIX": "custom",
         "CLUB_DB_PREFIX": "data",
     }
-    database = load_settings(environ)["DATABASES"]["default"]
-    assert database["NAME"] == database["USER"] == f"tsv_{environment}"
+    config = load_settings(environ)
+    assert config["PROJECT"] == PROJECTS[environment]
+    assert config["PROJECT_PREFIX"] == "club"
+    database = config["DATABASES"]["default"]
+    assert database["NAME"] == database["USER"] == f"club_{environment}"
+    with pytest.raises(ImproperlyConfigured, match="Environment and Compose project do not match"):
+        load_settings(environ | {"CLUB_PROJECT": PROJECTS[environment].replace("club-", "custom-")})
 
 
 @pytest.mark.parametrize("environment", REMOTE_HOSTS)
@@ -303,10 +313,10 @@ def test_g03_remote_settings_reject_invalid_prefix(
     environment: str, name: str, prefix: str, mounted_secrets: dict[Path, str]
 ) -> None:
     environ = environment_vars(environment) | {
-        "TSV_PROJECT": f"tsv-check-{environment}-123",
+        "CLUB_PROJECT": f"club-check-{environment}-123",
         name: prefix,
     }
-    with pytest.raises(ImproperlyConfigured):
+    with pytest.raises(ImproperlyConfigured, match=rf"Invalid {name}\b"):
         load_settings(environ, mounted_secrets)
 
 
@@ -315,9 +325,9 @@ def test_g03_disposable_project_keeps_configured_database_identity(
     environment: str, mounted_secrets: dict[Path, str]
 ) -> None:
     environ = environment_vars(environment) | {
-        "CLUB_PROJECT_PREFIX": "club",
+        "CLUB_PROJECT_PREFIX": "custom",
         "CLUB_DB_PREFIX": "data",
-        "TSV_PROJECT": f"tsv-check-{environment}-123",
+        "CLUB_PROJECT": f"club-check-{environment}-123",
     }
     database = load_settings(environ, mounted_secrets)["DATABASES"]["default"]
     assert database["NAME"] == database["USER"] == f"data_{environment}"
@@ -327,12 +337,10 @@ def test_g03_disposable_project_keeps_configured_database_identity(
 @pytest.mark.parametrize(
     "project_pattern",
     (
-        "tsv-{env}",
         "data-{env}",
-        "club-{other}",
-        "club-check-{env}-123",
-        "tsv-check-{other}-123",
-        "tsv-check-{env}-abc",
+        "custom-check-{env}-123",
+        "club-check-{other}-123",
+        "club-check-{env}-abc",
     ),
 )
 def test_g03_remote_settings_reject_mismatched_project(
@@ -341,7 +349,7 @@ def test_g03_remote_settings_reject_mismatched_project(
     environ = environment_vars(environment) | {
         "CLUB_PROJECT_PREFIX": "club",
         "CLUB_DB_PREFIX": "data",
-        "TSV_PROJECT": project_pattern.format(env=environment, other=other),
+        "CLUB_PROJECT": project_pattern.format(env=environment, other=other),
     }
     with pytest.raises(ImproperlyConfigured):
         load_settings(environ, mounted_secrets)
@@ -389,7 +397,7 @@ def test_remote_settings_reject_invalid_secrets(
         if project != expected_project
     ]
     + [(environment, None) for environment in PROJECTS if environment != "local"]
-    + [(None, "tsv-local"), ("production", "tsv-prod"), ("ci", "tsv-ci-123")],
+    + [(None, "club-local"), ("production", "club-prod"), ("ci", "club-ci-123")],
 )
 def test_reject_invalid_environment_or_project(
     environment: str | None, project: str | None, mounted_secrets: dict[Path, str]
@@ -399,12 +407,12 @@ def test_reject_invalid_environment_or_project(
         environ = (
             environment_vars(environment)
             if environment in PROJECTS
-            else {"TSV_ENVIRONMENT": environment}
+            else {"CLUB_ENVIRONMENT": environment}
         )
     if project is None:
-        environ.pop("TSV_PROJECT", None)
+        environ.pop("CLUB_PROJECT", None)
     else:
-        environ["TSV_PROJECT"] = project
+        environ["CLUB_PROJECT"] = project
     with pytest.raises(ImproperlyConfigured):
         load_settings(environ, mounted_secrets)
 
@@ -422,7 +430,7 @@ def test_reject_invalid_environment_or_project(
         )
     ]
     + [
-        (environment, "TSV_DB_SOCKET", "/tmp/other-socket")
+        (environment, "CLUB_DB_SOCKET", "/tmp/other-socket")
         for environment in PROJECTS
         if environment != "local"
     ]
@@ -496,7 +504,7 @@ def test_wsgi_import_with_production_settings(mounted_secrets: dict[Path, str]) 
 
 def test_local_reset_rejects_mismatched_database_name() -> None:
     assert "seed_local" in get_commands()
-    wrong_database = SimpleNamespace(settings_dict={"NAME": "tsv_prod"})
+    wrong_database = SimpleNamespace(settings_dict={"NAME": "club_prod"})
     with (
         override_settings(ENVIRONMENT="local"),
         patch("sandbox.management.commands.seed_local.connection", wrong_database),

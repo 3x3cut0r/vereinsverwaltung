@@ -43,7 +43,7 @@ def demo_allowed() -> bool:
     environment = settings.ENVIRONMENT
     database = connection.settings_dict["NAME"]
     if environment == "ci":
-        return bool(database == "test_tsv_ci")
+        return bool(database == "test_club_ci")
     if environment not in {"local", "dev"}:
         return False
     if environment == "dev" and not (
@@ -238,7 +238,7 @@ def _restore_members(package: DemoPackage) -> None:
 
 @transaction.atomic
 def reset_demo(confirmation: str) -> None:
-    if settings.ENVIRONMENT != "local" or not demo_allowed() or confirmation != "tsv_local":
+    if settings.ENVIRONMENT != "local" or not demo_allowed() or confirmation != "club_local":
         raise DemoError("Bestätige die lokale Demo-Datenbank ausdrücklich.")
     profile = ClubProfile.objects.select_for_update().filter(pk=1).first()
     if profile is None or not profile.demo_key or profile.fresh_marker:

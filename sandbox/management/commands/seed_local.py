@@ -18,8 +18,8 @@ class Command(BaseCommand):
 
     def handle(self, *args: Any, **options: Any) -> None:
         if settings.ENVIRONMENT != "local" or connection.settings_dict["NAME"] not in {
-            "tsv_local",
-            "test_tsv_local",
+            "club_local",
+            "test_club_local",
         }:
             raise CommandError("Only the local sandbox can be seeded.")
         with transaction.atomic():

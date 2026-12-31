@@ -1,5 +1,10 @@
+import json
+import os
 import subprocess
+import sys
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import patch
 
 from tools import check_commits
@@ -93,11 +98,29 @@ class EventTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     check_commits.validate_event(event)
 
-    def test_rechecks_exact_pr_title_even_with_valid_range(self) -> None:
+    def test_rechecks_exact_edited_pr_title_even_with_valid_range(self) -> None:
         for title in ("feat: wip", f" {TITLE}"):
-            with self.subTest(title=title), patch.object(check_commits, "check_range"):
+            event = pull_request("main", "develop", title=title)
+            event.update(action="edited", changes={"title": {"from": TITLE}})
+            with self.subTest(title=title), patch.object(check_commits, "check_range") as run:
                 with self.assertRaises(ValueError):
-                    check_commits.validate_event(pull_request("main", "develop", title=title))
+                    check_commits.validate_event(event, event_name="pull_request")
+                run.assert_not_called()
+
+    def test_retarget_to_main_requires_exact_develop_branch(self) -> None:
+        for head in ("Develop", "feature/develop", "develop-preview"):
+            with self.subTest(head=head), patch.object(check_commits, "check_range") as run:
+                check_commits.validate_event(
+                    pull_request("develop", head), event_name="pull_request"
+                )
+                run.assert_called_once_with(BASE_SHA, HEAD_SHA)
+                run.reset_mock()
+
+                event = pull_request("main", head)
+                event.update(action="edited", changes={"base": {"ref": {"from": "develop"}}})
+                with self.assertRaisesRegex(ValueError, "Only develop from this repository"):
+                    check_commits.validate_event(event, event_name="pull_request")
+                run.assert_not_called()
 
     def test_checks_regular_develop_push_range(self) -> None:
         event = {
@@ -109,6 +132,17 @@ class EventTests(unittest.TestCase):
         with patch.object(check_commits, "check_range") as run:
             check_commits.validate_event(event)
             run.assert_called_once_with(BASE_SHA, HEAD_SHA)
+
+    def test_push_payload_is_only_supported_locally(self) -> None:
+        event = {
+            "ref": "refs/heads/develop",
+            "before": BASE_SHA,
+            "after": HEAD_SHA,
+            "deleted": False,
+        }
+        with patch.object(check_commits, "check_range") as run, self.assertRaises(ValueError):
+            check_commits.validate_event(event, event_name="push")
+        run.assert_not_called()
 
     def test_sha256_repository_ids_and_zero_before(self) -> None:
         event = {
@@ -191,6 +225,76 @@ class EventTests(unittest.TestCase):
             check_commits.validate_event(event)
             run.assert_not_called()
         git.assert_called_once_with("show", "-s", "--format=%B", HEAD_SHA, "--")
+
+
+class DispatchTests(unittest.TestCase):
+    def setUp(self) -> None:
+        self.repo = Path(self.enterContext(tempfile.TemporaryDirectory()))
+        self.env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+        self.env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+        self.git("init", "--quiet", "--template=", "--initial-branch=main")
+
+    def git(self, *args: str) -> None:
+        subprocess.run(
+            [
+                "git",
+                "-c",
+                "user.name=Test",
+                "-c",
+                "user.email=test@example.invalid",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "core.hooksPath=/dev/null",
+                *args,
+            ],
+            cwd=self.repo,
+            env=self.env,
+            check=True,
+        )
+
+    def dispatch(self, event_name: str = "workflow_dispatch") -> subprocess.CompletedProcess[str]:
+        event = self.repo / "event data.json"
+        event.write_text(
+            json.dumps({"ref": "refs/heads/main", "inputs": {"revision": "--all"}}),
+            encoding="utf-8",
+        )
+        return subprocess.run(
+            [sys.executable, str(Path(check_commits.__file__).resolve()), "--event", str(event)],
+            cwd=self.repo,
+            env={**self.env, "GITHUB_EVENT_NAME": event_name},
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+
+    def test_checks_only_detached_checkout_not_event_ref_or_history(self) -> None:
+        self.git("commit", "--quiet", "--allow-empty", "-m", "invalid parent")
+        self.git("commit", "--quiet", "--allow-empty", "-m", TITLE)
+        self.git("commit", "--quiet", "--allow-empty", "-m", "invalid branch tip")
+        self.git("checkout", "--quiet", "--detach", "HEAD^")
+        result = self.dispatch()
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_rejects_bad_checked_out_subject(self) -> None:
+        self.git("commit", "--quiet", "--allow-empty", "-m", "invalid subject")
+        result = self.dispatch()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("Expected type(scope): summary", result.stderr)
+
+    def test_rejects_private_path_added_by_root_commit(self) -> None:
+        (self.repo / "backups").mkdir()
+        (self.repo / "backups" / "synthetic\tarchive.txt").touch()
+        self.git("add", "--", "backups")
+        self.git("commit", "--quiet", "-m", TITLE)
+        result = self.dispatch()
+        self.assertEqual(result.returncode, 1, result.stderr)
+        self.assertIn("adds a private path", result.stderr)
+
+    def test_rejects_dispatch_payload_without_dispatch_event_name(self) -> None:
+        self.git("commit", "--quiet", "--allow-empty", "-m", TITLE)
+        result = self.dispatch("")
+        self.assertEqual(result.returncode, 1, result.stderr)
 
 
 class RangeTests(unittest.TestCase):

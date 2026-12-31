@@ -7,8 +7,8 @@ services:
       args:
         DEV_REVISION: ${DEV_REVISION:?DEV_REVISION is required for DEV builds}
     environment: &dev
-      TSV_ENVIRONMENT: dev
-      TSV_DEV_STACK: "1"
+      CLUB_ENVIRONMENT: dev
+      CLUB_DEV_STACK: "1"
       CLUB_DEV_HOST: ${CLUB_DEV_HOST:?CLUB_DEV_HOST is required}
       CLUB_PROD_HOST: ${CLUB_PROD_HOST:?CLUB_PROD_HOST is required}
       CLUB_PROJECT_PREFIX: ${CLUB_PROJECT_PREFIX-club}
@@ -36,9 +36,9 @@ configs:
 
 secrets:
   dev_django_key:
-    environment: TSV_DEV_DJANGO_KEY
+    environment: CLUB_DEV_DJANGO_KEY
   dev_db_password:
-    environment: TSV_DEV_DB_PASSWORD
+    environment: CLUB_DEV_DB_PASSWORD
 
 volumes:
   database:

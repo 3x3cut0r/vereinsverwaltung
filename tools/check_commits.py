@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 import re
 import subprocess
 import sys
@@ -62,6 +63,17 @@ def is_ancestor(revision: str, reference: str) -> bool:
     return True
 
 
+def validate_commit_message(sha: str) -> None:
+    message = git("show", "-s", "--format=%B", sha, "--")
+    # GitHub's default two-parent merge puts the PR title in the body.
+    subject, _, body = message.partition("\n\n")
+    if re.fullmatch(r"Merge pull request #[0-9]+ from \S+/\S+", subject):
+        parents = git("show", "-s", "--format=%P", sha, "--").split()
+        if len(parents) == 2:
+            message = body
+    validate_message(message)
+
+
 def check_range(base: str, head: str) -> None:
     if not SHA.fullmatch(base) or not SHA.fullmatch(head) or base in ZERO_SHAS or head in ZERO_SHAS:
         raise ValueError("Expected two full commit IDs.")
@@ -77,16 +89,36 @@ def check_range(base: str, head: str) -> None:
             if is_private_path(name):
                 raise ValueError(f"Commit {sha[:12]} adds a private path: {name}")
         try:
-            message = git("show", "-s", "--format=%B", sha, "--")
-            # GitHub's default two-parent merge puts the PR title in the body.
-            subject, _, body = message.partition("\n\n")
-            if re.fullmatch(r"Merge pull request #[0-9]+ from \S+/\S+", subject):
-                parents = git("show", "-s", "--format=%P", sha, "--").split()
-                if len(parents) == 2:
-                    message = body
-            validate_message(message)
+            validate_commit_message(sha)
         except ValueError as error:
             raise ValueError(f"Commit {sha[:12]}: {error}") from error
+
+
+def check_checkout() -> None:
+    """Validate the selected checkout, not a revision supplied by the event payload."""
+    sha = git("rev-parse", "--verify", "HEAD^{commit}").strip()
+    if not SHA.fullmatch(sha) or sha in ZERO_SHAS:
+        raise ValueError("Expected a full checked-out commit ID.")
+    names = git(
+        "diff-tree",
+        "--root",
+        "-m",
+        "--first-parent",
+        "--no-commit-id",
+        "--name-only",
+        "-r",
+        "-z",
+        "--diff-filter=AC",
+        sha,
+        "--",
+    ).split("\0")
+    for name in names:
+        if is_private_path(name):
+            raise ValueError(f"Commit {sha[:12]} adds a private path: {name!r}")
+    try:
+        validate_commit_message(sha)
+    except ValueError as error:
+        raise ValueError(f"Commit {sha[:12]}: {error}") from error
 
 
 def validate_branch_creation(ref: str, after: str) -> None:
@@ -108,8 +140,10 @@ def validate_branch_creation(ref: str, after: str) -> None:
     check_range(base, after)
 
 
-def validate_event(event: dict[str, Any]) -> None:
-    if "pull_request" in event:
+def validate_event(event: dict[str, Any], *, event_name: str | None = None) -> None:
+    if event_name == "workflow_dispatch":
+        check_checkout()
+    elif "pull_request" in event:
         pr = event["pull_request"]
         base, head = pr["base"], pr["head"]
         if base["ref"] == "main" and (
@@ -120,14 +154,18 @@ def validate_event(event: dict[str, Any]) -> None:
             raise ValueError("Use a single-line PR title.")
         validate_message(pr["title"])
         check_range(base["sha"], head["sha"])
-    elif event.get("ref") in {"refs/heads/develop", "refs/heads/main"} and not event["deleted"]:
+    elif (
+        not event_name
+        and event.get("ref") in {"refs/heads/develop", "refs/heads/main"}
+        and not event["deleted"]
+    ):
         before, after = event["before"], event["after"]
         if before in ZERO_SHAS:
             validate_branch_creation(event["ref"], after)
         else:
             check_range(before, after)
     else:
-        raise ValueError("Expected a pull request or branch push.")
+        raise ValueError("Expected a pull request, workflow dispatch or local branch push payload.")
 
 
 def main() -> int:
@@ -138,7 +176,10 @@ def main() -> int:
     args = parser.parse_args()
     try:
         if args.event:
-            validate_event(json.loads(args.event.read_text(encoding="utf-8")))
+            validate_event(
+                json.loads(args.event.read_text(encoding="utf-8")),
+                event_name=os.environ.get("GITHUB_EVENT_NAME"),
+            )
         else:
             lines = args.message.read_text(encoding="utf-8").splitlines()
             validate_message("\n".join(line for line in lines if not line.startswith("#")))

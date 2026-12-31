@@ -30,14 +30,12 @@ class CiGateTests(unittest.TestCase):
 
     def test_ci01_triggers_and_dependabot_targets(self) -> None:
         triggers = self.workflow["on"]
-        self.assertEqual(set(triggers), {"pull_request", "push"})
-        self.assertEqual(set(triggers["push"]), {"branches"})
+        self.assertEqual(set(triggers), {"pull_request", "workflow_dispatch"})
         pr = triggers["pull_request"]
         self.assertEqual(set(pr), {"branches", "types"})
-        self.assertEqual(set(triggers["push"]["branches"]), BRANCHES)
         self.assertEqual(set(pr["branches"]), BRANCHES)
-        self.assertTrue(
-            {"opened", "synchronize", "reopened", "ready_for_review", "edited"} <= set(pr["types"])
+        self.assertEqual(
+            set(pr["types"]), {"opened", "synchronize", "reopened", "ready_for_review", "edited"}
         )
         self.assertNotRegex(
             repr(self.workflow).lower(), r"\b(?:actor|triggering_actor|dependabot)\b"
@@ -51,6 +49,15 @@ class CiGateTests(unittest.TestCase):
         for update in updates:
             with self.subTest(ecosystem=update["package-ecosystem"]):
                 self.assertEqual(update.get("target-branch"), "develop")
+
+    def test_ci01_only_supersedes_runs_for_the_same_pull_request(self) -> None:
+        self.assertEqual(
+            self.workflow["concurrency"],
+            {
+                "group": "ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}",
+                "cancel-in-progress": "${{ github.event_name == 'pull_request' }}",
+            },
+        )
 
     def test_ci01_jobs_are_read_only_hosted_and_pinned(self) -> None:
         permissions = {"contents": "read"}
@@ -102,27 +109,44 @@ class CiGateTests(unittest.TestCase):
         self.assertEqual(step.get("continue-on-error", "false"), "false")
         self.assertEqual(step["env"]["METADATA_RESULT"], "${{ needs.metadata.result }}")
         self.assertEqual(step["env"]["QUALITY_RESULT"], "${{ needs.quality.result }}")
-        expected = """${{ github.event_name == 'push' ||
-            (github.event_name == 'pull_request' &&
-             (github.base_ref == 'develop' ||
-              (github.base_ref == 'main' && github.head_ref == 'develop' &&
-               github.event.pull_request.head.repo.full_name == github.repository))) }}"""
-        self.assertEqual(step["env"]["SOURCE_ALLOWED"].split(), expected.split())
+        self.assertEqual(
+            self.gate["name"],
+            "${{ github.event_name == 'workflow_dispatch' && 'manual-check' || 'ci-gate' }}",
+        )
+        self.assertEqual(
+            step["env"]["SOURCE_REPO"], "${{ github.event.pull_request.head.repo.full_name }}"
+        )
 
     def test_ci02_shell_gate_fails_closed(self) -> None:
         script = self.gate["steps"][0]["run"]
         self.assertNotIn("${{", script)
         valid = {
-            "SOURCE_ALLOWED": "true",
+            "GITHUB_EVENT_NAME": "pull_request",
+            "GITHUB_BASE_REF": "main",
+            "GITHUB_HEAD_REF": "develop",
+            "GITHUB_REPOSITORY": "sample/club",
+            "SOURCE_REPO": "sample/club",
             "METADATA_RESULT": "success",
             "QUALITY_RESULT": "success",
         }
         invalid: dict[str, tuple[str | None, ...]] = {
-            "SOURCE_ALLOWED": (None, "", "false", "unknown"),
+            "GITHUB_EVENT_NAME": (None, "", "push", "unknown"),
+            "GITHUB_BASE_REF": (None, "", "other"),
+            "GITHUB_HEAD_REF": (None, "", "Develop", "other"),
+            "SOURCE_REPO": (None, "", "fork/club"),
+            "GITHUB_REPOSITORY": (None, ""),
             "METADATA_RESULT": (None, "", "failure", "skipped", "cancelled", "unknown"),
             "QUALITY_RESULT": (None, "", "failure", "skipped", "cancelled", "unknown"),
         }
         cases = [("all valid", valid, 0), ("all missing", {}, 1)]
+        cases.append(("manual", valid | {"GITHUB_EVENT_NAME": "workflow_dispatch"}, 0))
+        cases.append(
+            (
+                "fork PR to develop",
+                valid | {"GITHUB_BASE_REF": "develop", "SOURCE_REPO": "fork/club"},
+                0,
+            )
+        )
         for key, values in invalid.items():
             for value in values:
                 env = {name: result for name, result in valid.items() if name != key}

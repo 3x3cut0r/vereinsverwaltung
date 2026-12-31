@@ -13,7 +13,7 @@ class Command(BaseCommand):
     help = "Setzt die lokalen Demodaten zurück, ohne Passwörter zu ändern."
 
     def add_arguments(self, parser: ArgumentParser) -> None:
-        parser.add_argument("--confirm", default="", help="Bestätigung für den Reset: tsv_local.")
+        parser.add_argument("--confirm", default="", help="Bestätigung für den Reset: club_local.")
 
     def handle(self, *args: Any, **options: Any) -> None:
         try:

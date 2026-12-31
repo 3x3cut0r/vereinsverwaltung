@@ -16,7 +16,7 @@ else
 fi
 
 export LOCAL_PORT=0
-PROJECT="tsv-smoke-$$-$RANDOM"
+PROJECT="club-smoke-$$-$RANDOM"
 compose() {
     bash tools/local_compose.sh "$PROJECT" "$@"
 }
@@ -66,7 +66,7 @@ from django.contrib.auth import get_user_model
 from django.contrib.auth.models import Group
 from django.db import transaction
 
-if settings.ENVIRONMENT != "local" or not re.fullmatch(r"tsv-smoke-[0-9]+-[0-9]+", settings.PROJECT):
+if settings.ENVIRONMENT != "local" or not re.fullmatch(r"club-smoke-[0-9]+-[0-9]+", settings.PROJECT):
     sys.exit(1)
 credential = sys.stdin.read(45)
 if not re.fullmatch(r"[A-Za-z0-9_-]{43}\n?", credential):
@@ -92,7 +92,7 @@ from config.club.models import ClubProfile
 
 if (
     settings.ENVIRONMENT != "local"
-    or not re.fullmatch(r"tsv-smoke-[0-9]+-[0-9]+", settings.PROJECT)
+    or not re.fullmatch(r"club-smoke-[0-9]+-[0-9]+", settings.PROJECT)
     or settings.EMAIL_BACKEND != "django.core.mail.backends.locmem.EmailBackend"
 ):
     raise SystemExit(1)
@@ -172,7 +172,7 @@ account = User.objects.get(username="administrator@example.invalid", is_active=F
 if account.has_usable_password() or account.groups.exists() or Sample.objects.filter(pk="demo-3").exists():
     raise RuntimeError("Local restart restored deleted data or changed account access")
 '
-if ERROR=$(compose exec -T -e TSV_PROJECT=tsv-prod web python manage.py seed_local --reset 2>&1); then
+if ERROR=$(compose exec -T -e CLUB_PROJECT=club-prod web python manage.py seed_local --reset 2>&1); then
     fail 'Cross-stack reset was accepted.'
 fi
 [[ $ERROR == *'Environment and Compose project do not match.'* ]] || fail 'Unexpected reset failure.'
