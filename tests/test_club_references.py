@@ -7,8 +7,12 @@ from collections.abc import Iterator
 from pathlib import Path
 from unittest.mock import patch
 
+from config.club.profiles.reference import CLUB_IDENTIFIER, RESOURCE_PREFIX
+
 SOURCE_TREES = {"config", "docker", "sandbox", "tools", ".github"}
 ROOT_SOURCE_FILES = {
+    "AGENTS.md",
+    "PROMPT.md",
     ".dockerignore",
     ".pre-commit-config.yaml",
     "Dockerfile",
@@ -38,19 +42,23 @@ SOURCE_SUFFIXES = {
 PRIVATE_NAME_PARTS = {"env", "envrc", "secret", "secrets", "credential", "credentials"}
 PRIVATE_TOOL_NAMES = {"id_dsa", "id_ecdsa", "id_ecdsa_sk", "id_ed25519", "id_ed25519_sk", "id_rsa"}
 COMPOSE_FILE = re.compile(r"(?:docker-)?compose(?:[.-].+)?\.ya?ml", re.IGNORECASE)
-# TSV_MIME names the tabular format, not a club resource.
-CLUB_REFERENCE = re.compile(
-    r"aschach|(?<![a-z0-9])tsv(?:-|_(?!mime\b))"
-    r"|(?:\b(?:club_)?(?:project|db)_prefix\s*[:=]"
-    r"|\bos\.environ\.get\(\s*(?:name|['\"]club_(?:project|db)_prefix['\"])\s*,)\s*['\"]?tsv\b",
-    re.IGNORECASE,
-)
 PROFILE_TREE = Path("config/club/profiles")
-DEMO_PACKAGE = Path("sandbox/demo_package.py")
+COMMAND_TREE = Path(".opencode/commands")
 
-LEGACY_NAME = "Aschach"
-LEGACY_DASHED_ID = "tsv-preview"
-LEGACY_UNDERSCORE_ID = "tsv_preview"
+LEGACY_NAME = "Brookfield"
+LEGACY_DASHED_ID = "bfc-preview"
+LEGACY_UNDERSCORE_ID = "bfc_preview"
+
+
+def reference_pattern(identifier: str, prefix: str) -> re.Pattern[str]:
+    token = re.escape(prefix)
+    return re.compile(
+        rf"{re.escape(identifier)}|(?<![a-z0-9]){token}(?:-|_(?!mime\b))"
+        r"|(?:\b(?:club_)?(?:project|db)_prefix\s*[:=]"
+        r"|\bos\.environ\.get\(\s*(?:name|['\"]club_(?:project|db)_prefix['\"])\s*,)"
+        rf"\s*['\"]?{token}\b",
+        re.IGNORECASE,
+    )
 
 
 def git_environment() -> dict[str, str]:
@@ -65,7 +73,7 @@ def source_paths(root: Path) -> Iterator[Path]:
     ).stdout
     for name in sorted({os.fsdecode(name) for name in tracked.split(b"\0") if name}):
         relative = Path(name)
-        if relative == DEMO_PACKAGE or relative.is_relative_to(PROFILE_TREE):
+        if relative.is_relative_to(PROFILE_TREE):
             continue
         if any(
             PRIVATE_NAME_PARTS.intersection(re.split(r"[._-]+", part.casefold()))
@@ -74,6 +82,9 @@ def source_paths(root: Path) -> Iterator[Path]:
             continue
         if len(relative.parts) == 1:
             if name not in ROOT_SOURCE_FILES and not COMPOSE_FILE.fullmatch(name):
+                continue
+        elif relative.parent == COMMAND_TREE:
+            if relative.suffix != ".md":
                 continue
         else:
             tree, *parts = relative.parts
@@ -94,11 +105,7 @@ def source_paths(root: Path) -> Iterator[Path]:
             yield path
 
 
-def has_club_reference(text: str) -> bool:
-    return CLUB_REFERENCE.search(text) is not None
-
-
-def find_club_references(root: Path) -> list[str]:
+def find_club_references(root: Path, pattern: re.Pattern[str]) -> list[str]:
     findings = []
     for path in source_paths(root):
         try:
@@ -108,17 +115,20 @@ def find_club_references(root: Path) -> list[str]:
         if "\0" in text:
             continue
         relative = path.relative_to(root).as_posix()
-        if has_club_reference(relative):
+        if pattern.search(relative):
             findings.append(f"{relative} (path)")
         findings.extend(
             f"{relative}:{number}"
             for number, line in enumerate(text.splitlines(), start=1)
-            if has_club_reference(line)
+            if pattern.search(line)
         )
     return findings
 
 
 class ClubReferenceScannerTests(unittest.TestCase):
+    def scan(self) -> list[str]:
+        return find_club_references(self.root, reference_pattern(LEGACY_NAME, "bfc"))
+
     def setUp(self) -> None:
         workspace = tempfile.TemporaryDirectory()
         self.addCleanup(workspace.cleanup)
@@ -136,7 +146,19 @@ class ClubReferenceScannerTests(unittest.TestCase):
             self.write("config/settings.py", LEGACY_NAME)
             self.git("add", "config/settings.py")
             self.assertFalse(other_index.exists())
-            self.assertEqual(find_club_references(self.root), ["config/settings.py:1"])
+            self.assertEqual(self.scan(), ["config/settings.py:1"])
+
+    def test_scans_commands_and_generic_package_loader(self) -> None:
+        paths = (
+            ".opencode/commands/project-check.md",
+            "AGENTS.md",
+            "PROMPT.md",
+            "sandbox/demo_package.py",
+        )
+        for path in paths:
+            self.write(path, LEGACY_NAME)
+        self.git("add", "-f", "--", ".")
+        self.assertEqual(self.scan(), [f"{path}:1" for path in paths])
 
     def write(self, relative: str, content: str) -> Path:
         path = self.root / relative
@@ -145,10 +167,10 @@ class ClubReferenceScannerTests(unittest.TestCase):
         return path
 
     def test_detects_mixed_case_references_in_source_contents(self) -> None:
-        mixed_name = "AsChAcH"
+        mixed_name = "BroOkFieLd"
         lower_name = LEGACY_NAME.lower()
         cases = {
-            "config/templates/base.html": f"TSV {mixed_name}",
+            "config/templates/base.html": f"BFC {mixed_name}",
             "config/settings.py": f'HOST = "https://portal.{mixed_name}.example"',
             "config/club/apps.py": f"class Legacy{LEGACY_NAME}Config: ...",
             "sandbox/management/commands/load.py": f'SLUG = "{lower_name}_preview"',
@@ -165,7 +187,7 @@ class ClubReferenceScannerTests(unittest.TestCase):
             self.write(path, f"\n{content}\n")
         self.git("add", "--", ".")
 
-        self.assertEqual(find_club_references(self.root), [f"{path}:2" for path in sorted(cases)])
+        self.assertEqual(self.scan(), [f"{path}:2" for path in sorted(cases)])
 
     def test_detects_references_in_source_paths(self) -> None:
         template = f"config/templates/{LEGACY_NAME.upper()}.html"
@@ -175,40 +197,40 @@ class ClubReferenceScannerTests(unittest.TestCase):
         self.git("add", "--", ".")
 
         self.assertEqual(
-            find_club_references(self.root),
+            self.scan(),
             [f"{template} (path)", f"{script} (path)"],
         )
 
     def test_detects_technical_prefixes_without_club_name(self) -> None:
         cases = {
             "config/settings.py": f'DB_NAME = "{LEGACY_UNDERSCORE_ID}"',
-            "tools/compat.sh": "CLUB_DB_PREFIX=tsv",
-            "config/defaults.py": 'prefix = os.environ.get(name, "tsv")',
-            "compose.dev.yml": 'CLUB_PROJECT_PREFIX: "TSV"',
+            "tools/compat.sh": "CLUB_DB_PREFIX=bfc",
+            "config/defaults.py": 'prefix = os.environ.get(name, "bfc")',
+            "compose.dev.yml": 'CLUB_PROJECT_PREFIX: "BFC"',
             "docker/local/init.sql": f"CREATE DATABASE {LEGACY_UNDERSCORE_ID.upper()};",
             "compose.preview.yml": f"name: {LEGACY_DASHED_ID}",
             "tools/preview.sh": f'HOST="{LEGACY_DASHED_ID.upper()}.example"',
-            "config/exports.py": 'TSV_MIME = "text/tab-separated-values"; NAME = "TsV-"',
-            "config/preview.py": 'TSV_MIME_PREVIEW = "text/tab-separated-values"',
+            "config/exports.py": 'BFC_MIME = "text/plain"; NAME = "BfC-"',
+            "config/preview.py": 'BFC_MIME_PREVIEW = "text/plain"',
         }
         for path, content in cases.items():
             self.write(path, f"\n{content}\n")
         self.git("add", "--", ".")
 
-        self.assertEqual(find_club_references(self.root), [f"{path}:2" for path in sorted(cases)])
+        self.assertEqual(self.scan(), [f"{path}:2" for path in sorted(cases)])
 
-    def test_detects_bare_tsv_only_for_prefix_environment_defaults(self) -> None:
+    def test_detects_bare_identifier_only_for_prefix_environment_defaults(self) -> None:
         path = "config/settings.py"
         self.write(
             path,
-            'os.environ.get(name, "tsv")\n'
-            'os.environ.get("CLUB_PROJECT_PREFIX", "TSV")\n'
-            "os.environ.get( 'CLUB_DB_PREFIX', 'tsv')\n"
-            'os.environ.get("FORMAT", "tsv")\n',
+            'os.environ.get(name, "bfc")\n'
+            'os.environ.get("CLUB_PROJECT_PREFIX", "BFC")\n'
+            "os.environ.get( 'CLUB_DB_PREFIX', 'bfc')\n"
+            'os.environ.get("FORMAT", "bfc")\n',
         )
         self.git("add", "--", path)
 
-        self.assertEqual(find_club_references(self.root), [f"{path}:{n}" for n in (1, 2, 3)])
+        self.assertEqual(self.scan(), [f"{path}:{n}" for n in (1, 2, 3)])
 
     def test_detects_technical_prefixes_in_source_paths(self) -> None:
         cases = (
@@ -221,7 +243,7 @@ class ClubReferenceScannerTests(unittest.TestCase):
             self.write(path, "Generic content")
         self.git("add", "--", ".")
 
-        self.assertEqual(find_club_references(self.root), [f"{path} (path)" for path in cases])
+        self.assertEqual(self.scan(), [f"{path} (path)" for path in cases])
 
     def test_reads_tracked_extensionless_tools_but_not_untracked_files(self) -> None:
         content = f"#!/bin/sh\n{LEGACY_NAME}\n"
@@ -232,21 +254,20 @@ class ClubReferenceScannerTests(unittest.TestCase):
 
         read_bytes = Path.read_bytes
         with patch.object(Path, "read_bytes", autospec=True, side_effect=read_bytes) as read:
-            findings = find_club_references(self.root)
+            findings = self.scan()
         self.assertEqual(findings, ["tools/deploy preview:2"])
         read.assert_called_once_with(script)
 
-    def test_allows_formats_compatibility_and_only_dedicated_exceptions(self) -> None:
+    def test_allows_formats_and_only_dedicated_exceptions(self) -> None:
         self.write(
             "config/exports.py",
-            'TSV_MIME = "text/tab-separated-values"\nFILE = "export.tsv"\nFORMAT = "TSV"',
+            'BFC_MIME = "text/plain"\nFILE = "export.bfc"\nFORMAT = "BFC"',
         )
         self.write("tools/default-prefix.sh", "CLUB_DB_PREFIX=club\nCLUB_PROJECT_PREFIX=club")
         self.write("compose.preview.yml", "name: club-preview")
         self.write("config/settings.py", 'DB_NAME = "club_preview"')
         for path in (
             f"config/club/profiles/{LEGACY_UNDERSCORE_ID}.py",
-            "sandbox/demo_package.py",
             f"examples/{LEGACY_DASHED_ID}.yaml",
             f"docs/history/{LEGACY_DASHED_ID}.md",
             f"tests/test_{LEGACY_NAME.lower()}.py",
@@ -260,7 +281,7 @@ class ClubReferenceScannerTests(unittest.TestCase):
         self.git("add", "--", ".")
 
         self.assertEqual(
-            find_club_references(self.root),
+            self.scan(),
             [
                 "config/club/profiles_extra/default.py:1",
                 "sandbox/demo_package_extra.py:1",
@@ -281,7 +302,7 @@ class ClubReferenceScannerTests(unittest.TestCase):
             "tools/id_ed25519",
             "docker/private.pem",
             f"sandbox/{LEGACY_NAME.lower()}.png",
-            f"config/templates/{LEGACY_DASHED_ID}.tsv",
+            f"config/templates/{LEGACY_DASHED_ID}.csv",
         ):
             self.write(path, LEGACY_NAME)
         outside = self.write("outside/target.py", LEGACY_NAME)
@@ -295,7 +316,7 @@ class ClubReferenceScannerTests(unittest.TestCase):
 
         read_bytes = Path.read_bytes
         with patch.object(Path, "read_bytes", autospec=True, side_effect=read_bytes) as read:
-            self.assertEqual(find_club_references(self.root), ["config/settings.py:1"])
+            self.assertEqual(self.scan(), ["config/settings.py:1"])
         read.assert_called_once_with(source)
 
     def test_skips_binary_payloads_with_source_suffixes(self) -> None:
@@ -304,11 +325,11 @@ class ClubReferenceScannerTests(unittest.TestCase):
         self.write("config/text.py", LEGACY_NAME)
         self.git("add", "--", ".")
 
-        self.assertEqual(find_club_references(self.root), ["config/text.py:1"])
+        self.assertEqual(self.scan(), ["config/text.py:1"])
 
 
 class RepositoryClubReferenceTests(unittest.TestCase):
     def test_core_has_no_reference_club_names(self) -> None:
         root = Path(__file__).resolve().parents[1]
-        findings = find_club_references(root)
+        findings = find_club_references(root, reference_pattern(CLUB_IDENTIFIER, RESOURCE_PREFIX))
         self.assertFalse(findings, "Unexpected reference-club names:\n" + "\n".join(findings))

@@ -88,6 +88,8 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 - [x] **G16 · Generic infrastructure** – Replace reference-club infrastructure identifiers with `club` and `CLUB`. GC01, GC07.
   - 31.12.2026: User confirmed a clean break without legacy aliases. The extended scanner detected existing technical identifiers. Next: verify all four environments and disposable stacks without touching existing data.
   - After formatting two test files, `PYTHONUNBUFFERED=1 make check` passed including both application runs, upgrade and rollback. No persistent stack was migrated or deleted.
+  - GC01 follow-up: the scanner initially missed all four instruction and loader fixtures. Moved the reference data into a dedicated profile, switched tests to synthetic identifiers and checked command names against installed `project-*` files. Next: verify the staged source set.
+  - 31.12.2026: Staged `PYTHONUNBUFFERED=1 make check` passed with 129 repository tests and 914 application tests per run. Existing version 1 data and key are unchanged. Next: verify PR checks.
 - [x] **G17 · CI optimization** – Run full CI on pull requests and explicit dispatch only. CI01–CI03.
   - 31.12.2026: `tests.test_ci_gate` reported two failures and one error before the change. Keep PR-only `ci-gate` separate from `manual-check`, supersede older runs per PR and leave Pages independent. Next: verify metadata, gate and full suite.
   - Read-only GitHub rules inspection confirmed required PRs and `ci-gate` on `main`. Review identified the need to revalidate edited titles and base branches. Next: restore `edited` and verify the full suite.

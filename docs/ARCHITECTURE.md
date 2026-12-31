@@ -33,7 +33,9 @@ G16 and G17 are implemented. The user confirmed on 31.12.2026 that there is no p
 
 ### Synthetic reference package
 
-G10 provides `sandbox.demo_package.reference_package("1")`, a read-only snapshot identified by `tsv-aschach` and the exact version string `1`. Unknown versions raise `ValueError` rather than selecting another version. Publish changed examples under a new version and include only shipped features.
+G10 provides `sandbox.demo_package.reference_package("1")`, a read-only snapshot with a stable demo key and the exact version string `1`. Unknown versions raise `ValueError` rather than selecting another version. Publish changed examples under a new version and include only shipped features.
+
+`config/club/profiles/reference.py` holds the demo snapshot, name and prefix. The loader imports the profile only when a package is requested. The key stays stable for existing installations.
 
 The snapshot contains the reference club names, the [seven departments](RULES.md), eight single-role account descriptions using the [reserved addresses](DEVELOPMENT.md#local-synthetic-account) and four fictional T03 members. Only Volleyball is released to the board and assigned to the department account in this example. Member `001` has two concurrent affiliations, `002` exits the club, `003` rejoins after a gap and `004` changes departments without leaving the club. Accounts are separate from members. No passwords, registration domain, fee rules or legacy mappings are included.
 
