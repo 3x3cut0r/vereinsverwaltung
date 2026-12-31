@@ -2,7 +2,15 @@
 name = "club-management"
 version = "0.1.0"
 requires-python = ">=3.14,<3.15"
-dependencies = ["django==5.2.20", "psycopg[binary]==3.3.11", "gunicorn==27.0.1", "pillow==13.0.0"]
+dependencies = [
+    "django==5.2.20",
+    "psycopg[binary]==3.3.11",
+    "gunicorn==27.0.1",
+    "pillow==13.0.0",
+    "openpyxl==3.1.5",
+    "defusedxml==0.7.1",
+    "xlrd==2.0.2",
+]
 
 [dependency-groups]
 dev = [
@@ -30,3 +38,7 @@ python_version = "3.14"
 strict = true
 explicit_package_bases = true
 files = ["tools", "tests"]
+
+[[tool.mypy.overrides]]
+module = ["openpyxl.*", "defusedxml.*", "xlrd.*"]
+ignore_missing_imports = true

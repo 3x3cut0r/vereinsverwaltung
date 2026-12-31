@@ -49,7 +49,7 @@ T04 implements dated contract roles, independent payer links and mandate evidenc
 | T05 | Versioned tariffs, effective dates and justified exceptions | Compare tariff dates, birthdays and expiry of exceptions. Two departments do not create a second basic fee. Review unresolved amounts. | B01, B02, B03, B04, B05, B06 |
 | T05a | Second collection date, manual collection and optional non-SEPA collection | Compare April and July entrants with an entrant after the December batch; review blocked mandates before release. | B02, B09, P03 |
 | T05b | Confirmed voucher programme, credit and submission tracking | Apply a verified €40 voucher to a €70 fee; review duplicates, expiry and excess credit. | V01, V02 |
-| T06 | Upload permissions, import column mappings and confirmation | Deny unauthorised uploads. Preserve leading zeros and payer links; review ambiguous identifiers and reject partial imports. | I01, I02, I03, I04, I05, A03 |
+| T06 | Upload permissions, import column mappings and confirmation | Deny unauthorised uploads. Preserve leading zeros and payer references for review; review ambiguous identifiers and reject partial imports. | I01, I02, I03, I04, I05, A03 |
 | T06a | BLSV template, cutoff, sport mappings and download rights | Verify the annual workbook and required fields; resolve the Walking code discrepancy before release. | R01, R02, R05, R06, A02 |
 | T06b | Child transition switch, timing and payer rules | Compare an adult family child with a spouse and the age-65 tariff change; confirm timing and mandate scope before applying transitions. | F05, B07, B08, P04 |
 | T06c | Report date, anniversary levels and access scope | Compare birthdays at the reference date and anniversaries with membership gaps; restrict downloads to permitted records. | R03, R04, R07, R08, A02, A05 |
@@ -152,6 +152,21 @@ These names map existing tests, not execution results or complete acceptance.
 - **V01:** `app_tests/test_voucher_credit.py::test_v01_confirmed_credit_applies_after_fee_reduction`, `test_v01_unconfirmed_voucher_does_not_reduce_fee`, `test_v01_credit_amount_and_t05a_collection_target` and `test_v01_confirmed_credit_does_not_lift_deferral` address credit calculation and planning. `app_tests/test_voucher_views.py::test_v01_v02_fingerprints_are_program_scoped_and_codes_are_case_sensitive` covers duplicate codes per programme; `test_v01_past_acceptance_or_filing_limit_blocks_activation_registration_and_confirmation` covers expired limits.
 - **V01, V02 boundary:** `app_tests/test_voucher_credit.py::test_v01_reimbursement_outcome_does_not_change_member_credit` addresses reimbursement and rejection without changing the credit.
 - **V02:** `app_tests/test_voucher_views.py::test_v01_v02_manual_lifecycle_keeps_credit_and_sends_no_mail` maps manual submission, reimbursement and rejection without changing the credit. Its `assert_listed` helper explicitly checks the pending submission, pending reimbursement and rejected labels in the list, as well as list and detail entries. `test_v02_submission_date_must_be_between_confirmation_and_deadline_and_not_future` maps submission date boundaries.
+
+### T06 import test mapping
+
+These tests map parts of the acceptance cases, not execution results or production acceptance. Use synthetic input only; no private data access is implied.
+
+- **I01:** `app_tests/test_import_views.py::test_auto_mapping_preserves_ids_notes_and_review_hints` covers leading zeros, two departments, notes and a payer reference for review, without financial records.
+- **I02:** `test_invalid_batch_has_conflict_and_no_writes` and `test_confirmation_rejects_changed_inputs_or_session_then_accepts_exact_mapping` cover invalid rows, unknown references and changed inputs. `test_integrity_error_rolls_back_entire_import` injects a failure during bulk creation after an intermediate write and verifies that the entire import is rolled back.
+- **I03:** `test_exact_replay_preserves_membership_and_existing_fee_assignment` covers replay and an existing fee assignment.
+- **I04:** `test_invalid_batch_has_conflict_and_no_writes` covers missing and duplicate identifiers, unknown payers and names used instead of payer keys. Preview remains write-free.
+- **I05:** `test_auto_mapping_preserves_ids_notes_and_review_hints` preserves interruption text; `test_invalid_batch_has_conflict_and_no_writes` rejects reversed interruption dates. Candidate re-entry is not an automatically created membership period.
+- **A03:** `test_import_requires_role_allowed_method_and_csrf` covers importer access, unauthorized requests and CSRF without writes; it does not establish the entire A03 permission matrix.
+
+`app_tests/test_import_tables.py` covers CSV and XLSX parsing and limits. `app_tests/test_import_excel.py::test_xls_biff8_preserves_literal_text` covers a positive synthetic BIFF8 XLS example; `test_xls_biff8_rejects_formula_cells` covers formula rejection.
+
+`test_csv_accepts_content_of_exactly_one_mib` and `test_csv_accepts_exactly_100_columns` check the inclusive CSV parser limits. `test_import_request_accepts_exactly_two_mib` checks the separate HTTP request limit. Oversized files, requests and CSV headers are rejected. Equivalent exact file-size and column-count boundaries for XLS and XLSX remain untested.
 
 ### Acceptance matrix
 

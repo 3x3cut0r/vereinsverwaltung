@@ -563,3 +563,25 @@ class Voucher(models.Model):
                 name="club_voucher_outcomes_exclusive",
             ),
         ]
+
+
+class ImportRecord(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    source: models.CharField[str, str] = models.CharField(max_length=100)
+    uid: models.CharField[str, str] = models.CharField(max_length=100)
+    member: models.OneToOneField[Member, Member] = models.OneToOneField(
+        Member, on_delete=models.PROTECT
+    )
+    payer: models.ForeignKey[Person | None, Person | None] = models.ForeignKey(
+        Person, on_delete=models.PROTECT, related_name="+", null=True, blank=True
+    )
+    coverage: models.TextField[str, str] = models.TextField(blank=True)
+    cutover: models.DateField[date, date] = models.DateField()
+    fingerprint: models.CharField[str, str] = models.CharField(max_length=64)
+    created_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["source", "uid"], name="club_importrecord_source_uid"),
+        ]

@@ -56,6 +56,7 @@ def environment(request: HttpRequest) -> dict[str, object]:
             "accounts": allows(roles, "manage_accounts"),
             "profile_admin": "administrator" in roles and bool(branding),
             "members": can_view_members(roles),
+            "member_import": allows(roles, "upload_import"),
             "rosters": can_view(roles),
             "contracts": any(
                 role in roles for role in ("membership", "treasurer", "administrator")

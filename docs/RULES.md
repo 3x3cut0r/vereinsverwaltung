@@ -16,6 +16,10 @@ The implemented contract workflows are described in the [membership guide](MEMBE
 
 **T05a decision (30.12.2026, source: user confirmation):** Treasury plans a `second_date` per year at `/fees/collections/`; December 1 is a suggestion that requires explicit selection, never an implicit date. The annual date comes from the tariff. Other payment methods require explicit enablement for the year, default off and apply per contract year. At `/fees/collections/<assignment.pk>/`, a manual date replaces the scheduled date only for that contract year and may cross calendar years. Require confirmed coverage and transitions, a positive amount and a mandate valid on that date. Entries after the second date stay in a separate follow-up section even after a manual date is set. The planning workflow is implemented; calendar dates remain provisional and coverage and transition confirmations are not persisted. Management is not authorization; actual collection, transmission, release and IBAN handling are excluded.
 
+## T06 import decision
+
+**Decision (30.12.2026, source: user choices):** Use an importer-only neutral import at `/imports/`, with an explicit source, unique source/UID identity and cutover date. The [implemented workflow](MEMBERS.md#t06-import) defines formats, limits, mappings and session-bound reupload confirmation. Payer and coverage values are review-only and have no financial effect; interruption text is preserved and any re-entry is only a review candidate. Exact replays do nothing; changed records conflict. No payment data or uploaded file is stored. Implementation does not establish acceptance or authorize access to private data.
+
 ## Club policy boundaries (G13)
 
 **Scope confirmation (29.12.2026, source: user confirmation):** Separate general rules from club-specific decisions, examples, reporting codes and source-specific legacy mapping candidates. This section records the intended policy boundary, not an implementation claim.

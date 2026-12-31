@@ -64,6 +64,8 @@ The T05a migration `0010_collection_schedule` adds collection planning tables. I
 
 The T05b migration `0011_vouchers` adds voucher programme and voucher tables. Before applying or reversing it, verify the target and a recoverable backup, inspect its operations and rehearse migration and recovery on an isolated synthetic copy. Rollback discards voucher records; reapplying the migration does not restore them.
 
+For implemented T06, inspect `0012_import_records` before applying or reversing it. Verify the target and a recoverable backup, and rehearse migration and recovery on an isolated synthetic copy. Plan rollback around the loss of import records; reapplying a migration cannot restore discarded data. This guidance does not establish migration test results or production acceptance. Use synthetic input only for development and testing; see the [import guide](MEMBERS.md#t06-import).
+
 ### Local synthetic account
 
 Before G12, local startup could create the following legacy accounts with a shared synthetic password. Startup no longer creates them or prompts for a password. Never use a real password or put it in a command or file.
