@@ -1,0 +1,34 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "BLSV-Bestandserhebung" %}{% endblock %}
+{% block content %}
+  <h1>{% translate "BLSV-Bestandserhebung" %}</h1>
+  <p>{% translate "Die Excel-Datei ist für die manuelle Einreichung bestimmt. Es wird nichts an den BLSV übermittelt." %}</p>
+  <form method="get" action="{% url 'blsv_report' %}">
+    {{ form.as_p }}
+    <button type="submit">{% translate "Vorschau anzeigen" %}</button>
+  </form>
+
+  {% if cutoff %}
+    <section class="member-section" aria-labelledby="blsv-preview">
+      <h2 id="blsv-preview">{% blocktranslate with day=cutoff|date:'d.m.Y' %}Vorschau zum {{ day }}{% endblocktranslate %}</h2>
+      <p>{% blocktranslate %}Mitglieder: {{ members }}{% endblocktranslate %}<br>
+        {% blocktranslate %}Exportzeilen: {{ row_count }}{% endblocktranslate %}</p>
+      {% if walking %}
+        <p>{% translate "Walking: Der Verein hat für 2027 Turnen (34) bestätigt. Die BLSV-Referenz nennt Leichtathletik (17)." %}</p>
+      {% endif %}
+      {% if issues %}
+        <h3>{% translate "Download gesperrt" %}</h3>
+        <ul class="errorlist">
+          {% for issue in issues %}<li>{{ issue }}</li>{% endfor %}
+        </ul>
+      {% else %}
+        <form method="post" action="{% url 'blsv_report' %}">
+          {% csrf_token %}
+          <input type="hidden" name="cutoff" value="{{ cutoff|date:'Y-m-d' }}">
+          <button type="submit">{% translate "Excel herunterladen" %}</button>
+        </form>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}

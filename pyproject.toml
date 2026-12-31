@@ -10,6 +10,7 @@ dependencies = [
     "openpyxl==3.1.5",
     "defusedxml==0.7.1",
     "xlrd==2.0.2",
+    "xlwt==1.3.0",
 ]
 
 [dependency-groups]
@@ -40,5 +41,5 @@ explicit_package_bases = true
 files = ["tools", "tests"]
 
 [[tool.mypy.overrides]]
-module = ["openpyxl.*", "defusedxml.*", "xlrd.*"]
+module = ["openpyxl.*", "defusedxml.*", "xlrd.*", "xlwt.*"]
 ignore_missing_imports = true

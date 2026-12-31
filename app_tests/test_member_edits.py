@@ -99,6 +99,12 @@ def test_admission_allocates_numbers_and_preserves_imported_member(
         assert response.status_code == 302
         admitted = Member.objects.get(number=number)
         assert (admitted.person.first_name, admitted.person.last_name) == ("Mara", last_name)
+        assert (admitted.person.title, admitted.person.name_suffix, admitted.person.gender) == (
+            "",
+            "",
+            "",
+        )
+        assert admitted.person.birth_date is None
         assert admitted.revision == 1
         period = Membership.objects.get(member=admitted)
         assert (period.start, period.notice, period.end) == (date(2025, 2, 1), None, None)
@@ -112,6 +118,60 @@ def test_admission_allocates_numbers_and_preserves_imported_member(
     assert (member.person.first_name, member.person.last_name) == ("Alex", "Muster")
     assert list(Membership.objects.filter(member=member).order_by("pk").values()) == before[4]
     assert list(Affiliation.objects.order_by("pk").values()) == before[5]
+
+
+def test_optional_person_details_can_be_entered_prefilled_and_cleared(client: Client) -> None:
+    sign_in(client, "membership")
+    details = {
+        "title": "Dr.",
+        "name_suffix": "jun.",
+        "gender": "d",
+        "birth_date": "2000-02-29",
+    }
+    admission_form = client.get(NEW).context["form"]
+    for field in details:
+        assert not admission_form.fields[field].required
+    assert {value for value, _ in admission_form.fields["gender"].choices} == {"", "m", "w", "d"}
+
+    assert client.post(NEW, {**ADMISSION, **details}).status_code == 302
+    member = Member.objects.get()
+    edit = f"/members/{member.pk}/edit/"
+    invalid = client.post(edit, {**ADMISSION, **details, "revision": 0, "gender": "w"})
+    assert invalid.status_code == 409
+
+    form = client.get(edit).context["form"]
+    for field, value in {**details, "birth_date": date(2000, 2, 29)}.items():
+        assert form.initial[field] == value
+    assert 'value="2000-02-29"' in str(form["birth_date"])
+
+    cleared = client.post(edit, {**ADMISSION, **dict.fromkeys(details, ""), "revision": 1})
+    assert cleared.status_code == 302
+    member.refresh_from_db()
+    assert (member.person.title, member.person.name_suffix, member.person.gender) == ("", "", "")
+    assert member.person.birth_date is None
+
+
+@pytest.mark.parametrize(("field", "value"), [("gender", "x"), ("birth_date", "2025-02-30")])
+def test_edit_rejects_invalid_person_details_without_saving(
+    client: Client, member: Member, field: str, value: str
+) -> None:
+    sign_in(client, "membership")
+    before = member_state()
+    response = client.post(
+        f"/members/{member.pk}/edit/", {**ADMISSION, "revision": member.revision, field: value}
+    )
+    assert response.status_code == 200
+    assert field in response.context["form"].errors
+    assert member_state() == before
+
+
+def test_department_blsv_code_is_explicit_text() -> None:
+    department = Department.objects.create(name="Walking")
+    assert department.blsv_code == ""
+    department.blsv_code = "017"
+    department.save(update_fields=["blsv_code"])
+    department.refresh_from_db()
+    assert department.blsv_code == "017"
 
 
 def test_edit_preserves_number_history_and_hidden_note_and_rejects_stale_revision(

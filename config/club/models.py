@@ -20,6 +20,7 @@ class AccountRevision(models.Model):
 class Department(models.Model):
     id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
     name: models.CharField[str, str] = models.CharField(max_length=100, unique=True)
+    blsv_code: models.TextField[str, str] = models.TextField(blank=True)
     heads: models.ManyToManyField[User, models.Model] = models.ManyToManyField(
         User, related_name="headed_departments", blank=True
     )
@@ -40,9 +41,18 @@ class RosterPerson(models.Model):
 
 
 class Person(models.Model):
+    class Gender(models.TextChoices):
+        MALE = "m", _("Männlich")
+        FEMALE = "w", _("Weiblich")
+        DIVERSE = "d", _("Divers")
+
     id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
     first_name: models.CharField[str, str] = models.CharField(max_length=100)
     last_name: models.CharField[str, str] = models.CharField(max_length=100)
+    title: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
+    name_suffix: models.CharField[str, str] = models.CharField(max_length=100, blank=True)
+    gender: models.CharField[str, str] = models.CharField(max_length=1, choices=Gender, blank=True)
+    birth_date: models.DateField[date | None, date | None] = models.DateField(null=True, blank=True)
 
 
 class Member(models.Model):

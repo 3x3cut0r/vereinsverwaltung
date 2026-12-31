@@ -151,7 +151,7 @@ Source: club representative, 21.12.2026. Automate routine cases; show only excep
 
 Produce a real Excel workbook (`.xlsx` or `.xls` according to the confirmed annual specification), **never CSV**, for manual submission. The [BLSV annual return page](https://www.blsv.de/startseite/verein/vereinsverwaltung/blsv-bestandserhebung/) lists the 1–31 January filing window via verein360 and changes for 2027. That window does not establish a membership cutoff or workbook layout. Excel is a reference-club requirement; verify the accepted format against the reporting year's blank template.
 
-The header-only sample `examples/blsv-export.csv` has seven columns: `Titel;Name;Vorname;Namenszusatz;Geschlecht;Geburtsdatum;Spartennummer`. This is a layout reference, **not** the output format. The [2027 guide, pp. 4, 7, 15–16](https://www.blsv.de/wp-content/uploads/2026/11/Leitfaden-zur-Bestandserhebung-2027.pdf) calls the last field `Spartenkennzeichen`. Title and name suffix are optional; surname, given name, gender (`m/w/d`), date of birth (`TT.MM.JJJJ`) and sport code are required.
+The header-only sample `examples/blsv-export.csv` has seven columns: `Titel;Name;Vorname;Namenszusatz;Geschlecht;Geburtsdatum;Spartennummer`. The club representative confirmed on 31.12.2026 that the empty `examples/blsv-export.xls` sheet `blsv-export` has the same seven headers. These are layout references, **not** a substitute for checking other reporting years. The [2027 guide, pp. 4, 7, 15–16](https://www.blsv.de/wp-content/uploads/2026/11/Leitfaden-zur-Bestandserhebung-2027.pdf) calls the last field `Spartenkennzeichen`. Title and name suffix are optional; surname, given name, gender (`m/w/d`), date of birth (`TT.MM.JJJJ`) and sport code are required.
 
 Sources: the reference club's `Fachverbandszuordnung` screenshot and the club representative's confirmation for Walking (21.12.2026), compared with the [BLSV sport assignment list, December 2024](https://www.blsv.de/wp-content/uploads/2024/12/Zuordnungsliste-Sportfachverbaende_2024_12.pdf). The screenshot confirms seven import codes; the club's sports map onto these departments as follows.
 
@@ -163,12 +163,18 @@ Sources: the reference club's `Fachverbandszuordnung` screenshot and the club re
 | Gymnastik | Turnen | 34 | Turnen 34 (3) |
 | Mountainbike | Radsport | 20 | Radsport 20 (5) |
 | Kickboxen | Kickboxen (BAKU) | 55 | Kickboxen (BAKU) 55 (4) |
-| Walking | Turnen | 34 | Leichtathletik 17 (8); review discrepancy |
+| Walking | Turnen | 34 | Leichtathletik 17 (8); club confirmed 34 for 2027 |
 | Explicit other assignment | Sonstiges | 99 | Exceptional use only (FAQ p. 5) |
 
-Per the [2027 FAQ, p. 5](https://www.blsv.de/wp-content/uploads/2026/11/FAQ_Bestandserhebung_2027.pdf), clubs can override the default federation number. Store the `Kürzel für den Basisimport` as text separately from the federation number. Reuse verified mappings. Walking currently uses Turnen (34) by the reference club's practice, not a separate entry in the screenshot. Flag the difference for annual review before release, never silently remap it to 17. Do not confuse Walking with Nordic Walking (Ski, 30, p. 5).
+Per the [2027 FAQ, p. 5](https://www.blsv.de/wp-content/uploads/2026/11/FAQ_Bestandserhebung_2027.pdf), clubs can override the default federation number. Store the `Kürzel für den Basisimport` as text separately from the federation number. Reuse verified mappings. On 31.12.2026 the club representative confirmed Walking as Turnen (34), not 17, for 2027. Other years are unverified; review the mapping before release and never silently remap it to 17. Do not confuse Walking with Nordic Walking (Ski, 30, p. 5).
 
-Include active and passive members and all applicable sports. Do not default missing mappings to `99` or infer sports from the fee. Confirm the cutoff, workbook headers and representation of multiple sports against the current basis import before release. Preview counts and issues, restrict downloads and omit unrelated data. No automatic upload.
+Prüfe zuerst, ob die Zuordnungen des Referenzvereins für deine Installation gelten. Führe dann
+`python manage.py confirm_blsv_2027 --reference` aus. Die Pflichtoption bestätigt, dass leere Codes
+bei bestehenden Abteilungen mit exakt übereinstimmenden Namen ergänzt werden. Fehlende Abteilungen
+werden nicht angelegt, bereits passende Codes bleiben unverändert. Hat eine passende Abteilung
+einen abweichenden, nicht leeren Code, bricht der Befehl ab, ohne Änderungen zu speichern.
+
+The club representative confirmed on 31.12.2026 a default cutoff of 31 January and one row per member and distinct sport code. Include active and passive members and all applicable sports; a shared code appears only once per member. Do not default missing mappings to `99` or infer sports from the fee. Other reporting years remain unverified: check their template and mappings before release. The exporter at `/reports/blsv/` provides a preview and manual download only. Preview counts and issues, restrict downloads and omit unrelated data. No automatic upload or submission.
 
 ### Date-based lists (R03–R04, R07–R08)
 
@@ -188,7 +194,7 @@ Club decision, 22.12.2026: keep Django and PostgreSQL on the club VPS. The produ
 
 ## Offene Entscheidungen vor betroffenen Läufen
 
-The following decisions remain open for the affected club, records and periods. Before releasing a BLSV return, also confirm the reporting-year template, cutoff, multiple-sport representation and unresolved assignments.
+The following decisions remain open for the affected club, records and periods. Before releasing a BLSV return, verify the reporting-year template and unresolved assignments; the Walking confirmation above applies to 2027 only.
 
 1. Confirm invoice requirements, billing contacts, correction handling and the mail service before enabling automatic delivery. Confirm club VPS capacity, separate test hosting, protected DEV address, production access policy and responsible operators before provisioning.
 2. How are mid-year family additions, birthday-mode adjustments and subsequent-year catch-up charges calculated? Confirm the treatment of leap-day birthdays and exceptional tariffs before applying affected changes.
