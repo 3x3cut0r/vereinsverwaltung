@@ -78,6 +78,14 @@ class PipelineTests(unittest.TestCase):
         probe = "from app_tests.installations import check_installations; check_installations()"
         self.assertIn(f"manage shell -c '{probe}'", script.splitlines())
 
+    def test_disposable_smoke_uses_neutral_project_and_cross_stack_guard(self) -> None:
+        script = Path("tools/test_local_stack.sh").read_text(encoding="utf-8")
+        self.assertIn('PROJECT="club-smoke-$$-$RANDOM"', script.splitlines())
+        self.assertEqual(
+            script.count('re.fullmatch(r"club-smoke-[0-9]+-[0-9]+", settings.PROJECT)'), 2
+        )
+        self.assertIn("-e CLUB_PROJECT=club-prod web python manage.py seed_local --reset", script)
+
     def test_failed_migration_or_check_still_removes_only_the_disposable_stack(self) -> None:
         for variant in ("dev", "ci"):
             project = Project(variant, {})

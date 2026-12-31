@@ -20,8 +20,9 @@ from config.club.models import (
 )
 from sandbox.demo_package import reference_package
 
+LOCAL_DB = "club_local"
 MUSIC_DB = "test_music_local"
-DEMO_DB = "test_tsv_local"
+DEMO_DB = "test_club_local"
 MUSIC_NAME = "Musikverein Morgenklang"
 MUSIC_ADMIN = "music-admin@example.invalid"
 PACKAGE = reference_package("1")
@@ -35,7 +36,7 @@ def require(condition: object, message: str) -> None:
 def verify_database(expected: str) -> None:
     with connection.cursor() as cursor:
         cursor.execute("SELECT current_database(), current_user, inet_server_addr() IS NULL")
-        require(cursor.fetchone() == (expected, "tsv_local", True), "Unexpected database target")
+        require(cursor.fetchone() == (expected, LOCAL_DB, True), "Unexpected database target")
 
 
 def create_database(name: str) -> None:
@@ -112,12 +113,12 @@ def reject_foreign_session(source: Client) -> None:
 def check_installations() -> None:
     require(
         settings.ENVIRONMENT == "local"
-        and re.fullmatch(r"tsv-smoke-[0-9]+-[0-9]+", settings.PROJECT)
+        and re.fullmatch(r"club-smoke-[0-9]+-[0-9]+", settings.PROJECT)
         and settings.EMAIL_BACKEND == "django.core.mail.backends.locmem.EmailBackend"
-        and connection.settings_dict["NAME"] == "tsv_local",
+        and connection.settings_dict["NAME"] == LOCAL_DB,
         "Two-installation probe requires the disposable local stack",
     )
-    verify_database("tsv_local")
+    verify_database(LOCAL_DB)
     mail.get_connection()
     create_database(MUSIC_DB)
     music = configure(demo=False)

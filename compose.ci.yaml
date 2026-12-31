@@ -1,14 +1,16 @@
+name: club-ci
+
 services:
   preflight:
     environment: &ci
-      TSV_ENVIRONMENT: ci
-      TSV_CI_STACK: "1"
+      CLUB_ENVIRONMENT: ci
+      CLUB_CI_STACK: "1"
   db:
     configs:
       - source: bootstrap
         target: /docker-entrypoint-initdb.d/init.sql
     environment:
-      POSTGRES_DB: tsv_ci
+      POSTGRES_DB: club_ci
   web:
     build:
       target: local
@@ -24,8 +26,8 @@ configs:
   access:
     content: |
       local all postgres peer
-      local all tsv_ci trust
+      local all club_ci trust
   bootstrap:
     content: |
-      CREATE ROLE tsv_ci LOGIN CREATEDB;
-      ALTER DATABASE tsv_ci OWNER TO tsv_ci;
+      CREATE ROLE club_ci LOGIN CREATEDB;
+      ALTER DATABASE club_ci OWNER TO club_ci;

@@ -29,19 +29,19 @@ def deployment_host(name: str) -> str:
     return host
 
 
-ENVIRONMENT = os.environ.get("TSV_ENVIRONMENT", "")
+ENVIRONMENT = os.environ.get("CLUB_ENVIRONMENT", "")
 REMOTE = ENVIRONMENT in {"dev", "prod"}
-PROJECT_PREFIX = deployment_prefix("CLUB_PROJECT_PREFIX") if REMOTE else "tsv"
-DB_PREFIX = deployment_prefix("CLUB_DB_PREFIX") if REMOTE else "tsv"
+PROJECT_PREFIX = deployment_prefix("CLUB_PROJECT_PREFIX") if REMOTE else "club"
+DB_PREFIX = deployment_prefix("CLUB_DB_PREFIX") if REMOTE else "club"
 PROJECTS = {
-    "local": r"tsv-local|tsv-smoke-[0-9]+-[0-9]+",
-    "ci": r"tsv-ci-[0-9]+-[0-9]+",
+    "local": r"club-local|club-smoke-[0-9]+-[0-9]+",
+    "ci": r"club-ci-[0-9]+-[0-9]+",
     "dev": f"{PROJECT_PREFIX}-dev",
     "prod": f"{PROJECT_PREFIX}-prod",
 }
-PROJECT = os.environ.get("TSV_PROJECT", "tsv-local" if ENVIRONMENT == "local" else "")
+PROJECT = os.environ.get("CLUB_PROJECT", "club-local" if ENVIRONMENT == "local" else "")
 if ENVIRONMENT not in PROJECTS or not re.fullmatch(
-    rf"{PROJECTS[ENVIRONMENT]}|tsv-check-{ENVIRONMENT}-[0-9]+", PROJECT
+    rf"{PROJECTS[ENVIRONMENT]}|club-check-{ENVIRONMENT}-[0-9]+", PROJECT
 ):
     raise ImproperlyConfigured("Environment and Compose project do not match.")
 
@@ -51,7 +51,7 @@ if ENVIRONMENT == "dev" and not re.fullmatch(DEV_REVISION_PATTERN, DEV_REVISION)
     raise ImproperlyConfigured("DEV_REVISION must be a full lowercase Git commit ID.")
 
 # Compose merges environment maps, so a second override leaves both markers behind.
-if any(f"TSV_{name.upper()}_STACK" in os.environ for name in PROJECTS if name != ENVIRONMENT):
+if any(f"CLUB_{name.upper()}_STACK" in os.environ for name in PROJECTS if name != ENVIRONMENT):
     raise ImproperlyConfigured("Use exactly one environment override.")
 
 if any(
@@ -60,8 +60,8 @@ if any(
 ) or os.environ.get("DEBUG", "0").lower() not in {"0", "false"}:
     raise ImproperlyConfigured("Unsafe database, mail or debug override.")
 
-SOCKET_DIR = os.environ.get("TSV_DB_SOCKET", "/var/run/postgresql")
-if ENVIRONMENT != "local" and "TSV_DB_SOCKET" in os.environ:
+SOCKET_DIR = os.environ.get("CLUB_DB_SOCKET", "/var/run/postgresql")
+if ENVIRONMENT != "local" and "CLUB_DB_SOCKET" in os.environ:
     raise ImproperlyConfigured("Socket overrides are local only.")
 if not Path(SOCKET_DIR).is_absolute() or "," in SOCKET_DIR:
     raise ImproperlyConfigured("The local database requires a Unix socket directory.")
@@ -93,8 +93,8 @@ if REMOTE:
 ALLOWED_HOSTS = [HOST] if REMOTE else ["localhost", "127.0.0.1", "[::1]"]
 CSRF_TRUSTED_ORIGINS = [f"https://{HOST}"] if REMOTE else []
 CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE = SECURE_SSL_REDIRECT = REMOTE
-CSRF_COOKIE_NAME = f"tsv_{ENVIRONMENT}_csrf"
-SESSION_COOKIE_NAME = f"tsv_{ENVIRONMENT}_session"
+CSRF_COOKIE_NAME = f"club_{ENVIRONMENT}_csrf"
+SESSION_COOKIE_NAME = f"club_{ENVIRONMENT}_session"
 MEDIA_ROOT = f"/app/files/{ENVIRONMENT}"
 ROOT_URLCONF = "config.urls"
 INSTALLED_APPS = [

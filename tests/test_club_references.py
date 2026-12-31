@@ -38,8 +38,19 @@ SOURCE_SUFFIXES = {
 PRIVATE_NAME_PARTS = {"env", "envrc", "secret", "secrets", "credential", "credentials"}
 PRIVATE_TOOL_NAMES = {"id_dsa", "id_ecdsa", "id_ecdsa_sk", "id_ed25519", "id_ed25519_sk", "id_rsa"}
 COMPOSE_FILE = re.compile(r"(?:docker-)?compose(?:[.-].+)?\.ya?ml", re.IGNORECASE)
+# TSV_MIME names the tabular format, not a club resource.
+CLUB_REFERENCE = re.compile(
+    r"aschach|(?<![a-z0-9])tsv(?:-|_(?!mime\b))"
+    r"|(?:\b(?:club_)?(?:project|db)_prefix\s*[:=]"
+    r"|\bos\.environ\.get\(\s*(?:name|['\"]club_(?:project|db)_prefix['\"])\s*,)\s*['\"]?tsv\b",
+    re.IGNORECASE,
+)
 PROFILE_TREE = Path("config/club/profiles")
 DEMO_PACKAGE = Path("sandbox/demo_package.py")
+
+LEGACY_NAME = "Aschach"
+LEGACY_DASHED_ID = "tsv-preview"
+LEGACY_UNDERSCORE_ID = "tsv_preview"
 
 
 def git_environment() -> dict[str, str]:
@@ -84,8 +95,7 @@ def source_paths(root: Path) -> Iterator[Path]:
 
 
 def has_club_reference(text: str) -> bool:
-    # The club name is distinctive; TSV alone also denotes a format or a legacy prefix.
-    return "aschach" in text.casefold()
+    return CLUB_REFERENCE.search(text) is not None
 
 
 def find_club_references(root: Path) -> list[str]:
@@ -123,7 +133,7 @@ class ClubReferenceScannerTests(unittest.TestCase):
     def test_isolates_fixture_index(self) -> None:
         other_index = self.root / "other-index"
         with patch.dict(os.environ, GIT_INDEX_FILE=str(other_index)):
-            self.write("config/settings.py", "Aschach")
+            self.write("config/settings.py", LEGACY_NAME)
             self.git("add", "config/settings.py")
             self.assertFalse(other_index.exists())
             self.assertEqual(find_club_references(self.root), ["config/settings.py:1"])
@@ -134,20 +144,22 @@ class ClubReferenceScannerTests(unittest.TestCase):
         path.write_text(content, encoding="utf-8")
         return path
 
-    def test_detects_mixed_case_references_without_source_text(self) -> None:
+    def test_detects_mixed_case_references_in_source_contents(self) -> None:
+        mixed_name = "AsChAcH"
+        lower_name = LEGACY_NAME.lower()
         cases = {
-            "config/templates/base.html": "TSV AsChAcH 1946 e. V.",
-            "config/settings.py": 'HOST = "https://portal.tSv-AsChAcH.example"',
-            "config/club/apps.py": "class TsvAschachConfig: ...",
-            "sandbox/management/commands/load.py": 'SLUG = "tsv_aschach"',
-            "tools/deploy.sh": "ASCHACH_HOME=/opt/club",
-            "docker/local/init.sql": "CREATE DATABASE aschach_app;",
-            "Makefile": "start: aschach-start",
-            "Dockerfile": "LABEL org.example.club=Aschach",
-            "compose.preview.yml": "name: preview-aschach",
-            ".github/workflows/ci.yml": "name: Aschach CI",
-            ".pre-commit-config.yaml": "id: check-aschach",
-            "pyproject.toml": 'name = "aschach-app"',
+            "config/templates/base.html": f"TSV {mixed_name}",
+            "config/settings.py": f'HOST = "https://portal.{mixed_name}.example"',
+            "config/club/apps.py": f"class Legacy{LEGACY_NAME}Config: ...",
+            "sandbox/management/commands/load.py": f'SLUG = "{lower_name}_preview"',
+            "tools/deploy.sh": f"{LEGACY_NAME.upper()}_HOME=/opt/club",
+            "docker/local/init.sql": f"CREATE DATABASE {lower_name}_app;",
+            "Makefile": f"start: {lower_name}-start",
+            "Dockerfile": f"LABEL org.example.club={LEGACY_NAME}",
+            "compose.preview.yml": f"name: preview-{lower_name}",
+            ".github/workflows/ci.yml": f"name: {LEGACY_NAME} CI",
+            ".pre-commit-config.yaml": f"id: check-{lower_name}",
+            "pyproject.toml": f'name = "{lower_name}-app"',
         }
         for path, content in cases.items():
             self.write(path, f"\n{content}\n")
@@ -156,20 +168,67 @@ class ClubReferenceScannerTests(unittest.TestCase):
         self.assertEqual(find_club_references(self.root), [f"{path}:2" for path in sorted(cases)])
 
     def test_detects_references_in_source_paths(self) -> None:
-        self.write("config/templates/TsV-AsChAcH.html", "Generic template")
-        self.write("tools/AschachDeploy/run.sh", "exit 0")
+        template = f"config/templates/{LEGACY_NAME.upper()}.html"
+        script = f"tools/{LEGACY_NAME}Deploy/run.sh"
+        self.write(template, "Generic template")
+        self.write(script, "exit 0")
         self.git("add", "--", ".")
 
         self.assertEqual(
             find_club_references(self.root),
-            ["config/templates/TsV-AsChAcH.html (path)", "tools/AschachDeploy/run.sh (path)"],
+            [f"{template} (path)", f"{script} (path)"],
         )
 
+    def test_detects_technical_prefixes_without_club_name(self) -> None:
+        cases = {
+            "config/settings.py": f'DB_NAME = "{LEGACY_UNDERSCORE_ID}"',
+            "tools/compat.sh": "CLUB_DB_PREFIX=tsv",
+            "config/defaults.py": 'prefix = os.environ.get(name, "tsv")',
+            "compose.dev.yml": 'CLUB_PROJECT_PREFIX: "TSV"',
+            "docker/local/init.sql": f"CREATE DATABASE {LEGACY_UNDERSCORE_ID.upper()};",
+            "compose.preview.yml": f"name: {LEGACY_DASHED_ID}",
+            "tools/preview.sh": f'HOST="{LEGACY_DASHED_ID.upper()}.example"',
+            "config/exports.py": 'TSV_MIME = "text/tab-separated-values"; NAME = "TsV-"',
+            "config/preview.py": 'TSV_MIME_PREVIEW = "text/tab-separated-values"',
+        }
+        for path, content in cases.items():
+            self.write(path, f"\n{content}\n")
+        self.git("add", "--", ".")
+
+        self.assertEqual(find_club_references(self.root), [f"{path}:2" for path in sorted(cases)])
+
+    def test_detects_bare_tsv_only_for_prefix_environment_defaults(self) -> None:
+        path = "config/settings.py"
+        self.write(
+            path,
+            'os.environ.get(name, "tsv")\n'
+            'os.environ.get("CLUB_PROJECT_PREFIX", "TSV")\n'
+            "os.environ.get( 'CLUB_DB_PREFIX', 'tsv')\n"
+            'os.environ.get("FORMAT", "tsv")\n',
+        )
+        self.git("add", "--", path)
+
+        self.assertEqual(find_club_references(self.root), [f"{path}:{n}" for n in (1, 2, 3)])
+
+    def test_detects_technical_prefixes_in_source_paths(self) -> None:
+        cases = (
+            f"config/templates/{LEGACY_DASHED_ID}.html",
+            f"docker/{LEGACY_DASHED_ID.upper()}/init.sql",
+            f"sandbox/{LEGACY_UNDERSCORE_ID}.py",
+            f"tools/{LEGACY_UNDERSCORE_ID.upper()}/run.sh",
+        )
+        for path in cases:
+            self.write(path, "Generic content")
+        self.git("add", "--", ".")
+
+        self.assertEqual(find_club_references(self.root), [f"{path} (path)" for path in cases])
+
     def test_reads_tracked_extensionless_tools_but_not_untracked_files(self) -> None:
-        script = self.write("tools/deploy preview", "#!/bin/sh\nAschach\n")
+        content = f"#!/bin/sh\n{LEGACY_NAME}\n"
+        script = self.write("tools/deploy preview", content)
         self.git("add", "-f", "--", "tools/deploy preview")
-        self.write("tools/local-preview", "#!/bin/sh\nAschach\n")
-        self.write("config/local_settings.py", "Aschach")
+        self.write("tools/local-preview", content)
+        self.write("config/local_settings.py", LEGACY_NAME)
 
         read_bytes = Path.read_bytes
         with patch.object(Path, "read_bytes", autospec=True, side_effect=read_bytes) as read:
@@ -179,24 +238,25 @@ class ClubReferenceScannerTests(unittest.TestCase):
 
     def test_allows_formats_compatibility_and_only_dedicated_exceptions(self) -> None:
         self.write(
-            "config/exports.py", 'TSV_MIME = "text/tab-separated-values"\nFILE = "export.tsv"'
+            "config/exports.py",
+            'TSV_MIME = "text/tab-separated-values"\nFILE = "export.tsv"\nFORMAT = "TSV"',
         )
-        self.write(
-            "tools/compat.sh", 'CLUB_DB_PREFIX=tsv\nCLUB_PROJECT_PREFIX=tsv\nname="tsv-local"'
-        )
+        self.write("tools/default-prefix.sh", "CLUB_DB_PREFIX=club\nCLUB_PROJECT_PREFIX=club")
+        self.write("compose.preview.yml", "name: club-preview")
+        self.write("config/settings.py", 'DB_NAME = "club_preview"')
         for path in (
-            "config/club/profiles/tsv_aschach.py",
+            f"config/club/profiles/{LEGACY_UNDERSCORE_ID}.py",
             "sandbox/demo_package.py",
-            "examples/aschach.yaml",
-            "docs/history/aschach.md",
-            "tests/test_aschach.py",
-            "app_tests/test_aschach.py",
+            f"examples/{LEGACY_DASHED_ID}.yaml",
+            f"docs/history/{LEGACY_DASHED_ID}.md",
+            f"tests/test_{LEGACY_NAME.lower()}.py",
+            f"app_tests/test_{LEGACY_NAME.lower()}.py",
         ):
-            self.write(path, "TSV Aschach")
-        self.write("sandbox/management/demo_package.py", "TSV Aschach")
-        self.write("sandbox/demo_package_extra.py", "TSV Aschach")
-        self.write("config/club/profiles_extra/default.py", "TSV Aschach")
-        self.write("tools/defaults.sh", "CLUB_PROJECT_PREFIX=tsv-aschach")
+            self.write(path, LEGACY_NAME)
+        self.write("sandbox/management/demo_package.py", LEGACY_NAME)
+        self.write("sandbox/demo_package_extra.py", LEGACY_NAME)
+        self.write("config/club/profiles_extra/default.py", LEGACY_NAME)
+        self.write("tools/defaults.sh", f"CLUB_PROJECT_PREFIX={LEGACY_DASHED_ID}")
         self.git("add", "--", ".")
 
         self.assertEqual(
@@ -210,24 +270,24 @@ class ClubReferenceScannerTests(unittest.TestCase):
         )
 
     def test_does_not_open_secrets_symlinks_or_non_source_paths(self) -> None:
-        source = self.write("config/settings.py", "Aschach")
+        source = self.write("config/settings.py", LEGACY_NAME)
         for path in (
             ".env",
             "config/.env",
-            "config/.env.production.py",
+            f"config/.env.{LEGACY_DASHED_ID.upper()}.py",
             "config/settings.env.json",
             "config/secrets/values.yaml",
-            "tools/service-credentials.json",
+            f"tools/{LEGACY_UNDERSCORE_ID}-credentials.json",
             "tools/id_ed25519",
             "docker/private.pem",
-            "sandbox/aschach.png",
-            "config/templates/aschach.tsv",
+            f"sandbox/{LEGACY_NAME.lower()}.png",
+            f"config/templates/{LEGACY_DASHED_ID}.tsv",
         ):
-            self.write(path, "Aschach")
-        outside = self.write("outside/target.py", "Aschach")
+            self.write(path, LEGACY_NAME)
+        outside = self.write("outside/target.py", LEGACY_NAME)
         (self.root / "config/link.py").symlink_to(outside)
         (self.root / "compose.local.yml").symlink_to(outside)
-        replaced = self.write("config/linked/target.py", "Aschach")
+        replaced = self.write("config/linked/target.py", LEGACY_NAME)
         self.git("add", "-f", "--", ".")
         replaced.unlink()
         replaced.parent.rmdir()
@@ -239,9 +299,9 @@ class ClubReferenceScannerTests(unittest.TestCase):
         read.assert_called_once_with(source)
 
     def test_skips_binary_payloads_with_source_suffixes(self) -> None:
-        self.write("config/invalid.py", "").write_bytes(b"Aschach\xff")
-        self.write("config/binary.py", "Aschach\x00")
-        self.write("config/text.py", "Aschach")
+        self.write("config/invalid.py", "").write_bytes(LEGACY_NAME.encode() + b"\xff")
+        self.write("config/binary.py", f"{LEGACY_NAME}\x00")
+        self.write("config/text.py", LEGACY_NAME)
         self.git("add", "--", ".")
 
         self.assertEqual(find_club_references(self.root), ["config/text.py:1"])

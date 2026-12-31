@@ -13,6 +13,7 @@ from django.core.management.base import CommandError
 from django.db import connection
 from django.test import Client, override_settings
 
+from sandbox.demo_package import reference_package
 from sandbox.models import Sample
 
 
@@ -20,7 +21,7 @@ from sandbox.models import Sample
 def sandbox_environment() -> str:
     environment: str = settings.ENVIRONMENT
     assert environment in {"local", "ci"}
-    assert connection.settings_dict["NAME"] == f"test_tsv_{environment}"
+    assert connection.settings_dict["NAME"] == f"test_club_{environment}"
     return environment
 
 
@@ -50,7 +51,7 @@ def test_sandbox_start_page(client: Client, sandbox_environment: str) -> None:
     response = client.get("/samples/")
     assert response.status_code == 200
     assert b"DEV" in response.content
-    assert b"TSV Aschach" not in response.content
+    assert reference_package("1").short_name.encode() not in response.content
     assert Sample.objects.count() == 3
     for row in Sample.objects.all():
         assert row.label.encode() in response.content
@@ -103,13 +104,13 @@ def test_untrusted_host_is_rejected(client: Client) -> None:
 @pytest.mark.parametrize(
     ("name", "value"),
     [
-        ("TSV_ENVIRONMENT", "production"),
-        ("TSV_DB_SOCKET", "remote.invalid"),
+        ("CLUB_ENVIRONMENT", "production"),
+        ("CLUB_DB_SOCKET", "remote.invalid"),
         ("PGHOSTADDR", "192.0.2.1"),
         ("PGSERVICE", "external"),
     ],
 )
 def test_reject_unsafe_settings(name: str, value: str) -> None:
-    environment = {"TSV_ENVIRONMENT": "local", "TSV_PROJECT": "tsv-local", name: value}
+    environment = {"CLUB_ENVIRONMENT": "local", "CLUB_PROJECT": "club-local", name: value}
     with patch.dict(os.environ, environment, clear=True), pytest.raises(ImproperlyConfigured):
         runpy.run_path("config/settings.py")

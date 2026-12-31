@@ -16,8 +16,8 @@ if [[ $ENDPOINT != unix:///* ]]; then
     exit 1
 fi
 
-PROJECT=tsv-local
-if [[ ${1:-} =~ ^tsv-smoke-[0-9]+-[0-9]+$ ]]; then
+PROJECT=club-local
+if [[ ${1:-} =~ ^club-smoke-[0-9]+-[0-9]+$ ]]; then
     PROJECT=$1
     shift
 fi

@@ -9,7 +9,6 @@ from unittest.mock import Mock, call, patch
 from tools.test_environments import (
     DIVERGE_UPGRADE,
     HOST_INPUTS,
-    LEGACY_PREFIXES,
     OWNER_LABEL,
     PERSISTENCE,
     SEED_PERSISTENCE,
@@ -22,8 +21,17 @@ from tools.test_environments import (
     upgrade_target,
 )
 
+CUSTOM_PREFIXES = {"CLUB_PROJECT_PREFIX": "stage", "CLUB_DB_PREFIX": "data"}
+
 
 class EnvironmentHarnessTests(unittest.TestCase):
+    def test_local_and_ci_use_fixed_club_names(self) -> None:
+        for variant in ("local", "ci"):
+            with self.subTest(variant=variant):
+                project = Project(variant, CUSTOM_PREFIXES)
+                self.assertEqual(project.database, f"club_{variant}")
+                self.assertTrue(project.name.startswith(f"club-check-{variant}-"))
+
     def test_only_dev_checks_renamed_branding_after_each_host_recreation(self) -> None:
         shell = ("exec", "-T", "web", "python", "manage.py", "shell", "-c")
         wait = ("up", "--wait", "--wait-timeout", "120")
@@ -81,9 +89,7 @@ class EnvironmentHarnessTests(unittest.TestCase):
                 self.assertEqual(calls, [])
                 self.assertEqual(project.env[key], original)
 
-    def test_environment_checks_rehearse_both_remote_variants_with_unset_target_prefixes(
-        self,
-    ) -> None:
+    def test_environment_checks_upgrade_custom_prefixes_to_defaults(self) -> None:
         for config_only in (True, False):
             with (
                 self.subTest(config_only=config_only),
@@ -98,17 +104,24 @@ class EnvironmentHarnessTests(unittest.TestCase):
                 ),
                 patch.object(Project, "reject_bad_secret"),
                 patch.object(Project, "probe", side_effect=lambda: nullcontext()),
-                patch.object(Project, "check_boundary"),
+                patch.object(Project, "check_boundary", autospec=True) as boundary,
                 patch.object(Project, "rehearse_upgrade", autospec=True) as rehearse,
                 patch("builtins.print"),
             ):
-                check_projects(dict.fromkeys(LEGACY_PREFIXES, "ignored"), config_only)
+                check_projects({}, config_only)
             self.assertCountEqual(
                 [
-                    (project.variant, project.env.get("CLUB_PROJECT_PREFIX"))
+                    (
+                        project.variant,
+                        {key: project.env[key] for key in CUSTOM_PREFIXES if key in project.env},
+                    )
                     for (project,), _ in identity.call_args_list
                 ],
-                [(variant, prefix) for variant in ("dev", "prod") for prefix in ("tsv", None)],
+                [
+                    (variant, prefixes)
+                    for variant in ("dev", "prod")
+                    for prefixes in (CUSTOM_PREFIXES, {})
+                ],
             )
             self.assertEqual(rehearse.call_count, 0 if config_only else 2)
             for invocation, variant in zip(
@@ -117,23 +130,32 @@ class EnvironmentHarnessTests(unittest.TestCase):
                 (source, target), _ = invocation
                 self.assertEqual((source.variant, target.variant), (variant, variant))
                 self.assertEqual(
-                    (source.database, target.database), (f"tsv_{variant}", f"club_{variant}")
+                    (source.database, target.database), (f"data_{variant}", f"club_{variant}")
                 )
-                for key in LEGACY_PREFIXES:
-                    self.assertEqual(source.env[key], "tsv")
+                for key, value in CUSTOM_PREFIXES.items():
+                    self.assertEqual(source.env[key], value)
                     self.assertNotIn(key, target.env)
                 self.assertNotEqual(source.name, target.name)
                 for key in ("database", "files", "socket"):
                     self.assertNotEqual(source.volume_name(key), target.volume_name(key))
+            self.assertEqual(boundary.call_count, 0 if config_only else 2)
+            if not config_only:
+                ci, dev = boundary.call_args_list[0].args
+                self.assertEqual((ci.variant, dev.variant), ("ci", "dev"))
+                self.assertIs(dev, rehearse.call_args_list[0].args[0])
+                self.assertEqual(boundary.call_args_list[1], call(dev, ci))
 
     def test_remote_identity_checks_resolved_config_without_project_override(self) -> None:
         for variant in ("dev", "prod"):
-            for prefix in ("club", "tsv"):
-                env = {"COMPOSE_PROJECT_NAME": "ignored", "DEV_REVISION": SYNTHETIC_DEV_REVISION}
-                if prefix == "tsv":
-                    env.update(LEGACY_PREFIXES)
+            for overrides in ({}, CUSTOM_PREFIXES):
+                env = {
+                    "COMPOSE_PROJECT_NAME": "ignored",
+                    "DEV_REVISION": SYNTHETIC_DEV_REVISION,
+                    **overrides,
+                }
                 project = Project(variant, env)
-                name = f"{prefix}-{variant}"
+                prefixes = dict.fromkeys(CUSTOM_PREFIXES, "club") | overrides
+                name = f"{prefixes['CLUB_PROJECT_PREFIX']}-{variant}"
                 volumes = {
                     key: {"name": f"{name}_{key}", "external": key != "socket"}
                     for key in ("database", "files", "socket")
@@ -143,16 +165,20 @@ class EnvironmentHarnessTests(unittest.TestCase):
                     "services": {
                         "web": {
                             "environment": {
-                                "TSV_PROJECT": name,
-                                **dict.fromkeys(LEGACY_PREFIXES, prefix),
+                                "CLUB_PROJECT": name,
+                                **prefixes,
                             }
                         },
-                        "db": {"environment": {"POSTGRES_DB": f"{prefix}_{variant}"}},
+                        "db": {
+                            "environment": {
+                                "POSTGRES_DB": f"{prefixes['CLUB_DB_PREFIX']}_{variant}"
+                            }
+                        },
                     },
                     "volumes": volumes,
                 }
                 with (
-                    self.subTest(variant=variant, prefix=prefix),
+                    self.subTest(variant=variant, overrides=overrides),
                     patch("tools.test_environments.subprocess.run") as run,
                 ):
                     run.return_value = subprocess.CompletedProcess(
@@ -178,11 +204,8 @@ class EnvironmentHarnessTests(unittest.TestCase):
                     )
                     resolved_env = run.call_args.kwargs["env"]
                     self.assertNotIn("COMPOSE_PROJECT_NAME", resolved_env)
-                    for key in LEGACY_PREFIXES:
-                        if prefix == "tsv":
-                            self.assertEqual(resolved_env[key], "tsv")
-                        else:
-                            self.assertNotIn(key, resolved_env)
+                    for key in CUSTOM_PREFIXES:
+                        self.assertEqual(resolved_env.get(key), overrides.get(key))
                     self.assertIn("-p", project.command)
                     with patch.dict(model, name="unexpected"):
                         run.return_value = subprocess.CompletedProcess(
@@ -199,8 +222,15 @@ class EnvironmentHarnessTests(unittest.TestCase):
                                 project.validate_remote_identity()
 
     def test_rehearsal_quiesces_streams_migrates_and_returns_to_retained_source(self) -> None:
-        source = Project("dev", LEGACY_PREFIXES)
-        target = upgrade_target(source)
+        source = Project("dev", CUSTOM_PREFIXES)
+        target = Project(
+            "dev",
+            {
+                "CLUB_PROJECT_PREFIX": "next",
+                "CLUB_DB_PREFIX": "restore",
+                "CLUB_DEV_HOST": "next.example.invalid",
+            },
+        )
         source.external_attempts.update(("database", "files"))
         commands = Mock()
         dump, files = b"PGDMP\x00synthetic", b"archive\x00synthetic"
@@ -232,8 +262,8 @@ class EnvironmentHarnessTests(unittest.TestCase):
         wait = ("up", "--wait", "--wait-timeout", "120")
         shell = ("exec", "-T", "web", "python", "manage.py", "shell", "-c")
         original, upgraded = source.env["CLUB_DEV_HOST"], target.env["CLUB_DEV_HOST"]
-        baseline = VERIFY_UPGRADE.format(database="tsv_dev", host=original, rejected=upgraded)
-        restored = VERIFY_UPGRADE.format(database="club_dev", host=upgraded, rejected=original)
+        baseline = VERIFY_UPGRADE.format(database="data_dev", host=original, rejected=upgraded)
+        restored = VERIFY_UPGRADE.format(database="restore_dev", host=upgraded, rejected=original)
         for script in (SEED_UPGRADE, baseline, restored, DIVERGE_UPGRADE):
             compile(script, "<rehearsal shell>", "exec")
         self.assertEqual(
@@ -243,7 +273,7 @@ class EnvironmentHarnessTests(unittest.TestCase):
                 call.source(*shell, baseline),
                 call.source("stop", "web"),
                 call.source(
-                    *admin, "pg_dump", "-U", "postgres", "-d", "tsv_dev", "--format=custom"
+                    *admin, "pg_dump", "-U", "postgres", "-d", "data_dev", "--format=custom"
                 ),
                 call.source("cp", "web:/app/files/.", "-"),
                 call.source("stop"),
@@ -251,7 +281,8 @@ class EnvironmentHarnessTests(unittest.TestCase):
             ],
         )
         self.assertEqual(
-            commands.mock_calls[7].args[:10], (*admin, "psql", "-U", "postgres", "-d", "club_dev")
+            commands.mock_calls[7].args[:10],
+            (*admin, "psql", "-U", "postgres", "-d", "restore_dev"),
         )
         self.assertEqual(
             commands.mock_calls[8].args[:6], ("run", "--build", "--rm", "-T", "web", "python")
@@ -265,11 +296,11 @@ class EnvironmentHarnessTests(unittest.TestCase):
                     "-U",
                     "postgres",
                     "-d",
-                    "club_dev",
+                    "restore_dev",
                     "--no-owner",
                     "--no-acl",
                     "--role",
-                    "club_dev",
+                    "restore_dev",
                     "--single-transaction",
                     input_data=dump,
                 ),
@@ -305,7 +336,7 @@ class EnvironmentHarnessTests(unittest.TestCase):
     def assert_rehearsal_failure_rolls_back(
         self, stage: str, secondary_failures: bool, *, stop_fails: bool = False
     ) -> None:
-        source = Project("dev", LEGACY_PREFIXES)
+        source = Project("dev", CUSTOM_PREFIXES)
         target = upgrade_target(source)
         source.external_attempts.update(("database", "files"))
         commands = Mock()
@@ -368,8 +399,17 @@ class EnvironmentHarnessTests(unittest.TestCase):
         rollback += [call.target("down", "--rmi", "local"), call.cleanup()]
         self.assertEqual(commands.mock_calls[-len(rollback) :], rollback)
 
+    def test_rehearsal_requires_distinct_database_names(self) -> None:
+        source = Project("dev", {})
+        with (
+            patch.object(source, "volume_labels") as labels,
+            self.assertRaisesRegex(CheckError, "rehearsal databases must be separate"),
+        ):
+            source.rehearse_upgrade(upgrade_target(source))
+        labels.assert_not_called()
+
     def test_rehearsal_refuses_an_unowned_source(self) -> None:
-        source = Project("prod", LEGACY_PREFIXES)
+        source = Project("prod", CUSTOM_PREFIXES)
         source.external_attempts.update(("database", "files"))
         with (
             patch.object(source, "volume_labels", return_value={OWNER_LABEL: "not ours"}),
@@ -479,7 +519,7 @@ class EnvironmentHarnessTests(unittest.TestCase):
 
     def test_upgrade_targets_check_missing_database_before_provisioning(self) -> None:
         for variant in ("dev", "prod"):
-            target = upgrade_target(Project(variant, LEGACY_PREFIXES))
+            target = upgrade_target(Project(variant, CUSTOM_PREFIXES))
             name = target.volume_name("database")
             error = f'external volume "{name}" not found'.encode()
             commands = Mock()

@@ -6,6 +6,7 @@ from django.test import Client
 from django.utils.html import escape
 
 from config.club.models import ClubProfile
+from sandbox.demo_package import reference_package
 
 pytestmark = pytest.mark.django_db
 
@@ -22,14 +23,15 @@ def test_unconfigured_login_uses_neutral_branding(client: Client, fresh_marker: 
     assert b"<h1>Vereinsverwaltung</h1>" in response.content
     assert b"Anmelden" in response.content
     assert b"<title>Vereinsverwaltung</title>" in response.content
-    assert b"TSV Aschach" not in response.content
+    assert reference_package("1").short_name.encode() not in response.content
 
 
 @pytest.mark.parametrize("configured", [False, True], ids=["missing", "configured"])
 def test_authenticated_layout_uses_club_branding(client: Client, configured: bool) -> None:
+    name, short_name = "Sportverein Morgenwiese", "SVM"
     ClubProfile.objects.all().delete()
     if configured:
-        ClubProfile.objects.create(name="Sportverein Morgenwiese", short_name="SVM")
+        ClubProfile.objects.create(name=name, short_name=short_name)
     client.force_login(User.objects.create_user(username="branding-test"))
 
     response = client.get("/overview/")
@@ -40,11 +42,11 @@ def test_authenticated_layout_uses_club_branding(client: Client, configured: boo
     assert b"Meine Rollen" in sidebar
     assert b"Abmelden" in sidebar
     if configured:
-        assert b"Sportverein Morgenwiese" in title
-        assert b"SVM" in sidebar
+        assert name.encode() in title
+        assert short_name.encode() in sidebar
     else:
         assert b"Vereinsverwaltung" in sidebar
-    assert b"TSV Aschach" not in response.content
+    assert reference_package("1").short_name.encode() not in response.content
 
 
 def test_configured_login_escapes_full_and_short_names(client: Client) -> None:
@@ -63,4 +65,4 @@ def test_configured_login_escapes_full_and_short_names(client: Client) -> None:
     assert escape(short_name).encode() in sidebar
     assert name.encode() not in response.content
     assert short_name.encode() not in response.content
-    assert b"TSV Aschach" not in response.content
+    assert reference_package("1").short_name.encode() not in response.content

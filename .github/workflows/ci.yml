@@ -4,8 +4,11 @@ on:
   pull_request:
     branches: [develop, main]
     types: [opened, synchronize, reopened, ready_for_review, edited]
-  push:
-    branches: [develop, main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.event_name }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -47,7 +50,7 @@ jobs:
         run: make check
 
   ci-gate:
-    name: ci-gate
+    name: ${{ github.event_name == 'workflow_dispatch' && 'manual-check' || 'ci-gate' }}
     if: ${{ always() }}
     needs: [metadata, quality]
     runs-on: ubuntu-latest
@@ -57,17 +60,18 @@ jobs:
         env:
           METADATA_RESULT: ${{ needs.metadata.result }}
           QUALITY_RESULT: ${{ needs.quality.result }}
-          SOURCE_ALLOWED: >-
-            ${{ github.event_name == 'push' ||
-                (github.event_name == 'pull_request' &&
-                 (github.base_ref == 'develop' ||
-                  (github.base_ref == 'main' && github.head_ref == 'develop' &&
-                   github.event.pull_request.head.repo.full_name == github.repository))) }}
+          SOURCE_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: |
-          if [ "$SOURCE_ALLOWED" != true ]; then
-            printf '%s\n' 'Pull requests to main must come from this repository’s develop branch.' >&2
-            exit 1
-          fi
+          set -euo pipefail
+          case "${GITHUB_EVENT_NAME:-}:${GITHUB_BASE_REF:-}" in
+            workflow_dispatch:*|pull_request:develop) ;;
+            pull_request:main)
+              if [[ ${GITHUB_HEAD_REF:-} != develop || -z ${SOURCE_REPO:-} || $SOURCE_REPO != "${GITHUB_REPOSITORY:-}" ]]; then
+                printf '%s\n' 'Pull requests to main must come from this repository’s develop branch.' >&2
+                exit 1
+              fi ;;
+            *) exit 1 ;;
+          esac
           if [ "$METADATA_RESULT" != success ] || [ "$QUALITY_RESULT" != success ]; then
             printf '%s\n' 'Metadata and quality checks must both succeed.' >&2
             exit 1

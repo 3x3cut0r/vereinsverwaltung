@@ -18,6 +18,29 @@ class LocalComposeTests(unittest.TestCase):
         network["driver_opts"] = {"com.docker.network.bridge.gateway_mode_ipv4": "isolated"}
         project.verify_network(network)
 
+    def test_selects_neutral_compose_project_names(self) -> None:
+        with tempfile.TemporaryDirectory() as directory:
+            cli = Path(directory) / "docker"
+            cli.write_text('#!/bin/sh\n[ "$1" = compose ] || exit 2\nprintf "%s\\n" "$@"\n')
+            cli.chmod(0o700)
+            env = {
+                "PATH": f"{directory}:{os.defpath}",
+                "HOME": directory,
+                "DOCKER_HOST": "unix:///unused.sock",
+            }
+            for args, project in (
+                ([], "club-local"),
+                (["club-smoke-123-456"], "club-smoke-123-456"),
+            ):
+                with self.subTest(project=project):
+                    result = subprocess.check_output(
+                        ["bash", "tools/local_compose.sh", *args, "config", "--quiet"],
+                        env=env,
+                        text=True,
+                    ).splitlines()
+                    self.assertEqual(result[result.index("-p") + 1], project)
+                    self.assertEqual(result[-2:], ["config", "--quiet"])
+
     def test_refuses_legacy_engine_before_publishing_ports(self) -> None:
         with tempfile.TemporaryDirectory() as directory:
             cli = Path(directory) / "docker"

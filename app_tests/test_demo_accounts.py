@@ -22,10 +22,10 @@ PASSWORD_READER = "sandbox.management.commands.demo_accounts.read_password"
 def local_demo_db(db: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     environment = settings.ENVIRONMENT
     assert environment in {"ci", "local"}
-    assert connection.settings_dict["NAME"] == f"test_tsv_{environment}"
+    assert connection.settings_dict["NAME"] == f"test_club_{environment}"
     assert connection.in_atomic_block
     # Only the name check is simulated; the open transaction stays on the pytest database.
-    monkeypatch.setitem(connection.settings_dict, "NAME", "test_tsv_local")
+    monkeypatch.setitem(connection.settings_dict, "NAME", "test_club_local")
     with override_settings(ENVIRONMENT="local"):
         yield
 

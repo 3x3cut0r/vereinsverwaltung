@@ -1,6 +1,6 @@
 # Vereinsverwaltung
 
-Self-hosted membership and department management for one club per installation. TSV Aschach 1946 e. V. is the reference club. Its [fee rules and proposed legacy field mappings](docs/RULES.md#club-policy-boundaries-g13) are not application defaults.
+Self-hosted membership and department management for one club per installation. The [reference club's fee rules and proposed legacy field mappings](docs/RULES.md#club-policy-boundaries-g13) are not application defaults.
 
 **Development status:** Club branding and registration policy are configurable. The [synthetic reference package](docs/ARCHITECTURE.md#synthetic-reference-package) supports explicit fresh non-production import; see [demo provisioning and reset](docs/DEVELOPMENT.md#demo-provisioning-g11).
 
@@ -35,7 +35,7 @@ The [T06 import](docs/MEMBERS.md#t06-import) implements a neutral, source-specif
 
 ## Development and release plan
 
-Develop and test locally with synthetic data. Push checked changes to `develop` and maintain one cumulative `develop` → `main` pull request. GitHub Actions runs `make check` without deploying the application. The protected DEV host is for shared browser acceptance before merging, not for pushing code. Production on the club VPS requires a separate manual release.
+Develop and test locally with synthetic data. Push checked changes to `develop` and maintain one cumulative same-repository `develop` → `main` pull request. G17 runs full CI on eligible pull requests, including edits, or manual dispatch, not automatically on push; see the [CI contract](docs/ARCHITECTURE.md#from-a-change-to-a-release). The separate documentation workflow runs on pushes to `main`. Neither deploys the application. The protected DEV host is for shared browser acceptance before merging, not for pushing code. Production on the club VPS requires a separate manual release.
 
 Run `make tools PYTHON=python3.14` to install the test tools. `make check` also needs Docker and Google Chrome stable. It builds disposable stacks, checks migrations and exercises the sandbox in a browser. Use `make check-repo` for a quick check without Docker; this is not full acceptance.
 
@@ -45,7 +45,7 @@ DEV image builds require `DEV_REVISION` (the full tested commit ID). Local devel
 
 DEV and production require distinct `CLUB_DEV_HOST` and `CLUB_PROD_HOST` values and existing project-specific volumes. Check the [upgrade and isolation requirements](docs/DEVELOPMENT.md#remote-configuration-and-storage) before starting either stack.
 
-Remote defaults use `club-dev` and `club-prod`; existing `tsv` installations need explicit compatibility settings. The backup, migration and rollback rehearsal uses synthetic data only and is not a live operation. See the [migration guidance](docs/DEVELOPMENT.md#remote-configuration-and-storage).
+G16 uses fixed `club` identities for local and CI and independently configurable `CLUB_PROJECT_PREFIX` and `CLUB_DB_PREFIX` for remote environments, both defaulting to `club`. There are no old aliases or automatic data or volume migration or deletion. Operators must rename environment and secret references; see the [operator guidance](docs/DEVELOPMENT.md#remote-configuration-and-storage).
 
 ## Documentation quickstart
 

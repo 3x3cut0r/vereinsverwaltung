@@ -43,7 +43,7 @@ LOGO_PNG = b64decode(
 @pytest.fixture
 def isolated_migration_db(db: None) -> None:
     assert settings.ENVIRONMENT in {"local", "ci"}
-    assert connection.settings_dict["NAME"] == f"test_tsv_{settings.ENVIRONMENT}"
+    assert connection.settings_dict["NAME"] == f"test_club_{settings.ENVIRONMENT}"
     assert connection.vendor == "postgresql"
     # The db fixture rolls back PostgreSQL DDL and data together without a flush.
     assert connection.in_atomic_block
