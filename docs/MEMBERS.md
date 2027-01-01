@@ -62,6 +62,10 @@ Under **Beitragstarife → Zieltarife für Alterswechsel** (`/fees/age-targets/`
 
 Under **Beitragstarife → Einstellungen für Alterswechsel** (`/fees/age-settings/`), treasury manages one club-wide timing setting for both ages 18 and 65. The default is January 1 following the birthday; the alternative is the birthday itself. The effective year determines which target tariff the family age review displays. Review leap-day birthdays manually. The setting and review do not automate transitions or change fees, contracts or memberships.
 
+### T06b.5 child-transition switch
+
+Under **Einstellungen für Alterswechsel**, treasury can set **Vereinsweiter Kinderwechsel ab 18** to **Ein** or **Aus** (default). The family review shows the saved setting. Continue to review children manually in both modes: even **Ein** does not yet trigger any changes.
+
 ## T05a collection planning
 
 Treasury manages each year's `second_date` at `/fees/collections/`. December 1 is a suggestion that must be explicitly selected, not an implicit date; the annual date comes from the tariff. Other payment methods are explicitly enabled per year, default off, and apply per contract year.

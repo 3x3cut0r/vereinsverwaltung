@@ -100,6 +100,14 @@ class AgeTimingForm(forms.Form):
         },
     )
 
+    child_switch = forms.ChoiceField(
+        label=_("Vereinsweiter Kinderwechsel ab 18"),
+        choices=(("off", _("Aus")), ("on", _("Ein"))),
+        required=False,
+        widget=forms.RadioSelect,
+        error_messages={"invalid_choice": _("Wähle Ein oder Aus.")},
+    )
+
 
 class AgeTargetForm(forms.Form):
     year = _YearField(label=_("Beitragsjahr"))

@@ -30,6 +30,14 @@
         <div class="age-timing-option">{{ option }}</div>
       {% endfor %}
     </fieldset>
+    <fieldset aria-describedby="child-scope">
+      <legend>{{ form.child_switch.label }}</legend>
+      <p id="child-scope">{% translate "Auch bei „Ein“ erfolgt derzeit kein automatischer Wechsel. Prüfe die Familienkinder weiterhin manuell." %}</p>
+      {% if form.child_switch.errors %}<div role="alert">{{ form.child_switch.errors }}</div>{% endif %}
+      {% for option in form.child_switch %}
+        <div class="age-timing-option">{{ option }}</div>
+      {% endfor %}
+    </fieldset>
     <button type="submit">{% translate "Einstellung speichern" %}</button>
   </form>
 {% endblock %}

@@ -23,8 +23,9 @@ from config.club.models import Contract
 SETTINGS_URL = "/fees/age-settings/"
 
 
-def timing_rows() -> list[tuple[int, str]]:
-    return list(apps.get_model("club", "AgeTiming").objects.values_list("pk", "timing"))
+def timing_rows() -> list[tuple[int, str, bool]]:
+    model = apps.get_model("club", "AgeTiming")
+    return list(model.objects.values_list("pk", "timing", "child_switch"))
 
 
 def fee_state() -> tuple[list[dict[str, object]], ...]:
@@ -64,7 +65,8 @@ def test_named_settings_get_is_read_only_and_post_updates_one_row(treasurer_clie
     for timing in ("birthday", "birthday", "next_year"):
         assert treasurer_client.post(SETTINGS_URL, {"timing": timing}).status_code == 302
         saved = timing_rows()
-        [(_, saved_timing)] = saved
+        [(_, saved_timing, enabled)] = saved
+        assert not enabled
         assert saved_timing == timing
         assert fee_state() == before
         assert treasurer_client.get(SETTINGS_URL).status_code == 200
@@ -92,7 +94,8 @@ def test_only_treasury_can_read_or_change_timing(role: str | None) -> None:
         sign_in(client, role)
     before = timing_rows(), fee_state()
 
-    for response in (client.get(SETTINGS_URL), client.post(SETTINGS_URL, {"timing": "birthday"})):
+    payload = {"timing": "birthday", "child_switch": "on"}
+    for response in (client.get(SETTINGS_URL), client.post(SETTINGS_URL, payload)):
         if role is None:
             assert response.status_code == 302
             redirect = urlsplit(response["Location"])
@@ -109,16 +112,43 @@ def test_treasury_timing_post_requires_csrf(treasurer: User) -> None:
     client.force_login(treasurer)
     assert client.get(SETTINGS_URL).status_code == 200
     before = timing_rows(), fee_state()
-    payload = {"timing": "birthday"}
+    payload = {"timing": "birthday", "child_switch": "on"}
 
     assert client.post(SETTINGS_URL, payload).status_code == 403
     assert (timing_rows(), fee_state()) == before
 
     csrf = client.cookies[settings.CSRF_COOKIE_NAME].value
     assert client.post(SETTINGS_URL, payload | {"csrfmiddlewaretoken": csrf}).status_code == 302
-    [(_, saved_timing)] = timing_rows()
+    [(_, saved_timing, enabled)] = timing_rows()
+    assert enabled
     assert saved_timing == "birthday"
     assert fee_state() == before[1]
+
+
+@pytest.mark.django_db
+def test_child_switch_only_changes_settings(
+    treasurer_client: Client, review_family: Contract
+) -> None:
+    add_member(review_family, "Jule", birth=date(2008, 6, 15))
+    before = fee_state()
+    query = {"as_of": "2026-12-31"}
+    assert "Kinderwechsel: aus" in treasurer_client.get(AGE_REVIEW, query).text
+    assert not timing_rows()
+    for value, label in (("on", "ein"), ("off", "aus")):
+        payload = {"timing": "birthday", "child_switch": value}
+        assert treasurer_client.post(SETTINGS_URL, payload).status_code == 302
+        for invalid in ("", "bad", ["on", "off"]):
+            data = {"timing": "next_year", "child_switch": invalid}
+            assert treasurer_client.post(SETTINGS_URL, data).status_code == 400
+        response = treasurer_client.get(SETTINGS_URL)
+        assert 'name="child_switch"' in response.text
+        form = response.context["form"]
+        assert form["child_switch"].value() == value
+        review = treasurer_client.get(AGE_REVIEW, query).text
+        assert f"Kinderwechsel: {label}" in review
+        assert CHILD_NAME in review
+        assert "15.06.2026" in review
+        assert fee_state() == before
 
 
 @pytest.mark.django_db

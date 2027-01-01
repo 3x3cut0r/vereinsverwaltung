@@ -424,6 +424,7 @@ class AgeTiming(models.Model):
     timing: models.CharField[str, str] = models.CharField(
         max_length=9, choices=Timing.choices, default=Timing.NEXT_YEAR
     )
+    child_switch: models.BooleanField[bool, bool] = models.BooleanField(default=False)
 
     class Meta:
         constraints = [
