@@ -1,13 +1,17 @@
+from datetime import date
+
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
 
 from config.access import roles_for
+from config.club.age_review import review_children
 from config.club.fee_calculation import calculate_fee
 from config.club.fee_forms import AssignForm, CalculateForm, ExceptionForm, TariffForm
 from config.club.models import Contract, FeeAssignment, FeeException, TariffVersion
@@ -17,6 +21,20 @@ def _treasurer(request: HttpRequest) -> User:
     if not isinstance(request.user, User) or "treasurer" not in roles_for(request.user):
         raise PermissionDenied
     return request.user
+
+
+@never_cache
+@require_http_methods(["GET"])
+def age_review(request: HttpRequest) -> HttpResponse:
+    _treasurer(request)
+    raw = request.GET.get("as_of", timezone.localdate().isoformat())
+    try:
+        as_of = date.fromisoformat(raw)
+    except ValueError:
+        as_of = None
+    if not as_of or as_of.isoformat() != raw or len(request.GET.getlist("as_of")) > 1:
+        return render(request, "fees/age_review.html", {"invalid": True}, status=400)
+    return render(request, "fees/age_review.html", {"as_of": as_of, "rows": review_children(as_of)})
 
 
 @never_cache

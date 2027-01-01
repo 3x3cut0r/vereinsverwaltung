@@ -57,6 +57,7 @@ urlpatterns: list[URLPattern | URLResolver] = [
     path("contracts/<int:pk>/", contracts.contract_detail, name="contract_detail"),
     path("contracts/<int:pk>/fees/", fees.contract_fees, name="contract_fees"),
     path("fees/", fees.tariffs, name="tariffs"),
+    path("fees/age-review/", fees.age_review, name="age-review"),
     path("fees/vouchers/", vouchers.vouchers, name="vouchers"),
     path("fees/vouchers/<int:pk>/", vouchers.voucher_detail, name="voucher_detail"),
     path("fees/collections/", collections.collection_list, name="collection_list"),
