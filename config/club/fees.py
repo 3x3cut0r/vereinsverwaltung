@@ -1,4 +1,5 @@
 from datetime import date
+from itertools import groupby
 
 from django.contrib.auth.models import User
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -6,6 +7,7 @@ from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
+from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
 from django.views.decorators.debug import sensitive_post_parameters
 from django.views.decorators.http import require_http_methods
@@ -14,14 +16,16 @@ from config.access import roles_for
 from config.club.age_review import review_children
 from config.club.fee_calculation import calculate_fee
 from config.club.fee_forms import (
+    AGE_TARGET_CLASSES,
     CLASSIFICATION_CHOICES,
+    AgeTargetForm,
     AssignForm,
     CalculateForm,
     ClassifyForm,
     ExceptionForm,
     TariffForm,
 )
-from config.club.models import Contract, FeeAssignment, FeeException, TariffVersion
+from config.club.models import AgeTarget, Contract, FeeAssignment, FeeException, TariffVersion
 
 
 def _treasurer(request: HttpRequest) -> User:
@@ -42,6 +46,60 @@ def age_review(request: HttpRequest) -> HttpResponse:
     if not as_of or as_of.isoformat() != raw or len(request.GET.getlist("as_of")) > 1:
         return render(request, "fees/age_review.html", {"invalid": True}, status=400)
     return render(request, "fees/age_review.html", {"as_of": as_of, "rows": review_children(as_of)})
+
+
+@never_cache
+@sensitive_post_parameters()
+@require_http_methods(["GET", "POST"])
+def age_targets(request: HttpRequest) -> HttpResponse:
+    actor = _treasurer(request)
+    form = AgeTargetForm(request.POST if request.method == "POST" else None)
+    status = 200
+    if request.method == "POST":
+        if not form.is_valid():
+            status = 400
+        else:
+            try:
+                with transaction.atomic():
+                    AgeTarget.objects.create(created_by=actor, **form.cleaned_data)
+                return redirect("age-targets")
+            except IntegrityError as error:
+                diagnostics = getattr(error.__cause__, "diag", None)
+                if getattr(diagnostics, "constraint_name", None) != "club_age_target_year_age":
+                    raise
+                form.add_error(
+                    None, _("Für dieses Jahr und Alter ist bereits ein Zieltarif festgelegt.")
+                )
+                status = 409
+
+    selected = {
+        (year, age): name
+        for year, age, name in AgeTarget.objects.values_list("year", "age", "tariff__name")
+    }
+    years = []
+    for year, versions in groupby(
+        TariffVersion.objects.order_by("-year", "name", "pk"), lambda tariff: tariff.year
+    ):
+        tariffs_for_year = list(versions)
+        years.append(
+            (
+                year,
+                [
+                    {
+                        "age": age,
+                        "classification": classification.label,
+                        "selected": selected.get((year, age)),
+                        "options": [
+                            tariff
+                            for tariff in tariffs_for_year
+                            if tariff.classification == classification
+                        ],
+                    }
+                    for age, classification in AGE_TARGET_CLASSES.items()
+                ],
+            )
+        )
+    return render(request, "fees/age_targets.html", {"years": years, "form": form}, status=status)
 
 
 @never_cache

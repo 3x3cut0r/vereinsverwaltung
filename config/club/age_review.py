@@ -2,9 +2,10 @@ from collections import Counter
 from dataclasses import dataclass
 from datetime import date
 
-from django.db.models import Q
+from django.db.models import F, Q
 
 from config.club.models import (
+    AgeTarget,
     Contract,
     ContractMember,
     FeeAssignment,
@@ -22,7 +23,18 @@ class ChildReview:
     payer: Person | None
     tariff: str | None
     effective: date | None
+    target_tariff: str | None
     issues: list[str]
+
+
+def _target_tariffs(years: set[int]) -> dict[int, str]:
+    targets = AgeTarget.objects.filter(
+        year__in=years,
+        age=18,
+        tariff__year=F("year"),
+        tariff__classification=TariffVersion.Classification.ACTIVE,
+    )
+    return dict(targets.values_list("year", "tariff__name"))
 
 
 def review_children(as_of: date) -> list[ChildReview]:
@@ -53,10 +65,16 @@ def review_children(as_of: date) -> list[ChildReview]:
     for child in children.order_by("member__person__birth_date", "member__number", "pk"):
         birth = child.member.person.birth_date
         if birth:
-            candidates.append((child, birth))
+            effective = None
+            if (birth.month, birth.day) != (2, 29) and birth.year + 19 <= date.max.year:
+                effective = date(birth.year + 19, 1, 1)
+            candidates.append((child, birth, effective))
 
-    contracts = {child.contract.pk for child, _ in candidates}
-    members = {child.member.pk for child, _ in candidates}
+    target_tariffs = _target_tariffs(
+        {effective.year for _, _, effective in candidates if effective is not None}
+    )
+    contracts = {child.contract.pk for child, _, _ in candidates}
+    members = {child.member.pk for child, _, _ in candidates}
     periods = Membership.objects.filter(active, member_id__in=members)
     memberships = Counter(periods.values_list("member_id", flat=True))
     fees = FeeAssignment.objects.filter(
@@ -77,7 +95,7 @@ def review_children(as_of: date) -> list[ChildReview]:
         payers[key] = None if key in payers else payer.person
 
     rows = []
-    for child, birth in candidates:
+    for child, birth, effective in candidates:
         issues = []
         name, classification = tariffs.get(child.contract.pk, (None, None))
         if classification == TariffVersion.Classification.UNKNOWN:
@@ -86,17 +104,15 @@ def review_children(as_of: date) -> list[ChildReview]:
             issues.append("Kein Familientarif. Bitte prüfe die Zuordnung.")
         if memberships[child.member.pk] != 1:
             issues.append("Mitgliedschaft fehlt oder ist nicht eindeutig.")
-        effective = None
         if (birth.month, birth.day) == (2, 29):
             issues.append("Schalttag: Wechseltermin manuell prüfen.")
-        elif birth.year + 19 <= date.max.year:
-            effective = date(birth.year + 19, 1, 1)
         rows.append(
             ChildReview(
                 child.member,
                 payers.get(child.contract.pk),
                 name,
                 effective,
+                target_tariffs.get(effective.year) if effective is not None else None,
                 issues,
             )
         )

@@ -1,0 +1,64 @@
+{% extends "workspace.html" %}
+{% load i18n l10n %}
+{% block title %}{% translate "Zieltarife für Alterswechsel" %}{% endblock %}
+{% block page_styles %}
+  .age-target-notice { max-width: 62ch; padding: .8rem 1rem; border-inline-start: .25rem solid #a13200;
+    background: #f5e2c6; color: #612e12; }
+  .age-target-year h2 { font-variant-numeric: tabular-nums; }
+  .age-target-rule h3 { margin: 0; font-size: 1.05rem; }
+  .age-target-rule label { margin-top: .75rem; }
+{% endblock %}
+{% block content %}
+  <p><a href="{% url 'tariffs' %}">{% translate "Zurück zu den Beitragstarifen" %}</a></p>
+  <h1>{% translate "Zieltarife für Alterswechsel" %}</h1>
+  <p id="age-target-notice" class="age-target-notice">
+    <strong>{% translate "Die Auswahl ist endgültig." %}</strong>
+    {% translate "Du kannst pro Beitragsjahr und Alter genau einen Zieltarif festlegen. Das Festlegen ändert keine laufenden Beiträge oder Mitgliedschaften." %}
+  </p>
+
+  {% if form.errors %}
+    <div role="alert">
+      <p>{% translate "Der Zieltarif wurde nicht festgelegt." %}</p>
+      {{ form.errors }}
+    </div>
+  {% endif %}
+
+  {% for year, rules in years %}
+    {% with year_id=year|unlocalize %}
+      <section class="member-section age-target-year" aria-labelledby="year-{{ year_id }}">
+        <h2 id="year-{{ year_id }}">{% blocktranslate %}Beitragsjahr {{ year_id }}{% endblocktranslate %}</h2>
+        <div class="contract-editors">
+          {% for rule in rules %}
+            {% with age_id=rule.age|unlocalize %}
+              <section class="age-target-rule contract-form" aria-labelledby="rule-{{ year_id }}-{{ age_id }}">
+                <h3 id="rule-{{ year_id }}-{{ age_id }}">{% blocktranslate %}Ab {{ age_id }} Jahren{% endblocktranslate %}</h3>
+                <p class="contract-meta">{{ rule.classification }}</p>
+                {% if rule.selected is not None %}
+                  <p>{% translate "Festgelegt:" %} <strong>{{ rule.selected }}</strong></p>
+                {% elif rule.options %}
+                  <form class="member-form" method="post" aria-labelledby="year-{{ year_id }} rule-{{ year_id }}-{{ age_id }}" aria-describedby="age-target-notice">
+                    {% csrf_token %}
+                    <input type="hidden" name="year" value="{{ year_id }}">
+                    <input type="hidden" name="age" value="{{ age_id }}">
+                    <label for="tariff-{{ year_id }}-{{ age_id }}">{% translate "Zieltarif" %}</label>
+                    <select id="tariff-{{ year_id }}-{{ age_id }}" name="tariff" required>
+                      <option value="" selected>{% translate "Bitte wählen" %}</option>
+                      {% for tariff in rule.options %}
+                        <option value="{{ tariff.pk|unlocalize }}">{{ tariff.name }}</option>
+                      {% endfor %}
+                    </select>
+                    <button type="submit">{% translate "Zieltarif festlegen" %}</button>
+                  </form>
+                {% else %}
+                  <p>{% translate "Für dieses Jahr gibt es noch keinen Tarif in dieser Tarifklasse." %}</p>
+                {% endif %}
+              </section>
+            {% endwith %}
+          {% endfor %}
+        </div>
+      </section>
+    {% endwith %}
+  {% empty %}
+    <p>{% translate "Lege zuerst unter Beitragstarife einen passenden Tarif an." %}</p>
+  {% endfor %}
+{% endblock %}
