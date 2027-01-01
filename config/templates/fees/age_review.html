@@ -13,6 +13,7 @@
     <button type="submit">{% translate "Liste anzeigen" %}</button>
   </form>
   {% if not invalid %}
+    <p>{% if child_switch %}{% translate "Kinderwechsel: ein" %}{% else %}{% translate "Kinderwechsel: aus" %}{% endif %}. {% translate "Derzeit erfolgt kein automatischer Wechsel." %}</p>
     <section class="member-section" aria-labelledby="review-date">
       <h2 id="review-date">{% translate "Stand vom" %} {{ as_of|date:"d.m.Y" }}</h2>
       <ul>

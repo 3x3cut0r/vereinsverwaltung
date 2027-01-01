@@ -201,6 +201,14 @@ These tests map parts of the acceptance cases, not execution results or producti
 - Use the effective year to select the target shown in the family age review, including a missing-target warning. Leave leap-day birthdays for manual review.
 - Verify settings and review do not change fees, contracts or memberships and do not trigger automatic transitions or enable the child-transition switch.
 
+### T06b.5 child-transition switch acceptance
+
+`app_tests/test_age_timing.py` covers the following cases:
+
+- Require treasury access and CSRF protection when managing the club-wide switch in the age-change settings; reject unauthorized or invalid submissions without writes.
+- Verify the switch defaults to off and its current state is visible in the family age review.
+- Verify changing or viewing the switch does not automate transitions or cause side effects, including changes to fees, contracts or memberships.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |

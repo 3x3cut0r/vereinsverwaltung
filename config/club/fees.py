@@ -15,7 +15,6 @@ from django.views.decorators.http import require_http_methods
 
 from config.access import roles_for
 from config.club.age_review import review_children
-from config.club.age_timing import current_timing
 from config.club.fee_calculation import calculate_fee
 from config.club.fee_forms import (
     AGE_TARGET_CLASSES,
@@ -55,7 +54,15 @@ def age_review(request: HttpRequest) -> HttpResponse:
         as_of = None
     if not as_of or as_of.isoformat() != raw or len(request.GET.getlist("as_of")) > 1:
         return render(request, "fees/age_review.html", {"invalid": True}, status=400)
-    return render(request, "fees/age_review.html", {"as_of": as_of, "rows": review_children(as_of)})
+    return render(
+        request,
+        "fees/age_review.html",
+        {
+            "as_of": as_of,
+            "rows": review_children(as_of),
+            "child_switch": AgeTiming.objects.filter(pk=1, child_switch=True).exists(),
+        },
+    )
 
 
 @never_cache
@@ -65,14 +72,26 @@ def age_settings(request: HttpRequest) -> HttpResponse:
     _treasurer(request)
     if request.method == "POST":
         form = AgeTimingForm(request.POST)
+        if "child_switch" in request.POST and request.POST.getlist("child_switch") not in (
+            ["on"],
+            ["off"],
+        ):
+            form.add_error("child_switch", _("Wähle genau eine Option aus."))
         if form.is_valid():
-            AgeTiming.objects.update_or_create(
-                pk=1, defaults={"timing": form.cleaned_data["timing"]}
-            )
+            defaults = {"timing": form.cleaned_data["timing"]}
+            if switch := form.cleaned_data["child_switch"]:
+                defaults["child_switch"] = switch == "on"
+            AgeTiming.objects.update_or_create(pk=1, defaults=defaults)
             return redirect(reverse("age-settings", query={"saved": "1"}))
         return render(request, "fees/age_settings.html", {"form": form}, status=400)
 
-    form = AgeTimingForm(initial={"timing": current_timing()})
+    settings = AgeTiming.objects.filter(pk=1).first() or AgeTiming()
+    form = AgeTimingForm(
+        initial={
+            "timing": settings.timing,
+            "child_switch": "on" if settings.child_switch else "off",
+        }
+    )
     return render(
         request, "fees/age_settings.html", {"form": form, "saved": request.GET.get("saved") == "1"}
     )
