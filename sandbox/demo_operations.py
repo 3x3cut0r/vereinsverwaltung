@@ -9,7 +9,7 @@ from django.contrib.auth.models import Group, User
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
 from django.db import OperationalError, connection, transaction
-from django.utils.timezone import now
+from django.utils.timezone import localdate, now
 from django.views.decorators.debug import sensitive_variables
 
 from config.access import ROLES
@@ -34,6 +34,7 @@ from config.club.models import (
     installation_state,
 )
 from sandbox.demo_package import DemoPackage, reference_package
+from sandbox.extended_demo import create_roster
 
 DEVELOPER_EMAIL = "developer@example.invalid"
 
@@ -178,7 +179,10 @@ def import_demo(
     *,
     expires_at: datetime | None = None,
     local_accounts: bool = False,
+    extended: bool = False,
 ) -> None:
+    if extended and not local_accounts:
+        raise DemoError("Der erweiterte Bestand erfordert lokale Demo-Konten.")
     if local_accounts:
         require_local_accounts_target()
     package = package_for(version)
@@ -231,7 +235,10 @@ def import_demo(
         developer.groups.set(groups[role] for role in ROLES)
         for department in departments.values():
             department.heads.add(developer)
-    _create_members(package, departments)
+    if extended:
+        create_roster(list(departments.values()), users[admin_email(package)], localdate())
+    else:
+        _create_members(package, departments)
     profile.name, profile.short_name = package.name, package.short_name
     profile.fresh_marker = False
     profile.demo_key, profile.demo_version = package.key, package.version

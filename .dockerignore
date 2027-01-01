@@ -6,6 +6,7 @@
 !config/**/*.py
 !config/templates/**/*.html
 !sandbox/**/*.py
+!sandbox/demo_tariffs.csv
 !sandbox/templates/**/*.html
 !app_tests/**/*.py
 **/__pycache__/
