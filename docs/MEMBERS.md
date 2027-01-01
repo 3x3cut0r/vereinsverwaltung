@@ -46,6 +46,10 @@ Only treasury can manage [annual fees](ARCHITECTURE.md#t05-fee-scope).
 
 The check does not save its inputs, create charges or collect fees. A deferral keeps the amount visible but blocks collection.
 
+In **Beitragstarife → Volljährige Familienkinder**, treasury can select a date (default: today) to review adults still assigned as children in club-level family contracts. The list includes the 18th birthday and both assignment endpoints. It excludes department contracts and people without a known birth date. Check the displayed annual tariff: a family contract alone does not confirm the tariff type. Missing tariffs, unclear payers and missing or ambiguous memberships are flagged.
+
+The suggested change date is January 1 after the 18th birthday. Review leap-day birthdays manually. The list never changes a contract, tariff or membership.
+
 ## T05a collection planning
 
 Treasury manages each year's `second_date` at `/fees/collections/`. December 1 is a suggestion that must be explicitly selected, not an implicit date; the annual date comes from the tariff. Other payment methods are explicitly enabled per year, default off, and apply per contract year.

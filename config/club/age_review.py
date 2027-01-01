@@ -1,0 +1,92 @@
+from collections import Counter
+from dataclasses import dataclass
+from datetime import date
+
+from django.db.models import Q
+
+from config.club.models import (
+    Contract,
+    ContractMember,
+    FeeAssignment,
+    Member,
+    Membership,
+    PayerAssignment,
+    Person,
+)
+
+
+@dataclass
+class ChildReview:
+    member: Member
+    payer: Person | None
+    tariff: str | None
+    effective: date | None
+    issues: list[str]
+
+
+def review_children(as_of: date) -> list[ChildReview]:
+    active = Q(start__lte=as_of) & (Q(end=None) | Q(end__gte=as_of))
+    assignments = ContractMember.objects.filter(active, contract__department__isnull=True)
+    if as_of.year <= 18:
+        return []
+    try:
+        cutoff = as_of.replace(year=as_of.year - 18)
+    except ValueError:
+        cutoff = date(as_of.year - 18, 2, 28)
+    children = (
+        assignments.filter(
+            contract__kind=Contract.Kind.FAMILY,
+            role=ContractMember.Role.CHILD,
+            member__person__birth_date__lte=cutoff,
+        )
+        .select_related("member__person", "contract")
+        .only(
+            "contract__id",
+            "member__number",
+            "member__person__birth_date",
+            "member__person__first_name",
+            "member__person__last_name",
+        )
+    )
+    candidates = []
+    for child in children.order_by("member__person__birth_date", "member__number", "pk"):
+        birth = child.member.person.birth_date
+        if birth:
+            candidates.append((child, birth))
+
+    contracts = {child.contract.pk for child, _ in candidates}
+    members = {child.member.pk for child, _ in candidates}
+    periods = Membership.objects.filter(active, member_id__in=members)
+    memberships = Counter(periods.values_list("member_id", flat=True))
+    fees = FeeAssignment.objects.filter(
+        contract_id__in=contracts, year=as_of.year, tariff__year=as_of.year
+    )
+    tariffs = dict(fees.values_list("contract_id", "tariff__name"))
+    payers: dict[int, Person | None] = {}
+    current = PayerAssignment.objects.filter(active, contract_id__in=contracts)
+    for payer in current.select_related("person", "contract").only(
+        "contract__id", "person__first_name", "person__last_name"
+    ):
+        key = payer.contract.pk
+        payers[key] = None if key in payers else payer.person
+
+    rows = []
+    for child, birth in candidates:
+        issues = []
+        if memberships[child.member.pk] != 1:
+            issues.append("Mitgliedschaft fehlt oder ist nicht eindeutig.")
+        effective = None
+        if (birth.month, birth.day) == (2, 29):
+            issues.append("Schalttag: Wechseltermin manuell prüfen.")
+        elif birth.year + 19 <= date.max.year:
+            effective = date(birth.year + 19, 1, 1)
+        rows.append(
+            ChildReview(
+                child.member,
+                payers.get(child.contract.pk),
+                tariffs.get(child.contract.pk),
+                effective,
+                issues,
+            )
+        )
+    return rows

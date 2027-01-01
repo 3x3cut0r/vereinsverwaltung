@@ -1,0 +1,33 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Volljährige Familienkinder" %}{% endblock %}
+{% block content %}
+  <p><a href="{% url 'tariffs' %}">{% translate "Zurück zu den Beitragstarifen" %}</a></p>
+  <h1>{% translate "Volljährige Familienkinder" %}</h1>
+  <p>{% translate "Die Liste zeigt Kinder ab 18 im Familienvertrag des Vereins. Der mögliche Wechseltermin ist der 1. Januar nach dem 18. Geburtstag. Die Prüfung ändert keine Verträge oder Beiträge." %}</p>
+  <form class="member-form contract-form" method="get">
+    <label for="as_of">{% translate "Stichtag" %}</label>
+    <input id="as_of" name="as_of" type="date" required value="{{ as_of|date:'Y-m-d' }}">
+    {% if invalid %}<p role="alert">{% translate "Bitte wähle einen gültigen Stichtag." %}</p>{% endif %}
+    <button type="submit">{% translate "Liste anzeigen" %}</button>
+  </form>
+  {% if not invalid %}
+    <section class="member-section" aria-labelledby="review-date">
+      <h2 id="review-date">{% translate "Stand vom" %} {{ as_of|date:"d.m.Y" }}</h2>
+      <ul>
+        {% for row in rows %}
+          <li>
+            <strong>{{ row.member.person.first_name }} {{ row.member.person.last_name }}</strong> ({{ row.member.number }})
+            <p class="contract-meta">{% translate "Geboren am" %} {{ row.member.person.birth_date|date:"d.m.Y" }}<br>
+              {% if row.effective %}{% translate "Möglicher Wechsel:" %} {{ row.effective|date:"d.m.Y" }}{% endif %}</p>
+            <p>{% if row.tariff %}{% translate "Tarif:" %} {{ row.tariff }}{% else %}{% translate "Tarif fehlt" %}{% endif %}<br>
+              {% if row.payer %}{% translate "Zahler:" %} {{ row.payer.first_name }} {{ row.payer.last_name }}{% else %}{% translate "Zahler ungeklärt" %}{% endif %}</p>
+            {% for issue in row.issues %}<p>{{ issue }}</p>{% endfor %}
+          </li>
+        {% empty %}
+          <li>{% translate "Zum Stichtag sind keine volljährigen Familienkinder erfasst." %}</li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
+{% endblock %}

@@ -169,6 +169,10 @@ These tests map parts of the acceptance cases, not execution results or producti
 
 `test_csv_accepts_content_of_exactly_one_mib` and `test_csv_accepts_exactly_100_columns` check the inclusive CSV parser limits. `test_import_request_accepts_exactly_two_mib` checks the separate HTTP request limit. Oversized files, requests and CSV headers are rejected. Equivalent exact file-size and column-count boundaries for XLS and XLSX remain untested.
 
+### T06b.1 F05 age review
+
+`app_tests/test_age_review.py` covers treasury-only GET `/fees/age-review/`, the default and explicit `as_of` dates, inclusive age and assignment boundaries, missed transitions, spouse and department exclusions, payer changes, missing data and leap-day review. Check that viewing the list changes no records. The F05 switch, tariff classification and payment checks remain separate.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |
