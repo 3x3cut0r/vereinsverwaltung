@@ -16,6 +16,16 @@ if TYPE_CHECKING:
     from django.utils.functional import _StrPromise
 
 
+CLASSIFICATION_CHOICES = [
+    ("", _("Bitte wählen")),
+    *(
+        (value, label)
+        for value, label in TariffVersion.Classification.choices
+        if value != TariffVersion.Classification.UNKNOWN
+    ),
+]
+
+
 class _YearField(forms.IntegerField):
     def to_python(self, value: object) -> int | None:
         if value in self.empty_values:
@@ -44,6 +54,7 @@ def _money_field(label: str | _StrPromise, *, required: bool = True) -> forms.De
 
 class TariffForm(forms.Form):
     name = forms.CharField(label=_("Tarifname"), max_length=100)
+    classification = forms.ChoiceField(label=_("Tarifklasse"), choices=CLASSIFICATION_CHOICES)
     year = _YearField(label=_("Beitragsjahr"))
     annual_date = _date_field(_("Jahresstichtag"))
     late_date = _date_field(_("Stichtag für späten Eintritt"))
@@ -67,6 +78,11 @@ class TariffForm(forms.Form):
                     "late_date", _("Dieser Stichtag muss nach dem Jahresstichtag liegen.")
                 )
         return data
+
+
+class ClassifyForm(forms.Form):
+    tariff_id = forms.IntegerField(min_value=1, max_value=2**63 - 1, widget=forms.HiddenInput)
+    classification = forms.ChoiceField(label=_("Tarifklasse"), choices=CLASSIFICATION_CHOICES)
 
 
 class AssignForm(forms.Form):

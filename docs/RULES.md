@@ -129,6 +129,8 @@ Automatic invoice email is **off by default**, independent of age-change notices
 
 ### Age changes (F04–F05, B03, B07–B08)
 
+**T06b.2 decision (01.01.2027, source: user confirmation):** Treasury must explicitly classify each new annual tariff version at `/fees/` as `Einzel aktiv`, `Einzel passiv`, `Familie` or `Sonstiger Tarif`. Treasury assigns existing unclassified versions once; reject stale submissions and never infer classifications. The family age review flags unknown and non-family classifications. Classification does not change fees or trigger automatic actions. Multiple tariff versions may share a classification; classification is not unique. This decision specifies requirements, not implementation.
+
 - Record the family role (child, spouse/partner or parent) independently of who pays. A non-paying family tariff, a shared account or an age difference does not identify a child. Resolve missing or conflicting roles before automatic changes.
 - At the selected date, list **children still on the family tariff aged 18 or older**, including missed transitions. Show the birthday, effective date, payer and any blocker. Keep the list available even when automation is off. Spouses remain on the family tariff, including when the last child leaves.
 - A club-wide switch controls automatic child transitions. Off: list for manual review only. On: change the eligible child to active membership and an individual active fee, retaining the existing payer. Verify mandate coverage before collection. Do not duplicate the family charge or change the spouse's tariff.

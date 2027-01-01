@@ -12,6 +12,7 @@ from config.club.models import (
     Membership,
     PayerAssignment,
     Person,
+    TariffVersion,
 )
 
 
@@ -61,7 +62,12 @@ def review_children(as_of: date) -> list[ChildReview]:
     fees = FeeAssignment.objects.filter(
         contract_id__in=contracts, year=as_of.year, tariff__year=as_of.year
     )
-    tariffs = dict(fees.values_list("contract_id", "tariff__name"))
+    tariffs = {
+        key: (name, classification)
+        for key, name, classification in fees.values_list(
+            "contract_id", "tariff__name", "tariff__classification"
+        )
+    }
     payers: dict[int, Person | None] = {}
     current = PayerAssignment.objects.filter(active, contract_id__in=contracts)
     for payer in current.select_related("person", "contract").only(
@@ -73,6 +79,11 @@ def review_children(as_of: date) -> list[ChildReview]:
     rows = []
     for child, birth in candidates:
         issues = []
+        name, classification = tariffs.get(child.contract.pk, (None, None))
+        if classification == TariffVersion.Classification.UNKNOWN:
+            issues.append("Tarifklasse ungeklärt.")
+        elif classification and classification != TariffVersion.Classification.FAMILY:
+            issues.append("Kein Familientarif. Bitte prüfe die Zuordnung.")
         if memberships[child.member.pk] != 1:
             issues.append("Mitgliedschaft fehlt oder ist nicht eindeutig.")
         effective = None
@@ -84,7 +95,7 @@ def review_children(as_of: date) -> list[ChildReview]:
             ChildReview(
                 child.member,
                 payers.get(child.contract.pk),
-                tariffs.get(child.contract.pk),
+                name,
                 effective,
                 issues,
             )

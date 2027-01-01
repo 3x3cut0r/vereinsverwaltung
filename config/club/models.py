@@ -338,8 +338,18 @@ class Mandate(models.Model):
 
 
 class TariffVersion(models.Model):
+    class Classification(models.TextChoices):
+        UNKNOWN = "unknown", _("Ungeklärt")
+        ACTIVE = "active", _("Einzel aktiv")
+        PASSIVE = "passive", _("Einzel passiv")
+        FAMILY = "family", _("Familie")
+        OTHER = "other", _("Sonstiger Tarif")
+
     id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
     name: models.CharField[str, str] = models.CharField(max_length=100)
+    classification: models.CharField[str, str] = models.CharField(
+        max_length=7, choices=Classification.choices, default=Classification.UNKNOWN
+    )
     year: models.PositiveSmallIntegerField[int, int] = models.PositiveSmallIntegerField()
     annual_date: models.DateField[date, date] = models.DateField()
     late_date: models.DateField[date, date] = models.DateField()
@@ -370,6 +380,12 @@ class TariffVersion(models.Model):
             models.CheckConstraint(
                 condition=models.Q(name__regex=_NONBLANK_NAME, source__regex=_NONBLANK_NAME),
                 name="club_tariffversion_required_text",
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    classification__in=("unknown", "active", "passive", "family", "other")
+                ),
+                name="club_tariffversion_valid_classification",
             ),
         ]
 

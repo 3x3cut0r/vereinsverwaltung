@@ -13,7 +13,14 @@ from django.views.decorators.http import require_http_methods
 from config.access import roles_for
 from config.club.age_review import review_children
 from config.club.fee_calculation import calculate_fee
-from config.club.fee_forms import AssignForm, CalculateForm, ExceptionForm, TariffForm
+from config.club.fee_forms import (
+    CLASSIFICATION_CHOICES,
+    AssignForm,
+    CalculateForm,
+    ClassifyForm,
+    ExceptionForm,
+    TariffForm,
+)
 from config.club.models import Contract, FeeAssignment, FeeException, TariffVersion
 
 
@@ -42,10 +49,27 @@ def age_review(request: HttpRequest) -> HttpResponse:
 @require_http_methods(["GET", "POST"])
 def tariffs(request: HttpRequest) -> HttpResponse:
     actor = _treasurer(request)
-    form = TariffForm(request.POST if request.method == "POST" else None)
-    if request.method == "POST":
+    form = TariffForm()
+    status = 200
+    error_message = ""
+    if request.method == "POST" and request.POST.get("action") == "classify":
+        choice = ClassifyForm(request.POST)
+        if not choice.is_valid():
+            status = 400
+            error_message = "Bitte wähle einen Tarif und eine gültige Tarifklasse."
+        else:
+            updated = TariffVersion.objects.filter(
+                pk=choice.cleaned_data["tariff_id"],
+                classification=TariffVersion.Classification.UNKNOWN,
+            ).update(classification=choice.cleaned_data["classification"])
+            if updated:
+                return redirect("tariffs")
+            status = 409
+            error_message = "Der Tarif ist bereits zugeordnet oder nicht mehr verfügbar."
+    elif request.method == "POST":
         if request.POST.get("action") != "tariff":
             raise PermissionDenied
+        form = TariffForm(request.POST)
         if form.is_valid():
             try:
                 with transaction.atomic():
@@ -58,7 +82,13 @@ def tariffs(request: HttpRequest) -> HttpResponse:
     return render(
         request,
         "fees/tariffs.html",
-        {"tariff_form": form, "tariffs": TariffVersion.objects.order_by("-year", "name")},
+        {
+            "tariff_form": form,
+            "tariffs": TariffVersion.objects.order_by("-year", "name"),
+            "classification_choices": CLASSIFICATION_CHOICES,
+            "classification_error": error_message,
+        },
+        status=status,
     )
 
 
