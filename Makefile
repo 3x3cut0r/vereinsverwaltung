@@ -10,7 +10,7 @@ dev:
 	@printf 'Local DEV: http://127.0.0.1:%s/\n' "$${LOCAL_PORT:-8000}"
 
 dev-demo:
-	$(LOCAL) exec web python manage.py import_demo 1
+	$(LOCAL) exec web python manage.py import_demo 1 --local-accounts
 
 dev-stop:
 	$(LOCAL) down

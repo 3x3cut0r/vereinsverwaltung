@@ -47,10 +47,12 @@ make dev-demo
 This runs the following interactive command:
 
 ```bash
-bash tools/local_compose.sh exec web python manage.py import_demo 1
+bash tools/local_compose.sh exec web python manage.py import_demo 1 --local-accounts
 ```
 
-Enter only the administrator password, twice. The other seven accounts have unusable passwords until an administrator sets them through `/accounts/`. Import is atomic and displays the `Demo-Daten` banner. Startup no longer runs the legacy seed or account setup. Neither `make dev-reset` nor `make dev-password` is for G11 imports.
+For `make dev-demo`, enter a unique local test password twice. All nine logins share it. `developer@example.invalid` has all eight application roles and all demo departments, without Django staff or superuser privileges. The single-role logins use `@example.invalid` with `administrator`, `membership`, `treasurer`, `board`, `department`, `preview`, `importer` or `exporter`.
+
+The wizard and `import_demo 1` without the flag still set only the administrator password. The other seven accounts have unusable passwords until an administrator sets them through `/accounts/`. Import is atomic and displays the `Demo-Daten` banner. Neither `make dev-reset` nor `make dev-password` is for G11 imports.
 
 Only a LOCAL operator may restore package member and department data and names in place:
 

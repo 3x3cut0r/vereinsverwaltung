@@ -12,6 +12,7 @@ from django.db import OperationalError, connection, transaction
 from django.utils.timezone import now
 from django.views.decorators.debug import sensitive_variables
 
+from config.access import ROLES
 from config.club.models import (
     Affiliation,
     ClubProfile,
@@ -33,6 +34,8 @@ from config.club.models import (
     installation_state,
 )
 from sandbox.demo_package import DemoPackage, reference_package
+
+DEVELOPER_EMAIL = "developer@example.invalid"
 
 
 class DemoError(Exception):
@@ -65,6 +68,14 @@ def package_for(version: str) -> DemoPackage:
         return reference_package(version)
     except ValueError as error:
         raise DemoError("Diese Version des Demo-Pakets wird nicht unterstützt.") from error
+
+
+def require_local_accounts_target() -> None:
+    if settings.ENVIRONMENT != "local" or connection.settings_dict["NAME"] not in {
+        "club_local",
+        "test_club_local",
+    }:
+        raise DemoError("Gemeinsame Demo-Passwörter sind nur in der lokalen Sandbox zulässig.")
 
 
 def admin_email(package: DemoPackage) -> str:
@@ -161,20 +172,35 @@ def _create_members(package: DemoPackage, departments: dict[str, Department]) ->
 
 @sensitive_variables("password")
 @transaction.atomic
-def import_demo(version: str, password: str, *, expires_at: datetime | None = None) -> None:
+def import_demo(
+    version: str,
+    password: str,
+    *,
+    expires_at: datetime | None = None,
+    local_accounts: bool = False,
+) -> None:
+    if local_accounts:
+        require_local_accounts_target()
     package = package_for(version)
     profile = ClubProfile.objects.select_for_update().filter(pk=1, fresh_marker=True).first()
     if profile is None:
         raise DemoError("Der Demo-Import erfordert eine neue Installation.")
-    email = admin_email(package)
-    administrator = User(username=email, email=email)
     if not password.strip():
         raise DemoError("Das Passwort darf nicht leer sein.")
+    users = {
+        account.email: User(username=account.email, email=account.email)
+        for account in package.accounts
+    }
+    developer = User(username=DEVELOPER_EMAIL, email=DEVELOPER_EMAIL) if local_accounts else None
+    password_users = (
+        [*users.values(), developer] if developer is not None else [users[admin_email(package)]]
+    )
     try:
-        validate_password(password, administrator)
+        for user in password_users:
+            validate_password(password, user)
+            user.set_password(password)
     except ValidationError as error:
         raise DemoError(" ".join(error.messages)) from error
-    administrator.set_password(password)
     _lock_data()
     require_fresh_target()
     _check_note_fields()
@@ -186,16 +212,25 @@ def import_demo(version: str, password: str, *, expires_at: datetime | None = No
         )
         for item in package.departments
     }
+    groups: dict[str, Group] = {}
     for account in package.accounts:
-        if account.role == "administrator":
-            user = administrator
-        else:
-            user = User(username=account.email, email=account.email)
+        user = users[account.email]
+        if not local_accounts and account.role != "administrator":
             user.set_unusable_password()
         user.save(force_insert=True)
-        user.groups.add(Group.objects.create(name=account.role))
+        group = Group.objects.create(name=account.role)
+        groups[account.role] = group
+        user.groups.add(group)
         if account.head_of:
             departments[account.head_of].heads.add(user)
+    if developer is not None:
+        developer.save(force_insert=True)
+        for role in ROLES:
+            if role not in groups:
+                groups[role] = Group.objects.create(name=role)
+        developer.groups.set(groups[role] for role in ROLES)
+        for department in departments.values():
+            department.heads.add(developer)
     _create_members(package, departments)
     profile.name, profile.short_name = package.name, package.short_name
     profile.fresh_marker = False
@@ -250,19 +285,32 @@ def reset_demo(confirmation: str) -> None:
     _check_note_fields()
     _require_original(profile.demo_inventory == _inventory())
     _require_original(not MemberNote.objects.exists() and not RosterPerson.objects.exists())
-    for user, account in zip(User.objects.order_by("pk"), package.accounts, strict=True):
+    users = list(User.objects.order_by("pk"))
+    expected_roles = {account.email: {account.role} for account in package.accounts}
+    local_accounts = len(users) == len(package.accounts) + 1
+    if local_accounts:
+        require_local_accounts_target()
+        # Local import appends the developer after the versioned accounts.
+        expected_roles[DEVELOPER_EMAIL] = set(ROLES)
+    _require_original(len(users) == len(expected_roles))
+    group_names = {role for roles in expected_roles.values() for role in roles}
+    _require_original(set(Group.objects.values_list("name", flat=True)) == group_names)
+    _require_original(not Group.objects.filter(permissions__isnull=False).exists())
+    for user, (email, roles) in zip(users, expected_roles.items(), strict=True):
         _require_original(
-            user.username == user.email == account.email
+            user.username == user.email == email
             and not user.is_staff
             and not user.is_superuser
-            and list(user.groups.values_list("name", flat=True)) == [account.role]
+            and set(user.groups.values_list("name", flat=True)) == roles
             and not user.user_permissions.exists()
-            and not user.groups.filter(permissions__isnull=False).exists()
         )
     departments = list(Department.objects.order_by("pk"))
     for department, item in zip(departments, package.departments, strict=True):
-        heads = [account.email for account in package.accounts if account.head_of == item.name]
-        _require_original(list(department.heads.values_list("email", flat=True)) == heads)
+        heads = {account.email for account in package.accounts if account.head_of == item.name}
+        if local_accounts:
+            heads.add(DEVELOPER_EMAIL)
+        _require_original(set(department.heads.values_list("email", flat=True)) == heads)
+    for department, item in zip(departments, package.departments, strict=True):
         if department.name != item.name:
             # Free swapped unique names before restoring any original name.
             Department.objects.filter(pk=department.pk).update(name=str(uuid4()))

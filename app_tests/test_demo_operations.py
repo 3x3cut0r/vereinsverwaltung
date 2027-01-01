@@ -5,17 +5,20 @@ from collections.abc import Callable, Iterator
 from datetime import date
 from decimal import Decimal
 from secrets import token_urlsafe
+from typing import Any
 from unittest.mock import patch
 
 import pytest
 from django.conf import settings
-from django.contrib.auth.models import Group, User
+from django.contrib.auth import authenticate
+from django.contrib.auth.models import Group, Permission, User
 from django.core import mail
 from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError, connection
 from django.test import override_settings
 
+from config.access import ROLES
 from config.club.models import (
     AccountRevision,
     Affiliation,
@@ -38,6 +41,8 @@ from sandbox.demo_package import reference_package
 
 pytestmark = pytest.mark.django_db
 PASSWORD_READER = "sandbox.management.commands.import_demo.read_password"
+GETPASS = "sandbox.management.commands.demo_accounts.getpass"
+DEVELOPER_EMAIL = "developer@example.invalid"
 PACKAGE = reference_package("1")
 
 
@@ -75,6 +80,8 @@ def demo_state() -> tuple[list[object], ...]:
         list(CollectionSchedule.objects.order_by("pk").values()),
         list(VoucherProgram.objects.order_by("pk").values()),
         list(Voucher.objects.order_by("pk").values()),
+        list(User.user_permissions.through.objects.order_by("user_id", "permission_id").values()),
+        list(Group.permissions.through.objects.order_by("group_id", "permission_id").values()),
     )
 
 
@@ -144,6 +151,95 @@ def test_import_demo_installs_full_reference_package(imported_demo: str) -> None
             [account.head_of] if account.head_of is not None else []
         )
     assert not mail.outbox
+
+
+@pytest.fixture
+def imported_local_demo(local_demo_db: None) -> str:
+    password = token_urlsafe(24)
+    with (
+        patch("sys.stdin.isatty", return_value=True),
+        patch(GETPASS, side_effect=[password] * 2) as prompt,
+    ):
+        call_command("import_demo", "1", "--local-accounts")
+
+    assert prompt.call_count == 2
+    return password
+
+
+def test_import_demo_local_accounts_installs_nine_shared_password_logins(
+    imported_local_demo: str,
+) -> None:
+    assert_reference_rows()
+    expected = {
+        account.email: ({account.role}, {account.head_of} if account.head_of else set())
+        for account in PACKAGE.accounts
+    }
+    expected[DEVELOPER_EMAIL] = (
+        set(ROLES),
+        {department.name for department in PACKAGE.departments},
+    )
+    assert User.objects.count() == 9
+    assert set(User.objects.values_list("username", flat=True)) == expected.keys()
+    for email, (roles, scopes) in expected.items():
+        user = User.objects.get(username=email, email=email)
+        assert user.is_active and not user.is_staff and not user.is_superuser
+        assert authenticate(username=email, password=imported_local_demo) == user
+        assert set(user.groups.values_list("name", flat=True)) == roles
+        assert set(Department.objects.filter(heads=user).values_list("name", flat=True)) == scopes
+    assert not mail.outbox
+
+
+@pytest.mark.usefixtures("local_demo_db")
+@pytest.mark.parametrize("environment", ["ci", "dev", "prod"])
+def test_import_demo_local_accounts_refuses_non_local_before_prompt(
+    environment: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    before = demo_state()
+    monkeypatch.setitem(connection.settings_dict, "NAME", f"test_club_{environment}")
+    with (
+        override_settings(
+            ENVIRONMENT=environment,
+            DEBUG=False,
+            SECURE_SSL_REDIRECT=True,
+            CSRF_COOKIE_SECURE=True,
+            SESSION_COOKIE_SECURE=True,
+            DEV_REVISION="a" * 40,
+        ),
+        patch("sys.stdin.isatty", return_value=True),
+        patch(GETPASS) as prompt,
+        pytest.raises(CommandError) as error,
+    ):
+        call_command("import_demo", "1", "--local-accounts")
+
+    assert "unrecognized arguments" not in str(error.value)
+    prompt.assert_not_called()
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("local_demo_db")
+def test_import_demo_local_accounts_rolls_back_after_developer_write() -> None:
+    before = demo_state()
+    password = token_urlsafe(24)
+    original_save = User.save
+    developer_written = False
+
+    def fail_after_developer_write(user: User, *args: Any, **kwargs: Any) -> None:
+        nonlocal developer_written
+        original_save(user, *args, **kwargs)
+        if user.username == DEVELOPER_EMAIL:
+            developer_written = User.objects.filter(pk=user.pk).exists()
+            raise IntegrityError("Synthetic developer account write failure")
+
+    with (
+        patch("sys.stdin.isatty", return_value=True),
+        patch(GETPASS, side_effect=[password] * 2),
+        patch.object(User, "save", fail_after_developer_write),
+        pytest.raises((CommandError, IntegrityError)),
+    ):
+        call_command("import_demo", "1", "--local-accounts")
+
+    assert developer_written
+    assert_unchanged(before)
 
 
 def test_import_demo_refuses_duplicate(imported_demo: str) -> None:
@@ -424,6 +520,85 @@ def test_reset_demo_rolls_back_after_partial_restore() -> None:
         pytest.raises(CommandError),
     ):
         call_command("reset_demo", "--confirm", "club_local")
+    assert_unchanged(before)
+
+
+@pytest.mark.usefixtures("imported_local_demo")
+def test_reset_demo_restores_local_demo_without_changing_accounts() -> None:
+    Person.objects.update(first_name="Edited")
+    department = Department.objects.get(name="Walking")
+    department.name = "Edited department"
+    department.save(update_fields=["name"])
+    assert User.objects.count() == 9
+    accounts = demo_state()[1:5]
+    heads = list(Department.objects.order_by("pk", "heads").values_list("pk", "heads"))
+
+    call_command("reset_demo", "--confirm", "club_local")
+
+    assert_reference_rows()
+    if demo_state()[1:5] != accounts:
+        pytest.fail("Reset changed local demo accounts or roles")
+    assert list(Department.objects.order_by("pk", "heads").values_list("pk", "heads")) == heads
+    assert not mail.outbox
+
+
+@pytest.mark.usefixtures("imported_local_demo")
+@pytest.mark.parametrize(
+    "change",
+    [
+        "username",
+        "email",
+        "staff",
+        "superuser",
+        "user-permission",
+        "group-permission",
+        "missing-role",
+        "extra-role",
+        "changed-demo-role",
+        "missing-head",
+        "extra-head",
+        "extra-user",
+        "extra-group",
+    ],
+)
+def test_reset_demo_refuses_changed_local_demo_accounts(change: str) -> None:
+    developer = User.objects.get(username=DEVELOPER_EMAIL)
+    department = Department.objects.get(name="Walking")
+    board = User.objects.get(username="board@example.invalid")
+    if change == "username":
+        User.objects.filter(pk=developer.pk).update(username="other@example.invalid")
+    elif change == "email":
+        User.objects.filter(pk=developer.pk).update(email="other@example.invalid")
+    elif change == "staff":
+        User.objects.filter(pk=developer.pk).update(is_staff=True)
+    elif change == "superuser":
+        User.objects.filter(pk=developer.pk).update(is_superuser=True)
+    elif change in {"user-permission", "group-permission"}:
+        permission = Permission.objects.get(content_type__app_label="auth", codename="change_user")
+        if change == "user-permission":
+            developer.user_permissions.add(permission)
+        else:
+            Group.objects.get(name="board").permissions.add(permission)
+    elif change == "missing-role":
+        developer.groups.remove(Group.objects.get(name="board"))
+    elif change == "extra-role":
+        developer.groups.add(Group.objects.create(name="unrelated"))
+    elif change == "changed-demo-role":
+        board.groups.add(Group.objects.get(name="administrator"))
+    elif change == "missing-head":
+        department.heads.remove(developer)
+    elif change == "extra-head":
+        department.heads.add(board)
+    elif change == "extra-user":
+        User.objects.create_user(username="unrelated@example.invalid")
+    else:
+        Group.objects.create(name="unrelated")
+    Person.objects.update(first_name="Edited")
+    before = demo_state()
+
+    with pytest.raises(CommandError, match="nicht eindeutig"):
+        call_command("reset_demo", "--confirm", "club_local")
+
     assert_unchanged(before)
 
 
