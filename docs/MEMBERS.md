@@ -48,7 +48,7 @@ The check does not save its inputs, create charges or collect fees. A deferral k
 
 In **Beitragstarife → Volljährige Familienkinder**, treasury can select a date (default: today) to review adults still assigned as children in club-level family contracts. The list includes the 18th birthday and both assignment endpoints. It excludes department contracts and people without a known birth date. Check the displayed annual tariff: a family contract alone does not confirm the tariff type. Missing tariffs, unclear payers and missing or ambiguous memberships are flagged.
 
-The suggested change date is January 1 after the 18th birthday. Review leap-day birthdays manually. The list never changes a contract, tariff or membership.
+The suggested change date follows the club's age-change timing setting. Review leap-day birthdays manually. The list never changes a contract, tariff or membership.
 
 ### T06b.2 tariff classification
 
@@ -57,6 +57,10 @@ At `/fees/`, select `Einzel aktiv`, `Einzel passiv`, `Familie` or `Sonstiger Tar
 ### T06b.3 age-change target tariffs
 
 Under **Beitragstarife → Zieltarife für Alterswechsel** (`/fees/age-targets/`), treasury selects the individual active tariff for age 18 and the individual passive tariff for age 65. Check the effective year before saving: each choice is final. Even a single eligible tariff requires an explicit selection. The family age review shows the target for the effective year or warns when it is missing. Neither step changes a member's tariff.
+
+### T06b.4 age-change timing
+
+Under **Beitragstarife → Einstellungen für Alterswechsel** (`/fees/age-settings/`), treasury manages one club-wide timing setting for both ages 18 and 65. The default is January 1 following the birthday; the alternative is the birthday itself. The effective year determines which target tariff the family age review displays. Review leap-day birthdays manually. The setting and review do not automate transitions or change fees, contracts or memberships.
 
 ## T05a collection planning
 

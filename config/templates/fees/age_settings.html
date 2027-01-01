@@ -1,0 +1,35 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Einstellungen für Alterswechsel" %}{% endblock %}
+{% block page_styles %}
+  .age-timing { max-width: 56ch; }
+  .age-timing fieldset { padding: .25rem 1rem .75rem; background: white; }
+  .age-timing legend { padding-inline: .35rem; font-weight: 650; }
+  .age-timing-option + .age-timing-option { border-block-start: 1px solid #bbcec5; }
+  .age-timing-option label { display: flex; align-items: baseline; gap: .65rem;
+    margin: 0; padding-block: .65rem; cursor: pointer; }
+  .age-timing-option input { width: auto; margin: 0; accent-color: #10624f; }
+  .age-timing-saved { border-inline-start: .25rem solid #10624f; padding-inline-start: .75rem; }
+{% endblock %}
+{% block content %}
+  <p><a href="{% url 'tariffs' %}">{% translate "Zurück zu den Beitragstarifen" %}</a></p>
+  <h1>{% translate "Einstellungen für Alterswechsel" %}</h1>
+
+  <form class="age-timing" method="post" action="{% url 'age-settings' %}">
+    {% csrf_token %}
+    <p id="age-timing-scope">{% translate "Diese Einstellung gilt im ganzen Verein für den 18. und den 65. Geburtstag. Das Speichern ändert keine Beiträge, Verträge oder Mitgliedschaften." %}</p>
+    {% if saved %}
+      <p class="age-timing-saved" role="status">{% translate "Die Einstellung wurde gespeichert." %}</p>
+    {% endif %}
+    <fieldset aria-describedby="age-timing-scope{% if form.timing.errors %} {{ form.timing.auto_id }}_error{% endif %}">
+      <legend>{{ form.timing.label }}</legend>
+      {% if form.timing.errors %}
+        <div role="alert">{{ form.timing.errors }}</div>
+      {% endif %}
+      {% for option in form.timing %}
+        <div class="age-timing-option">{{ option }}</div>
+      {% endfor %}
+    </fieldset>
+    <button type="submit">{% translate "Einstellung speichern" %}</button>
+  </form>
+{% endblock %}

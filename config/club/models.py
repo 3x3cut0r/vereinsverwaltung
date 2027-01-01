@@ -415,6 +415,26 @@ class AgeTarget(models.Model):
         ]
 
 
+class AgeTiming(models.Model):
+    class Timing(models.TextChoices):
+        NEXT_YEAR = "next_year", _("1. Januar des Folgejahres")
+        BIRTHDAY = "birthday", _("Am Geburtstag")
+
+    id: models.IntegerField[int, int] = models.IntegerField(primary_key=True, default=1)
+    timing: models.CharField[str, str] = models.CharField(
+        max_length=9, choices=Timing.choices, default=Timing.NEXT_YEAR
+    )
+
+    class Meta:
+        constraints = [
+            models.CheckConstraint(condition=models.Q(pk=1), name="club_age_timing_singleton"),
+            models.CheckConstraint(
+                condition=models.Q(timing__in=("next_year", "birthday")),
+                name="club_age_timing_valid_timing",
+            ),
+        ]
+
+
 class FeeAssignment(models.Model):
     id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
     contract: models.ForeignKey[Contract, Contract] = models.ForeignKey(

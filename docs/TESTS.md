@@ -191,6 +191,15 @@ These tests map parts of the acceptance cases, not execution results or producti
 - Show the effective year's target in the family age review, or a warning if it is missing. Check different effective years independently.
 - Verify selection and review apply no changes to fees, contracts or memberships and trigger no automatic transition.
 
+### T06b.4 age-change timing acceptance
+
+`app_tests/test_age_timing.py` covers the following cases:
+
+- Require treasury access to `/fees/age-settings/` and enforce CSRF; reject invalid or unauthorized submissions without writes.
+- Use one shared club-wide setting for ages 18 and 65. Check the default January 1 following the birthday and the alternative birthday date for both thresholds.
+- Use the effective year to select the target shown in the family age review, including a missing-target warning. Leave leap-day birthdays for manual review.
+- Verify settings and review do not change fees, contracts or memberships and do not trigger automatic transitions or enable the child-transition switch.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |
