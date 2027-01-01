@@ -38,7 +38,13 @@ Import version `1` only into a fresh non-production installation: local or prote
 bash tools/local_compose.sh exec web python manage.py approve_setup <uuid> --demo-version 1
 ```
 
-Complete setup in the original browser session. Alternatively, an operator who has verified the local target may run the interactive import:
+Complete setup in the original browser session. Alternatively, after `make dev`, an operator who has verified the fresh local target can import directly without the wizard:
+
+```bash
+make dev-demo
+```
+
+This runs the following interactive command:
 
 ```bash
 bash tools/local_compose.sh exec web python manage.py import_demo 1

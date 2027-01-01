@@ -1,5 +1,7 @@
 # Arbeitsplan
 
+- [x] Local demo shortcut: `make -n dev-demo` failed before implementation and now resolves to the interactive local import. `make check` passed. Next: run `make dev-demo` manually on a fresh local installation after `make dev`.
+
 Local Docker and disposable environment isolation checks passed. No remote application deployment. Each task includes its [acceptance tests](docs/TESTS.md). Leave partially verified tasks open.
 
 - [ ] **T00 · Referenzanalyse** – docs/DEMO.md vervollständigen. Jede Zeile hat Quelle, Zielfunktion und Test. Bei fehlendem Zugang Versuch protokollieren und unbestätigte Punkte offen lassen. T01 darf nach dem Versuch starten.
