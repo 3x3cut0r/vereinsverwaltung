@@ -30,6 +30,7 @@ FEES = "/fees/"
 TARIFF_POST = {
     "action": "tariff",
     "name": "Test annual tariff",
+    "classification": "active",
     "year": "2025",
     "annual_date": "2025-03-20",
     "late_date": "2025-08-01",
@@ -209,6 +210,7 @@ def test_creates_tariff_with_configured_values_and_actor(
     assert treasurer_client.post(FEES, TARIFF_POST).status_code == 302
     tariff = TariffVersion.objects.get()
     assert tariff.name == TARIFF_POST["name"]
+    assert tariff.classification == TARIFF_POST["classification"]
     assert tariff.year == 2025
     assert (tariff.annual_date, tariff.late_date) == (date(2025, 3, 20), date(2025, 8, 1))
     assert (tariff.full_amount, tariff.late_amount) == (Decimal("83.40"), Decimal("27.15"))

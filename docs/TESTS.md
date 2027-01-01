@@ -173,6 +173,15 @@ These tests map parts of the acceptance cases, not execution results or producti
 
 `app_tests/test_age_review.py` covers treasury-only GET `/fees/age-review/`, the default and explicit `as_of` dates, inclusive age and assignment boundaries, missed transitions, spouse and department exclusions, payer changes, missing data and leap-day review. Check that viewing the list changes no records. The F05 switch, tariff classification and payment checks remain separate.
 
+### T06b.2 tariff classification acceptance
+
+`app_tests/test_tariff_migration.py` checks the upgrade with existing annual versions. `app_tests/test_tariff_classification.py` covers the treasury and review workflows:
+
+- Require treasury to explicitly select `Einzel aktiv`, `Einzel passiv`, `Familie` or `Sonstiger Tarif` for each new annual version at `/fees/`; reject missing or invalid values and unauthorized writes.
+- Preserve existing unknown classifications until treasury assigns each once. Reject stale or repeated assignments without overwriting the current value; never infer a classification from tariff names, amounts, contracts or other data.
+- Allow multiple versions to share a classification. Flag unknown and non-family classifications in the family age review; retain the existing review boundaries.
+- Verify classification and review do not change fees, contracts or memberships and trigger no automatic action.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |

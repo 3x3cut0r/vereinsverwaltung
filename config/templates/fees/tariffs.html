@@ -1,5 +1,5 @@
 {% extends "workspace.html" %}
-{% load i18n %}
+{% load i18n l10n %}
 {% block title %}{% translate "Beitragstarife" %}{% endblock %}
 {% block content %}
   <p><a href="{% url 'contracts' %}">{% translate "Zurück zu den Verträgen" %}</a></p>
@@ -11,6 +11,9 @@
 
   <section class="member-section" aria-labelledby="existing-tariffs">
     <h2 id="existing-tariffs">{% translate "Erfasste Tarife" %}</h2>
+    {% if classification_error %}
+      <p role="alert">{{ classification_error }}</p>
+    {% endif %}
     <ul>
       {% for tariff in tariffs %}
         <li>
@@ -20,6 +23,24 @@
           <p class="contract-meta">{% translate "Stichtag für späten Eintritt:" %} {{ tariff.late_date|date:"d.m.Y" }}<br>
             {% translate "Beitrag bei spätem Eintritt:" %} {{ tariff.late_amount|floatformat:2 }}&nbsp;EUR</p>
           <p class="contract-meta">{% translate "Quelle:" %} {{ tariff.source }}</p>
+          <p class="contract-meta">{% translate "Tarifklasse:" %} {{ tariff.get_classification_display }}</p>
+          {% if tariff.classification == "unknown" %}
+            <p>{% translate "Die Tarifklasse lässt sich nur einmal festlegen." %}</p>
+            <form class="member-form contract-form" method="post">
+              {% csrf_token %}
+              <input type="hidden" name="action" value="classify">
+              <input type="hidden" name="tariff_id" value="{{ tariff.pk|unlocalize }}">
+              <div>
+                <label for="classification-{{ tariff.pk|unlocalize }}">{% translate "Tarifklasse" %}</label>
+                <select id="classification-{{ tariff.pk|unlocalize }}" name="classification" required>
+                  {% for value, label in classification_choices %}
+                    <option value="{{ value }}">{{ label }}</option>
+                  {% endfor %}
+                </select>
+              </div>
+              <button type="submit">{% translate "Tarifklasse speichern" %}</button>
+            </form>
+          {% endif %}
         </li>
       {% empty %}
         <li>{% translate "Noch keine Beitragstarife erfasst." %}</li>

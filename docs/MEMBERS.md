@@ -50,6 +50,10 @@ In **Beitragstarife → Volljährige Familienkinder**, treasury can select a dat
 
 The suggested change date is January 1 after the 18th birthday. Review leap-day birthdays manually. The list never changes a contract, tariff or membership.
 
+### T06b.2 tariff classification
+
+At `/fees/`, select `Einzel aktiv`, `Einzel passiv`, `Familie` or `Sonstiger Tarif` when creating an annual tariff. Existing versions start as `Ungeklärt`. Check the year and source before selecting **Tarifklasse speichern**: treasury can classify each version only once. If another treasurer saved first, check the displayed class. The family age review flags unknown and non-family classes. Classification alone never changes a fee or triggers a transition.
+
 ## T05a collection planning
 
 Treasury manages each year's `second_date` at `/fees/collections/`. December 1 is a suggestion that must be explicitly selected, not an implicit date; the annual date comes from the tariff. Other payment methods are explicitly enabled per year, default off, and apply per contract year.
