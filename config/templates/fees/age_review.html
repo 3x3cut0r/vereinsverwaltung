@@ -4,7 +4,8 @@
 {% block content %}
   <p><a href="{% url 'tariffs' %}">{% translate "Zurück zu den Beitragstarifen" %}</a></p>
   <h1>{% translate "Volljährige Familienkinder" %}</h1>
-  <p>{% translate "Die Liste zeigt Kinder ab 18 im Familienvertrag des Vereins. Der mögliche Wechseltermin ist der 1. Januar nach dem 18. Geburtstag. Die Prüfung ändert keine Verträge oder Beiträge." %}</p>
+  <p>{% translate "Die Liste zeigt Kinder ab 18 im Familienvertrag des Vereins. Die Prüfung ändert keine Verträge oder Beiträge." %}</p>
+  <p><a href="{% url 'age-settings' %}">{% translate "Einstellungen für Alterswechsel" %}</a></p>
   <form class="member-form contract-form" method="get">
     <label for="as_of">{% translate "Stichtag" %}</label>
     <input id="as_of" name="as_of" type="date" required value="{{ as_of|date:'Y-m-d' }}">

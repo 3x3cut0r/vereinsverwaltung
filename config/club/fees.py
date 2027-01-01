@@ -6,6 +6,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.translation import gettext as _
 from django.views.decorators.cache import never_cache
@@ -14,18 +15,27 @@ from django.views.decorators.http import require_http_methods
 
 from config.access import roles_for
 from config.club.age_review import review_children
+from config.club.age_timing import current_timing
 from config.club.fee_calculation import calculate_fee
 from config.club.fee_forms import (
     AGE_TARGET_CLASSES,
     CLASSIFICATION_CHOICES,
     AgeTargetForm,
+    AgeTimingForm,
     AssignForm,
     CalculateForm,
     ClassifyForm,
     ExceptionForm,
     TariffForm,
 )
-from config.club.models import AgeTarget, Contract, FeeAssignment, FeeException, TariffVersion
+from config.club.models import (
+    AgeTarget,
+    AgeTiming,
+    Contract,
+    FeeAssignment,
+    FeeException,
+    TariffVersion,
+)
 
 
 def _treasurer(request: HttpRequest) -> User:
@@ -46,6 +56,26 @@ def age_review(request: HttpRequest) -> HttpResponse:
     if not as_of or as_of.isoformat() != raw or len(request.GET.getlist("as_of")) > 1:
         return render(request, "fees/age_review.html", {"invalid": True}, status=400)
     return render(request, "fees/age_review.html", {"as_of": as_of, "rows": review_children(as_of)})
+
+
+@never_cache
+@sensitive_post_parameters()
+@require_http_methods(["GET", "POST"])
+def age_settings(request: HttpRequest) -> HttpResponse:
+    _treasurer(request)
+    if request.method == "POST":
+        form = AgeTimingForm(request.POST)
+        if form.is_valid():
+            AgeTiming.objects.update_or_create(
+                pk=1, defaults={"timing": form.cleaned_data["timing"]}
+            )
+            return redirect(reverse("age-settings", query={"saved": "1"}))
+        return render(request, "fees/age_settings.html", {"form": form}, status=400)
+
+    form = AgeTimingForm(initial={"timing": current_timing()})
+    return render(
+        request, "fees/age_settings.html", {"form": form, "saved": request.GET.get("saved") == "1"}
+    )
 
 
 @never_cache

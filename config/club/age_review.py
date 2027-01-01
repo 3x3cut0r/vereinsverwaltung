@@ -4,6 +4,7 @@ from datetime import date
 
 from django.db.models import F, Q
 
+from config.club.age_timing import current_timing, effective_date
 from config.club.models import (
     AgeTarget,
     Contract,
@@ -61,13 +62,12 @@ def review_children(as_of: date) -> list[ChildReview]:
             "member__person__last_name",
         )
     )
+    timing = current_timing()
     candidates = []
     for child in children.order_by("member__person__birth_date", "member__number", "pk"):
         birth = child.member.person.birth_date
         if birth:
-            effective = None
-            if (birth.month, birth.day) != (2, 29) and birth.year + 19 <= date.max.year:
-                effective = date(birth.year + 19, 1, 1)
+            effective = effective_date(birth, 18, timing)
             candidates.append((child, birth, effective))
 
     target_tariffs = _target_tariffs(

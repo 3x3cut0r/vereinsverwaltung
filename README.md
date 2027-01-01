@@ -20,6 +20,7 @@ T04 implements [contracts](docs/MEMBERS.md#t04-contracts) with dated individual 
 
 Treasurers can [configure tariffs and check annual fees](docs/MEMBERS.md#t05-fees) for a single contract without creating a charge.
 See also [age-change target tariffs](docs/MEMBERS.md#t06b3-age-change-target-tariffs).
+Treasury can [set the effective date rule](docs/MEMBERS.md#t06b4-age-change-timing) without triggering a transition.
 
 [T05a collection planning](docs/MEMBERS.md#t05a-collection-planning) is implemented with provisional dates; it does not authorize or perform collection.
 

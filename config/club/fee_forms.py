@@ -10,7 +10,7 @@ from typing import TYPE_CHECKING, Any
 from django import forms
 from django.utils.translation import gettext_lazy as _
 
-from .models import FeeException, TariffVersion
+from .models import AgeTiming, FeeException, TariffVersion
 
 if TYPE_CHECKING:
     from django.utils.functional import _StrPromise
@@ -87,6 +87,18 @@ class TariffForm(forms.Form):
 class ClassifyForm(forms.Form):
     tariff_id = forms.IntegerField(min_value=1, max_value=2**63 - 1, widget=forms.HiddenInput)
     classification = forms.ChoiceField(label=_("Tarifklasse"), choices=CLASSIFICATION_CHOICES)
+
+
+class AgeTimingForm(forms.Form):
+    timing = forms.ChoiceField(
+        label=_("Wann wird die Altersgrenze wirksam?"),
+        choices=AgeTiming.Timing.choices,
+        widget=forms.RadioSelect,
+        error_messages={
+            "required": _("Wähle einen Zeitpunkt aus."),
+            "invalid_choice": _("Wähle einen der angezeigten Zeitpunkte aus."),
+        },
+    )
 
 
 class AgeTargetForm(forms.Form):
