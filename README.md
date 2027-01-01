@@ -19,6 +19,7 @@ T03 covers member lists, search, details and membership changes. Administrators 
 T04 implements [contracts](docs/MEMBERS.md#t04-contracts) with dated individual and family assignments, independent payers and mandate evidence. It does not calculate fees. IBAN handling is a separate follow-up.
 
 Treasurers can [configure tariffs and check annual fees](docs/MEMBERS.md#t05-fees) for a single contract without creating a charge.
+See also [age-change target tariffs](docs/MEMBERS.md#t06b3-age-change-target-tariffs).
 
 [T05a collection planning](docs/MEMBERS.md#t05a-collection-planning) is implemented with provisional dates; it does not authorize or perform collection.
 

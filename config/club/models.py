@@ -393,6 +393,28 @@ class TariffVersion(models.Model):
         return f"{self.name} ({self.year})"
 
 
+class AgeTarget(models.Model):
+    id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
+    year: models.PositiveSmallIntegerField[int, int] = models.PositiveSmallIntegerField()
+    age: models.PositiveSmallIntegerField[int, int] = models.PositiveSmallIntegerField()
+    tariff: models.ForeignKey[TariffVersion, TariffVersion] = models.ForeignKey(
+        TariffVersion, on_delete=models.PROTECT
+    )
+    created_by: models.ForeignKey[User, User] = models.ForeignKey(User, on_delete=models.PROTECT)
+    created_at: models.DateTimeField[datetime, datetime] = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["year", "age"], name="club_age_target_year_age"),
+            models.CheckConstraint(
+                condition=models.Q(age__in=(18, 65)), name="club_age_target_valid_age"
+            ),
+            models.CheckConstraint(
+                condition=models.Q(year__range=(1, 9999)), name="club_age_target_valid_year"
+            ),
+        ]
+
+
 class FeeAssignment(models.Model):
     id: models.BigAutoField[int, int] = models.BigAutoField(primary_key=True)
     contract: models.ForeignKey[Contract, Contract] = models.ForeignKey(

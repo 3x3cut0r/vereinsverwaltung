@@ -22,6 +22,9 @@
               {% if row.effective %}{% translate "Möglicher Wechsel:" %} {{ row.effective|date:"d.m.Y" }}{% endif %}</p>
             <p>{% if row.tariff %}{% translate "Tarif:" %} {{ row.tariff }}{% else %}{% translate "Tarif fehlt" %}{% endif %}<br>
               {% if row.payer %}{% translate "Zahler:" %} {{ row.payer.first_name }} {{ row.payer.last_name }}{% else %}{% translate "Zahler ungeklärt" %}{% endif %}</p>
+            {% if row.effective %}
+              <p>{% if row.target_tariff %}{% translate "Zieltarif:" %} {{ row.target_tariff }}{% else %}{% translate "Zieltarif fehlt" %}{% endif %}</p>
+            {% endif %}
             {% for issue in row.issues %}<p>{{ issue }}</p>{% endfor %}
           </li>
         {% empty %}

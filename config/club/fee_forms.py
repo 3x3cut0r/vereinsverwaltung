@@ -24,6 +24,10 @@ CLASSIFICATION_CHOICES = [
         if value != TariffVersion.Classification.UNKNOWN
     ),
 ]
+AGE_TARGET_CLASSES = {
+    18: TariffVersion.Classification.ACTIVE,
+    65: TariffVersion.Classification.PASSIVE,
+}
 
 
 class _YearField(forms.IntegerField):
@@ -83,6 +87,29 @@ class TariffForm(forms.Form):
 class ClassifyForm(forms.Form):
     tariff_id = forms.IntegerField(min_value=1, max_value=2**63 - 1, widget=forms.HiddenInput)
     classification = forms.ChoiceField(label=_("Tarifklasse"), choices=CLASSIFICATION_CHOICES)
+
+
+class AgeTargetForm(forms.Form):
+    year = _YearField(label=_("Beitragsjahr"))
+    age = forms.TypedChoiceField(
+        label=_("Alter"), choices=[(age, str(age)) for age in AGE_TARGET_CLASSES], coerce=int
+    )
+    tariff = forms.IntegerField(label=_("Zieltarif"), min_value=1, max_value=2**63 - 1)
+
+    def clean(self) -> dict[str, Any]:
+        data = super().clean() or {}
+        if self.errors:
+            return data
+        tariff = TariffVersion.objects.filter(
+            pk=data["tariff"], year=data["year"], classification=AGE_TARGET_CLASSES[data["age"]]
+        ).first()
+        if tariff is None:
+            self.add_error(
+                "tariff", _("Wähle einen Tarif, der zum Beitragsjahr und zum Alter passt.")
+            )
+        else:
+            data["tariff"] = tariff
+        return data
 
 
 class AssignForm(forms.Form):

@@ -182,6 +182,15 @@ These tests map parts of the acceptance cases, not execution results or producti
 - Allow multiple versions to share a classification. Flag unknown and non-family classifications in the family age review; retain the existing review boundaries.
 - Verify classification and review do not change fees, contracts or memberships and trigger no automatic action.
 
+### T06b.3 age-change target tariff acceptance
+
+`app_tests/test_age_targets.py` covers the following selection and review cases:
+
+- Require treasury to explicitly select one individual active target for age 18 and one individual passive target for age 65 per effective year at `/fees/age-targets/`; reject unauthorized selections.
+- Reject replacement of an existing selection. Never select a fallback, including when only one option exists.
+- Show the effective year's target in the family age review, or a warning if it is missing. Check different effective years independently.
+- Verify selection and review apply no changes to fees, contracts or memberships and trigger no automatic transition.
+
 ### Acceptance matrix
 
 | ID | Szenario | Erwartung |

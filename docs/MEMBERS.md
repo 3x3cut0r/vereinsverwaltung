@@ -54,6 +54,10 @@ The suggested change date is January 1 after the 18th birthday. Review leap-day 
 
 At `/fees/`, select `Einzel aktiv`, `Einzel passiv`, `Familie` or `Sonstiger Tarif` when creating an annual tariff. Existing versions start as `Ungeklärt`. Check the year and source before selecting **Tarifklasse speichern**: treasury can classify each version only once. If another treasurer saved first, check the displayed class. The family age review flags unknown and non-family classes. Classification alone never changes a fee or triggers a transition.
 
+### T06b.3 age-change target tariffs
+
+Under **Beitragstarife → Zieltarife für Alterswechsel** (`/fees/age-targets/`), treasury selects the individual active tariff for age 18 and the individual passive tariff for age 65. Check the effective year before saving: each choice is final. Even a single eligible tariff requires an explicit selection. The family age review shows the target for the effective year or warns when it is missing. Neither step changes a member's tariff.
+
 ## T05a collection planning
 
 Treasury manages each year's `second_date` at `/fees/collections/`. December 1 is a suggestion that must be explicitly selected, not an implicit date; the annual date comes from the tariff. Other payment methods are explicitly enabled per year, default off, and apply per contract year.
