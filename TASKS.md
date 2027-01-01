@@ -1,5 +1,7 @@
 # Arbeitsplan
 
+- [x] Local role logins: regression tests failed before implementation; `make -n dev-demo` and `make check` passed for the import. After reset compatibility changes 59 focused tests passed. Pending manual acceptance: fresh local import and browser login.
+
 - [x] Local demo shortcut: `make -n dev-demo` failed before implementation and now resolves to the interactive local import. `make check` passed. Next: run `make dev-demo` manually on a fresh local installation after `make dev`.
 
 Local Docker and disposable environment isolation checks passed. No remote application deployment. Each task includes its [acceptance tests](docs/TESTS.md). Leave partially verified tasks open.
