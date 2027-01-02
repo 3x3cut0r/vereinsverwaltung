@@ -19,7 +19,12 @@ ROLES = {
     ),
     "membership": Role(
         _("Mitgliederverwaltung"),
-        {"view_members": _("Mitglieder ansehen"), "edit_members": _("Mitglieder bearbeiten")},
+        {
+            "view_members": _("Mitglieder ansehen"),
+            "edit_members": _("Mitglieder bearbeiten"),
+            "view_birthdays": _("Runde Geburtstage ansehen"),
+            "export_birthdays": _("Runde Geburtstage herunterladen"),
+        },
     ),
     "treasurer": Role(_("Kassenwart"), {"view_fees": _("Beiträge ansehen")}),
     "board": Role(_("Vorstand"), {"view_released_lists": _("Freigegebene Listen ansehen")}),

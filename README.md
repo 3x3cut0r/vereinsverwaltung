@@ -57,6 +57,8 @@ G16 uses fixed `club` identities for local and CI and independently configurable
 
 Start with the [member guide](docs/MEMBERS.md) for current features. The [reference examples](docs/index.md#reference-examples) document club policies and external workflow research separately.
 
+Membership managers can open `/reports/birthdays/`, select a date and enter completed ages such as `30, 40` to preview and download the [birthday list](docs/RULES.md#date-based-lists-r03r04-r07r08) as Excel. Membership anniversaries are separate.
+
 Browse the [documentation in Git](docs/index.md). Set up local developer tooling as described in the [development guide](docs/DEVELOPMENT.md), then start [Zensical](https://zensical.org/docs/) locally:
 
 ```bash

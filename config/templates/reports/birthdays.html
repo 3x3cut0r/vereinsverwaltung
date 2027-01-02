@@ -1,0 +1,69 @@
+{% extends "workspace.html" %}
+{% load i18n %}
+{% block title %}{% translate "Runde Geburtstage" %}{% endblock %}
+{% block page_styles %}
+  .birthday-intro { max-width: 52ch; }
+  .birthday-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr)); gap: 0 1rem; }
+  .birthday-form button { margin-top: 1rem; }
+  .birthday-hint { margin: .4rem 0 0; }
+  .birthday-results { border-block-start: 2px solid #10624f; }
+  .birthday-results table { width: 100%; border-collapse: collapse; }
+  .birthday-results :is(th, td) { padding: .6rem .5rem; border-block-end: 1px solid #bbcec5; text-align: start; }
+  .birthday-results thead { background: #e5eee9; }
+  .birthday-results td:nth-child(2) { white-space: nowrap; }
+  .birthday-results td:nth-child(n+2) { font-variant-numeric: tabular-nums; }
+  .birthday-results :is(th, td):last-child { text-align: end; }
+{% endblock %}
+{% block content %}
+  <h1>{% translate "Runde Geburtstage" %}</h1>
+  <p class="birthday-intro">{% translate "Die Liste zeigt, wie alt die Mitglieder am Stichtag bereits sind." %}</p>
+
+  <form class="birthday-form" method="get" action="{% url 'birthdays' %}">
+    {{ form.non_field_errors }}
+    <div class="birthday-filters">
+      <div>
+        {{ form.date.label_tag }}
+        {{ form.date.errors }}
+        {{ form.date }}
+      </div>
+      <div>
+        {{ form.ages.label_tag }}
+        {{ form.ages.errors }}
+        {{ form.ages }}
+      </div>
+    </div>
+    <p class="helptext birthday-hint">{% translate "Altersstufen mit Kommas trennen, z. B. 30, 40." %}</p>
+    <button type="submit">{% translate "Vorschau anzeigen" %}</button>
+  </form>
+
+  {% if rows is not None %}
+    <section class="member-section birthday-results" aria-labelledby="birthday-preview">
+      <h2 id="birthday-preview">{% translate "Vorschau" %}</h2>
+      {% if rows %}
+        <table aria-labelledby="birthday-preview">
+          <thead>
+            <tr>
+              <th scope="col">{% translate "Name" %}</th>
+              <th scope="col">{% translate "Geburtsdatum" %}</th>
+              <th scope="col">{% translate "Alter" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for name, birth_date, age in rows %}
+              <tr>
+                <td>{{ name }}</td>
+                <td>{{ birth_date|date:"d.m.Y" }}</td>
+                <td>{{ age }}</td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      {% else %}
+        <p>{% translate "Keine Treffer. Wähle andere Altersstufen oder einen anderen Stichtag." %}</p>
+      {% endif %}
+      {% if download_query %}
+        <p><a href="{% url 'birthdays' %}?{{ download_query }}">{% translate "Excel herunterladen" %}</a></p>
+      {% endif %}
+    </section>
+  {% endif %}
+{% endblock %}
