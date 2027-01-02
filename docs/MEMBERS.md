@@ -12,7 +12,11 @@ This guide describes the implemented membership, contract, fee and collection pl
 
 The member list supports filtering by name, exact member number, active status, department and reference date. Sort by number or name and navigate through pages of 50 members. Search criteria are held in the session rather than placed directly in the URL.
 
-A member's detail view shows their number, membership periods, departments and notes accessible to the current user. Administrators can configure note fields, including restricted fields; no specific fields are created by default.
+Open a name in the list to see the member number, name and any recorded title, name suffix, birth date and gender. Use the section links to jump to membership periods and departments or to the notes you can read. Administrators can configure note fields, including restricted fields; no specific fields are created by default.
+
+If you can open both the member and [contract details](#t04-contracts), `Verträge` links to each assigned contract once, including past assignments. The section is absent without matching contracts or access. Being a payer alone does not count as a member assignment. Check dates and roles in the contract itself.
+
+`Zur Liste` restores the search, filters, sort order and page. If the member is still on that page, the browser jumps to their name.
 
 ## Admit and correct members
 

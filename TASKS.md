@@ -11,7 +11,8 @@
 Local Docker and disposable environment isolation checks passed. No remote application deployment. Each task includes its [acceptance tests](docs/TESTS.md). Leave partially verified tasks open.
 
 - [ ] **T00 · Referenzanalyse** – docs/DEMO.md vervollständigen. Jede Zeile hat Quelle, Zielfunktion und Test. Bei fehlendem Zugang Versuch protokollieren und unbestätigte Punkte offen lassen. T01 darf nach dem Versuch starten.
-  - **Partial:** [Public login and manual crosswalk](docs/DEMO.md) documented. Internal screens, actual field requirements, permissions and demo limits still need a controlled read-only session. No implementation started.
+  - **02.01.2027 · Authenticated review:** Playwright in an isolated context confirmed the official demo, version 9.5.4, sign-in, member record, reports, finance and other visible modules, then sign-out. No records changed, runs started or files downloaded. [Observed screens and gaps](docs/DEMO.md#authenticated-review) supersede the login-only baseline. Still open: administration, effective role boundaries, validation and downstream results not safely observable with this account. Next: map evidence to individual tasks and check documentation.
+  - **02.01.2027 · Handoff:** [REF01–26](#reference-backlog) mapped to RP01–26. `make docs`, `make test` and `git diff --check` passed. After a timeout, `PYTHONUNBUFFERED=1 make check` passed (131 repository tests, 1,165 app tests, 5 subtests; macOS fallback skipped on Linux). No implementation. T00 remains open for [missing evidence](docs/DEMO.md#evidence-still-needed); REF01 is independently actionable.
   - **Additional acceptance coverage** ([test contract](docs/TESTS.md)): T02 A03 (also check at each protected action); T03 M04–M05; T04 F03; T05 B06; T06 I04; T07 P03–P04; T08/T09 X07. Planned only.
 - [x] **T01 · Local foundation** – Pin supported Django LTS, Python and PostgreSQL versions and lock dependencies with uv. Use one multi-stage Dockerfile and a Compose base with a local override. Document prerequisites and safe placeholder settings. From a clean checkout, `make dev` starts the local app with migrations and synthetic samples. A01, ENV01.
 - [x] **T01a · Environment isolation** – After T01, add explicit CI, remote DEV and production variants following the [isolation rules](docs/ARCHITECTURE.md#environments). Test resolved configurations, separate storage, safe resets, non-production mail capture and startup refusal on unsafe settings using disposable resources. ENV02.
@@ -174,12 +175,63 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 - [ ] **T10 · Abnahme** – Nach T09 isolierter Probelauf mit 650 synthetischen Personen, Vergleich je Zahler, Restore, Bedienanleitung und Betriebscheck. E01, E02. Keine Bankeinreichung.
   - Before live use, repeat protected DEV acceptance and recovery with a current release candidate. Confirm T01a–T01d and outstanding operational prerequisites with the club. ENV03, REL01.
 
+## Reference backlog
+
+02.01.2027 · [T00 observations and limits](docs/DEMO.md#authenticated-review) → [synthetic acceptance cases](docs/TESTS.md#reference-gap-acceptance). Each ID is independently selectable, e.g. `/project-next REF01`. These are **proposed extensions**, not delivered features or permission grants. Start with REF01. Use existing records and screens rather than duplicating T03–T06. Run A02/A03 and scope checks A05 on every new action. Confirm any indicated policy first; a demo field is not a club rule.
+
+### Member records and lists
+
+- [x] **REF01 · Member workspace** – After T03, group existing details, periods and authorized contract links in one record. Keep list position on return and hide inaccessible sections. No empty tabs for future work. RP01, M04, U01.
+  - 02.01.2027: `make test-environments` reproduced four failures before implementation: incomplete identity, missing contract navigation for two role combinations and no result anchor. Next: connect the existing views and verify keyboard navigation.
+  - `PYTHONUNBUFFERED=1 make test-environments` passed (1,168 tests), as did `make docs`. Review added coverage for membership without administration. Next: run the full suite including keyboard return to the filtered result.
+  - `PYTHONUNBUFFERED=1 make check` and `git diff --check` passed: 137 repository tests, 1,168 application tests per run, strict docs and keyboard return in Chrome at 390/1440 px. No live DEV check; macOS fallback skipped on Linux. Next: review the PR and verify the workspace on protected DEV.
+- [ ] **REF02 · Postal address** – After REF01, add salutation, letter greeting and structured address. Confirm required fields and legacy migration before making fields mandatory. RP02, M02.
+- [ ] **REF03 · Contact channels** – After REF01, handle multiple labeled phone, mobile, fax, email and web entries. No delivery permission implied. RP03.
+- [ ] **REF04 · Emergency contact** – After REF03 and a decision on purpose, access and retention, separate emergency contact and phone from normal contact data and exports. RP04.
+- [ ] **REF05 · Advanced search** – After T03, combine allowed fields using explicit filter groups. Start with identity, entry, exit and department. Show empty results without broadening filters. RP05.
+- [ ] **REF06 · Saved lists** – After REF05, choose columns, name lists, organize in folders and rerun against current permissions. Start private; no implicit sharing. RP06.
+- [ ] **REF07 · Member list output** – After REF06 and output rights confirmation, print or download precisely the authorized selection and columns, distinct from migration. RP07, A05.
+
+### Contributions and payment readiness
+
+- [ ] **REF08 · Member fee timeline** – After T04/T05, join dated department, contract, tariff, exception and known coverage information in a read-only timeline. Flag unknown migration coverage. RP08, B06.
+- [ ] **REF09 · Payer lookup in both directions** – After T04, show whom a payer covers and who pays for a member on the selected date. Never infer family relationships. RP09, F03.
+- [ ] **REF10 · Payment method and bank details** – After T04 and explicit decisions on storage protection, access, retention and changes, implement protected payer account handling. No bank contact. RP10, X02.
+- [ ] **REF11 · Mandate review** – After REF09, extend T04 with owner, coverage, archived evidence and conflicting mandate review. Never invent missing dates. RP11, P02.
+
+T07 can show unresolved blockers before payment data is available. Require verified REF10/REF11 readiness before releasing any actual debit in T09. Keep T08 profile confirmation separate. Reuse T06b/T06d for age changes and notices and T09a–c for confirmation and fee invoices.
+
+### History, officials and reports
+
+- [ ] **REF12 · Member audit trail** – After REF01 and audit retention approval, filter authorized changes by date and subject. Exclude sensitive values. RP12.
+- [ ] **REF13 · Typed notes** – After REF01, extend existing notes with type, dated history and explicit visibility. Preserve restricted fields. RP13.
+- [ ] **REF14 · Member documents** – After REF01 and file safety, retention and access decisions, support private attachments and checked retrieval. No public links. RP14.
+- [ ] **REF15 · Honours register** – After T03, record an actual award with type and date. Keep T06c anniversaries separate; no federation submission. RP15.
+- [ ] **REF16 · Club officials** – After T03, configure position labels and dated appointments by club or department. No login grants or automatic address publication. RP16.
+- [ ] **REF17 · Membership movement** – After T03, report entries and exits by period, department and approved status filters. Define re-entry counting before implementation. RP17.
+- [ ] **REF18 · Age distribution** – After T03 and agreement on age bands, report scoped counts at a cutoff. No federation file generation. RP18.
+- [ ] **REF19 · Personal dashboard** – After T06c, show authorized birthday and anniversary summaries. Add appointments and tasks only as REF21–23 become available. RP19.
+
+### Optional modules — confirm scope and responsible roles before development
+
+- [ ] **REF20 · Address directory** – After REF02/03, separate organizations, contacts and private addresses with explicit ownership. RP20.
+- [ ] **REF21 · Appointments** – After T02a and privacy decisions, provide personal calendar views and group availability without disclosing private event details. RP21.
+- [ ] **REF22 · Club calendar** – After REF21, separate club events by type, priority, period and audience. RP22.
+- [ ] **REF23 · Tasks** – After T02a, assign and track work by user, dates, priority and status. Separate personal and delegated views. RP23.
+- [ ] **REF24 · News** – After T02a, publish scoped internal notices with timed prominence and archive. No mail dispatch. RP24.
+- [ ] **REF25 · Letters and mail merge** – After REF02/06 and recipient authorization, preview individual and list recipients and render PDFs. No automatic sending. RP25.
+- [ ] **REF26 · Personal shortcuts** – After T02, let users choose from permitted internal destinations, suppressing revoked links immediately. RP26.
+
+**T00 evidence still blocked:** obtain redacted administration and migration views (A03, I04), examples of family and payment conflicts (F03, P02), and post-preview errors (P04, X07). Do not test by changing the shared demo. General accounting, open items, donation receipts and general invoicing are not development tasks under the current scope. Additional federation formats, presence tracking and destructive record operations require a separate decision.
+
 ## Übergabeprotokoll
 
 Pro Sitzung eine Zeile ergänzen. Fehlende Werkzeuge, spätere Entscheidungen und offengebliebene Referenzprüfungen ausdrücklich vermerken.
 
 | Datum | Aufgabe | Ergebnis und Prüfbefehl | Offen | Weiter |
 |---|---|---|---|---|
+| 02.01.2027 | REF01 · Member workspace | [Role-aware contract navigation and list return](docs/MEMBERS.md#find-and-view-members); `make check` passed with synthetic data. | Protected DEV acceptance and outstanding T00 evidence. | Review the PR; REF02 separately, confirming required fields and migration first. |
+| 02.01.2027 | T00 · Authenticated review | Read-only demo and feature comparison; `make docs`, `make test`, `git diff --check` passed. | Administration, role and transition evidence; no live writes or downloads. | Request redacted evidence; select REF01 for the member workspace. |
 | 21.12.2026 | Vorbereitung | Demologin-Seite und Quellen geprüft | Innenansichten | T00 |
 | 21.12.2026 | T00 (partial) | `git status --short --branch` clean at entry; isolated Chrome `--headless --dump-dom` confirmed SV Beispiel 9.5.4 login only. Test references and `git diff --check` passed; no application tests. | No interactive browser tool for sign-in. Verify internal workflow and permissions; resolve collection dates, family/age transitions, surcharges, import keys/cutover and bank profile/corrections. | T01 allowed on separate request: clean startup and migration check (A01). Keep T00 live checks open. |
 | 21.12.2026 | T00 follow-up / planning | Isolated Playwright session confirmed the official login page and popup test. Keep MCP enabled. Age and reporting requirements added; test references and `git diff --check` passed. No implementation. | Demo interiors still unverified. Confirm BLSV layout and cutoff, partial-year billing, birthday selection and interrupted membership. | Obtain a blank annual template; operator-led demo login for remaining checks. |

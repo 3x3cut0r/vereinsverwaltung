@@ -2,7 +2,7 @@
 
 This document records external research, not application behavior. For implemented membership workflows, see the [membership guide](MEMBERS.md).
 
-Am 21.12.2026 zeigte die öffentliche [Demo](https://verein.dfbnet.org/login/99999995) den Testverein „SV Beispiel“, Version 9.5.4 vom 26.11.2026. Nur die Anmeldeseite wurde im Browser gesehen. Keine Innenansicht ist bisher live bestätigt.
+**02.01.2027:** The [authenticated review](#authenticated-review) covers the internal screens visible in **SV Beispiel**, version **9.5.4**. The earlier handbook comparison is retained separately. Neither screen visibility nor a handbook instruction establishes that an operation succeeds.
 
 ## Durchführung in OpenCode
 
@@ -11,11 +11,73 @@ Am 21.12.2026 zeigte die öffentliche [Demo](https://verein.dfbnet.org/login/999
 3. Navigiere lesend durch sichtbare Menüs. Keine echten Daten eingeben, keine Änderungen speichern, keine Nachrichten senden, keine Läufe auslösen oder Dateien mit Testvereinsdaten herunterladen. Bei fehlendem Browser alternativ lokal anonymisierte Ansichten oder das [Handbuch](https://dfb.atlassian.net/wiki/spaces/VVW/overview) verwenden. Demo und Handbuch können voneinander abweichen.
 4. Erfasse pro Weg Datum, Version, tatsächlichen Menüpfad, Felder, Pflichtstatus, Filter, Aktionen, beobachtete Zustandswechsel und Lücken. Keine Personenwerte, Cookies oder Sitzungs-URLs. Bei nicht erreichbaren Schritten ausdrücklich „unbestätigt“ eintragen. Prüfe insbesondere, ob die Demo Funktionen einschränkt. CI greift nie auf die Demo zu.
 
-## T00 · Evidence and limits · 21.12.2026
+## Authenticated review
+
+**Source for every observation below:** [official demo information](https://intg-portal.dfbnet.org/de/startseite/dfbnet-verein/start/demoversion) → [SV Beispiel](https://verein.dfbnet.org/login/99999995), 02.01.2027, version 9.5.4. The provider explicitly says some functions are restricted. Playwright used a fresh isolated session. Sign-in opened the portal; `Mein Portal → Abmelden` returned to the login form. No business records were changed, correspondence sent, runs started or files requested. No personal values are needed to reproduce these observations.
+
+**Reading the tables:** Paths, fields, empty states and controls in the first two columns were observed unless marked otherwise. A star means the form styled the field as mandatory, not that submission was tested. Controls were inspected, not exercised where that could write, trigger processing or disclose a file. The final column is **our** proposed behavior or an existing task, not a demo finding. `REFnn` refers to the project task list; `RPnn` to [planned acceptance](TESTS.md#reference-gap-acceptance). A02/A03 apply to every protected view and action. Compare the [current feature guide](MEMBERS.md) and [role rules](RULES.md) before extending a shipped feature.
+
+### Member workflow
+
+Under `Information → Mitglieder`, `Neues Mitglied` opened `Adresse` with the other ten tabs disabled. Opening an existing row via `Bearbeiten` exposed all eleven tabs. No new record was saved to test the transition. These tabs group several different permissions; our member screen must not turn them into one broad grant.
+
+| Observed path | Evidence and limits | Local comparison, target and tests |
+|---|---|---|
+| `Mitglieder → Übersicht` | List selection, `Ausführen`, print, export and row actions for editing, copying, writing to a member and deleting. No destructive actions tested. | T03 already searches and pages. REF01 role-aware record entry and return (M04, RP01), REF07 list output (RP07), REF25 correspondence (RP25). Do not clone payment records or hard-delete history. |
+| `Mitglied suchen → Auswahl Datenfelder` | `Suche in`, grouping, search-term combination, fields to display, add/remove all, list name, destination folder, `Suchen/Speichern`. Available fields include departments/fees, entry/exit, fee dates, birthday, location, invoice status and payment type. Exact combination semantics and zero-hit behavior unverified. | Extend T03 with REF05 filters and REF06 reusable column sets, not unrestricted financial search (M01, A05, RP05, RP06). |
+| `Mitgliederlisten → Systemlisten` | `Neue Mitgliederliste`, creation date, `Beitrags-/Lastschriftläufe`, delete selection, print and export actions. Sharing, file format and report contents unconfirmed. | REF06–07: save definitions rather than snapshots of private data, recheck access on reuse and output (RP06, RP07). Not the T06 migration export. |
+| `Adresse` | Member number, title, salutation, letter greeting, first and last names*, street*, extra address, postcode*, locality*, country*, date of birth*, gender*, marital status, emergency number/contact. Contact entry type, description, phone, fax, mobile, email, web. **Difference:** postcode, birth date and gender also marked on this form; the handbook contact minimum was not tested. | Extend existing identity fields with REF02 postal data, REF03 contact channels, REF04 separately protected emergency contacts. Do not silently require new data on upgrade or import (M02, M06, RP02–04). |
+| `Zusatzdaten` | Club entry*, exit, club status, exit reason, pass comparison indicator, club change and functions. Exit wizard and conflicts not triggered. | Keep T03 membership periods, separate notice/end and re-entry. Confirm status and reason mapping before changing it; no federation connection (M03, M05, M06, RP01). |
+| `Abteilungen` | Assignment list, department, entry*, status, exit, reason, `Austreten`, edit, delete. Effects on fees not tested. | Retain dated assignments; show coverage conflicts, never infer an extra base fee (T03, REF08; M03, B06, RP08). |
+| `Beiträge` | Assignments, `Beitrag zuordnen`, start*, end, variable fee, edit/delete. History distinguished family and non-paying family entries. No family allocation or pricing rule was demonstrated. | T04/T05 contracts and rates remain authoritative. REF08 shows coverage alongside assignments. Resolve participants by contract, not payer or label (F01, F03, B03, RP08). |
+| `Zahlungsdaten` | `Bar`, `Lastschrift`, `Überweisung` among choices; account holder*, IBAN, account number, BIC, bank code/search, mandate reference*. `Zahlung erfolgt für folgende Mitglieder`, `Mitglied zuordnen`, `Abweichender Zahler`, `kein Zahler`. No link changed. | T04 separates payer from participation. REF09 reverse lookup and REF10 protected account handling are distinct; a payer is not proof of family or debit consent (F02, F03, RP09, RP10). |
+| `Zahlungsdaten → Lastschriftmandat hinzufügen` | Control visible together with an explicit no-mandate state. Signature requirements, uploads and competing mandates not verified. | Extend T04 evidence review with REF11. Missing or invalid coverage must block collection, not erase membership (P02, X02, RP11). |
+| `Debitorenkonto` | Booking date range, print, export. No transaction opened or exported. | No debtor ledger. Show only club fee coverage under REF08 (RP08, B06). |
+| `Ehrungen` / `Zeiträume` | Award date*, award, federation application action; separate period creation with from* and to*. Meaning of arbitrary periods for service credit unconfirmed. | REF15 records actual awards. T06c calculates anniversaries only from confirmed membership periods; no award or submission from a report (RP15, R04, R07, R08). |
+| `Notizen` / `Dateien` | Note type and note*; file actions and invoice entry. No attachment opened. | Existing custom fields do not by themselves define a note timeline or file permissions. REF13 notes, REF14 documents; keep T09b invoices distinct (M06, RP13, RP14). |
+| `Änderungshistorie` | Date range, entries for assignments, contribution automation and payment fields, print and export. No values transcribed. | REF12: authorized change timeline, not a second store of exposed bank data (RP12, A03). |
+
+### Finance workflow
+
+The eight `Finanzen` entries below opened independently. The path **assignment → preview → booking → open items → debit check → generation → download** joins observed forms using handbook steps 7–13 below. It was **not** executed end to end. In particular `Beitragsvorschau starten` and `Vorschau starten` are separate controls. A `SEPA-Datei` label is not evidence of a valid file.
+
+| Observed path | Evidence and limits | Local comparison, target and tests |
+|---|---|---|
+| `Beitragsautomatik` | `Beitragsvorschau bis`, department, fee type, payment type, preview action; collection, booking, due date and amount labels. Exclusions and booking results unverified. | T05 calculates individual fees; T07 still needs a read-only batch, explicit cutoff, selection, totals, blockers and freshness (P01–04, B06). |
+| `Offene Posten` | Separate booking and due date ranges, account search, department, account type, invoice status, payment type. Payment, invoice, cancellation and output controls. | No open-items ledger. Distinguish fee period, due date and planned collection in T07; T09a confirms payment separately (P03, K01). |
+| `LS-Assistent` | Booking and due date ranges, bank check, department, fee type, preview action; paid, date, amount and SEPA file labels. No validation, generation, limits, rejection or retry observed. | REF10/11 payment prerequisites → T07 readiness → T08 verified local profile → T09 explicit release and repeatable download. Never infer payment from export (P02, X01–08, K01). |
+| `Rechnungen → Neue Rechnung` | Incoming/outgoing lists, date, status, recipient and number search. Form includes type, address type, number, invoice/due dates, subject, price type, status and remark. | Only T09b numbered fee PDFs and T09c optional individual delivery; not general invoicing (D01–03). |
+| `Manuelle Buchung` | Income, expenses, credits, donation booking, department, dates, text and amount. | Exclude journal writes. T05b vouchers and T09a confirmation are not general credits or bank reconciliation (V01, K01). |
+| `Spenden` | `Neue Geldspende` and `Neue Sachspende` navigation; no reliable field or receipt evidence. | No donation accounting or tax receipts under current scope. Do not use fee invoices for donations (D01). |
+| `Kontenübersicht` / `Buchungsjournal` | Account number/type/name and print; journal date, booking type, department, fee type and search. | No accounting module. T09 limits history to authorized club export records (X04–06). |
+
+### Portal, reports and collaboration
+
+| Observed path | Evidence and limits | Local comparison, target and tests |
+|---|---|---|
+| `Mein Portal → Startseite` | Open appointments and tasks, birthdays and anniversaries. `Mein Portal` offered home and logout, not the administration route in the handbook. | Extend the existing role overview with REF19, not cross-role totals. T06c.1 birthdays exist; anniversary calculation remains T06c (RP19, R03, R04). |
+| `Information → Adressen` | Companies, contacts, private addresses and notes with separate new/search views; address lists, print/export. Visibility of private entries across users unknown. | REF20 separate directory with explicit ownership, not automatic membership or payer creation (RP20, A05). |
+| `Information → Funktionäre` | Department, date range, position, member, DOSB address supplement/release; `Konfiguration` offers position labels. | REF16 dated positions, never login roles or implicit consent to publish (RP16, A03). |
+| `Information → Auswertungen → Mitgliederstatistik → Neue Statistik` | Name, cutoff, type, joins/exits, department or member list, gender and membership status. | REF17 scoped counts, explicit date boundaries, no double count across departments (RP17). |
+| `Altersgruppen-Statistik` / `DFB-Statistik` / `DOSB-Statistik` under `Auswertungen` | Age groups: specialist associations, configuration, club, official, member and address sections. DFB: department, cutoff, status action and cohort output. DOSB: club, board, member and address release fields. No generation. | REF18 local age groups (RP18). Separate decision and current specs required for new federation formats; no transfers. Apply the same unverified-format block as R02. |
+| `Auswertungen → BLSV-Statistik` | Member data, cutoff, sport, download and `Konfiguration → BLSV Sportarten zuweisen`. No file inspected. | Reuse T06a; verify each year's layout and mappings independently. A visible selector does not establish a deadline (R01, R02, R05, R06). |
+| `Information → Termine` / `Vereinskalender` | Day, week, month, list, legend, group gap search. Appointment priority, private flag, end, description, participant type, availability and participants. Club list/calendar shows type, priority, period, print/export. | REF21 personal scheduling and REF22 club calendar are distinct audiences (RP21, RP22). |
+| `Information → Nachrichten` | Top news, folders, archive, new/search, title, days at top and title image. | REF24 internal announcements, not automatic email (RP24). |
+| `Organisation → Aufgaben` | Own and user tasks, new/search, distribute, save status, description, start, end, priority and status. | REF23 assigned work with restricted visibility (RP23). |
+| `Kommunikation → Wer ist da?` / `Serienbrief / Anschreiben` | Groups/status; search, recipient controls, separate new letter and mail merge forms with format, recipients, save and PDF generation. | REF25 authorized recipient preview and PDF only, not T06d notices or T09c invoice mail (RP25). Presence tracking needs a separate privacy decision (A03). |
+| `Mein Menu` / `Hilfe` | Letter shortcut and personal settings via `Mein Menu bearbeiten`. Help, support, imprint and version information seen as menu entries only. | REF26 role-safe shortcuts (RP26). Use our own documentation, not third-party support links or assets (U01). |
+
+### Evidence still needed
+
+1. **Administration:** no visible path under this login to inspect user profiles, tariff setup, creditor setup or migration export variants. Ask for authorized, redacted views of these paths, not a production login. A hidden menu cannot distinguish demo limits from role policy. Keep A03, I04 and X07 open for these comparisons.
+2. **Transitions and errors:** obtain sanitized examples of family attachment, payer replacement, mandate validation, exit conflicts, preview exclusions and rejected/corrected runs. Do not manufacture errors in the shared demo. Until confirmed, use the handbook as a hypothesis and synthetic local cases F03, M05, P03–04 and X05–07.
+3. **Product decisions:** general accounting, open items, donation receipts and general invoices are outside current scope. Presence, additional federation reports, copying/deleting records and rights to share data require explicit decisions. Do not convert visibility into a requirement. Our annual rules, vouchers, age settings and manual bank handoff are separate [club decisions](RULES.md).
+
+## T00 · Historical baseline and handbook · 21.12.2026
 
 **Observed:** The [official entry page](https://intg-portal.dfbnet.org/de/startseite/dfbnet-verein/start/demoversion) links to the [public login](https://verein.dfbnet.org/login/99999995). Chrome in a fresh temporary profile showed **SV Beispiel**, version **9.5.4** dated **26.11.2026**, `Benutzername`, `Passwort`, `Anmelden` and references to `Standardexport` and `Digitales Vereinsheim`. The hints do not prove which export options are enabled. Target: protected sign-in, not a shared demo account (A02).
 
-**Access update, 21.12.2026:** The first check was headless only. Playwright MCP is now available and should remain configured permanently. Use a fresh isolated context for each check, not a persistent login. Following the official demo link in Playwright confirmed the club, version and sign-in form; a second tab titled `Teste Popup` opened. No sign-in attempted, runs, edits or downloads. **Every internal step below is unconfirmed in the demo (unbestätigt)**, including the account's rights and any demo restrictions.
+**Access update, 21.12.2026:** The initial headless and interactive checks confirmed the club, version and sign-in form; a second tab titled `Teste Popup` opened. No sign-in was attempted that day. For later observations see the authenticated review above; the following manual descriptions are not live test results.
 
 The date above applies to every row. **Manual** links document the legacy workflow, not necessarily version 9.5.4. Unless marked required or optional, field requirements are unknown. **Open** identifies missing evidence, not a known failure. **Design** describes proposed screens and minimum permissions from [ARCHITECTURE.md](ARCHITECTURE.md), not legacy roles. IDs refer to planned [acceptance cases](TESTS.md); A02 and A03 apply to every protected action, including direct requests. **Reference-club rules** are listed separately below.
 
@@ -70,6 +132,6 @@ Source: [RULES.md](RULES.md), not DFBnet defaults. Confirm the current resolutio
 
 **Trace example (design, P01/E01):** Across all selected due dates, four people on one valid family contract (€100), one active member (€70), one July child (€15) and one honorary member (€0) mean seven people, three debits and €185 with distinct contracts and valid mandates. Compare amounts by payer, not just the file total.
 
-**Remaining reference check:** With an operator-controlled isolated login, compare visible labels, required markers, filters, read-only views, unavailable actions and restrictions against each row. Record deviations with date and version. Stop before any state change, run or download; use anonymised views for later steps. A hidden action alone cannot distinguish a demo restriction from a missing permission.
+**Remaining reference check:** See [evidence still needed](#evidence-still-needed). Do not infer the bank profile or import key stability from a visible action.
 
 **Candidates, not commitments:** [Change history](https://dfb.atlassian.net/wiki/spaces/VVW/pages/67175176) and [communities](https://dfb.atlassian.net/wiki/spaces/VVW/pages/67174957) need separate justification. Legacy [open items and manual bookings](https://dfb.atlassian.net/wiki/spaces/VVW/pages/67174941) remain outside the scope defined in `AGENTS.md` at the repository root.

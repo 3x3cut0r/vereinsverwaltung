@@ -21,6 +21,7 @@ REGISTRATION_DOMAIN = "music.example"
 AUTH_REDIRECTS = {"/": "/overview/", "/logout/": "/"}
 MEMBERS_PATH = "/members/"
 MEMBER_SUBPATH = re.compile(r"/members/(?:[A-Za-z0-9_-]+/)*[A-Za-z0-9_-]+/?")
+MEMBER_DETAIL_TARGET = re.compile(r"/members/[1-9][0-9]*/")
 MEMBER_SEARCH_TARGET = re.compile(
     r"/members/\?(?:date=\d{4}-\d{2}-\d{2}&)?(?:sort=number&)?search=[A-Za-z0-9_-]{43}"
 )
@@ -260,11 +261,48 @@ def member_subpath(link: Locator, label: str) -> str:
     return path
 
 
+def same_member_target(actual: str, expected: str) -> bool:
+    path, separator, query = actual.partition("?")
+    expected_path, expected_separator, expected_query = expected.partition("?")
+    return (path, separator) == (expected_path, expected_separator) and sorted(
+        query.split("&")
+    ) == sorted(expected_query.split("&"))
+
+
+def check_member_return(page: Page, origin: str, list_path: str, member_id: str) -> None:
+    main = page.get_by_role("main")
+    back = main.get_by_role("link", name="Zur Liste", exact=True)
+    href = back.get_attribute("href") if back.is_visible() else None
+    target, _, fragment = (href or "").partition("#")
+    if fragment != member_id or not same_member_target(target, list_path):
+        raise SmokeFailure("Zur Liste did not preserve the list target and member anchor.")
+
+    reach_by_keyboard(page, back, "Zur Liste")
+    submit_with_response(page, lambda: page.keyboard.press("Enter"), f"{origin}{target}", "GET")
+    page.wait_for_url(f"{origin}{target}#{member_id}", wait_until="load")
+    result = main.locator(f"a#{member_id}[href]")
+    if not result.is_visible() or not result.evaluate(
+        "element => element === document.activeElement"
+    ):
+        raise SmokeFailure("Zur Liste did not focus the member result.")
+    if not result.evaluate(
+        """element => {
+            const box = element.getBoundingClientRect();
+            const viewport = document.documentElement;
+            return box.top >= 0 && box.bottom <= viewport.clientHeight
+                && box.left >= 0 && box.right <= viewport.clientWidth;
+        }"""
+    ):
+        raise SmokeFailure("Zur Liste left the member result outside the viewport.")
+
+
 def check_member_search(
     page: Page,
     origin: str,
     width: int,
     last_name: str,
+    detail_path: str,
+    member_id: str,
     submit_redirect: Callable[[Callable[[], None], str, str | re.Pattern[str]], str],
 ) -> None:
     main = page.get_by_role("main")
@@ -295,6 +333,21 @@ def check_member_search(
     load_page(page, f"{origin}{matched_path}")
     if query.input_value() != fragment or not result.first.is_visible():
         raise SmokeFailure("Returning to the earlier search did not restore its filter and result.")
+    check_layout(page, width)
+
+    result_link = main.locator(f"a#{member_id}[href]")
+    filtered_detail = result_link.get_attribute("href") or ""
+    if not same_member_target(filtered_detail, f"{detail_path}?{matched_path.partition('?')[2]}"):
+        raise SmokeFailure("Member result did not preserve the search query.")
+    reach_by_keyboard(page, result_link, "member result")
+    submit_with_response(
+        page, lambda: page.keyboard.press("Enter"), f"{origin}{filtered_detail}", "GET"
+    )
+    page.wait_for_url(f"{origin}{filtered_detail}", wait_until="load")
+    check_layout(page, width)
+    check_member_return(page, origin, matched_path, member_id)
+    if query.input_value() != fragment or not result.first.is_visible():
+        raise SmokeFailure("Zur Liste did not restore the member search filter and result.")
     check_layout(page, width)
 
 
@@ -354,8 +407,9 @@ def check_members(
     joined.fill("2024-01-15")
     reach_by_keyboard(page, save, "Speichern")
     detail_path = submit_redirect(
-        lambda: page.keyboard.press("Enter"), admission_path, MEMBER_SUBPATH
+        lambda: page.keyboard.press("Enter"), admission_path, MEMBER_DETAIL_TARGET
     )
+    member_id = f"member-{detail_path.removeprefix(MEMBERS_PATH).removesuffix('/')}"
     check_layout(page, width)
     detail = main.inner_text()
     if first_name not in detail or last_name not in detail:
@@ -379,10 +433,9 @@ def check_members(
     if last_name not in detail or "VerworfenerRauchtest" in detail:
         raise SmokeFailure("Abbrechen did not preserve the saved member name.")
 
-    back = main.get_by_role("link", name="Zur Liste", exact=True)
-    follow_member_link(page, back, origin, "Zur Liste", MEMBERS_PATH)
+    check_member_return(page, origin, MEMBERS_PATH, member_id)
     check_layout(page, width)
-    check_member_search(page, origin, width, last_name, submit_redirect)
+    check_member_search(page, origin, width, last_name, detail_path, member_id, submit_redirect)
 
 
 def check_page(

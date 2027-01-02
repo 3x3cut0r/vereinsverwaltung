@@ -14,7 +14,16 @@ from django.contrib.auth.models import Group, User
 from django.core.paginator import Page
 from django.test import Client
 
-from config.club.models import Affiliation, Department, Member, Membership, Person
+from config.club.models import (
+    Affiliation,
+    Contract,
+    ContractMember,
+    Department,
+    Member,
+    Membership,
+    PayerAssignment,
+    Person,
+)
 
 pytestmark = pytest.mark.django_db
 
@@ -362,11 +371,72 @@ def test_detail_return_preserves_filters_sort_and_page(
         and parse_qs(urlsplit(url).query, keep_blank_values=True) == expected_query
     ]
     assert return_links, "Detail has no return link with the original list state"
+    anchor = f"member-{before[0].pk}"
+    assert urlsplit(return_links[0]).fragment == anchor
     returned = client.get(return_links[0])
     assert returned.status_code == 200
+    assert f'id="{anchor}"' in returned.content.decode()
     restored_page = returned.context["page_obj"]
     assert restored_page.number == 2
     assert list(restored_page.object_list) == before
+
+
+def test_workspace_groups_identity_and_periods_without_empty_contracts(
+    client: Client, member: Member
+) -> None:
+    sign_in(client, "membership")
+    Person.objects.filter(pk=member.person.pk).update(
+        title="Dr.", name_suffix="jun.", birth_date=date(1990, 3, 5), gender="d"
+    )
+    body = client.get(detail_url(member)).content.decode()
+    for value in ("Dr.", "Alex Muster", "jun.", "0007", "05.03.1990", "Divers", "01.01.2024"):
+        assert value in body
+    assert 'id="member-contracts"' not in body
+    assert 'href="#member-contracts"' not in body
+
+
+@pytest.mark.parametrize("roles", [("membership",), ("administrator", "treasurer")])
+def test_workspace_links_only_assigned_contracts_and_rechecks_access(
+    client: Client, member: Member, roles: tuple[str, ...]
+) -> None:
+    user = sign_in(client, *roles)
+    family = Contract.objects.create(kind="family")
+    other = Contract.objects.create(kind="individual")
+    outsider = create_membership("0008", "Andere").member
+    ContractMember.objects.create(contract=other, member=outsider, start=JOINED, role="individual")
+    PayerAssignment.objects.create(contract=other, person=member.person, start=JOINED)
+    ContractMember.objects.create(
+        contract=family, member=member, start=JOINED, end=CUTOFF, role="child"
+    )
+    ContractMember.objects.create(
+        contract=family, member=member, start=date(2025, 1, 1), end=AS_OF, role="partner"
+    )
+    current = Contract.objects.create(kind="individual")
+    ContractMember.objects.create(
+        contract=current, member=member, start=date(2025, 6, 16), role="individual"
+    )
+    path = detail_url(member)
+    contract_path = f"/contracts/{family.pk}/"
+    listing = client.get(submit_search(client, q="Muster"))
+    links = Links(listing.content.decode(), LIST_URL).urls
+    workspace = next(url for url in links if url.startswith(path))
+    html = client.get(workspace).content.decode()
+    assert 'href="#member-contracts"' in html and 'id="member-contracts"' in html
+    assert f"Familienvertrag Nr. {family.pk}" in html
+    links = Links(html, workspace).urls
+    assert links.count(contract_path) == 1
+    assert f"/contracts/{current.pk}/" in links
+    assert not any(url.startswith(f"/contracts/{other.pk}/") for url in links)
+    assert client.get(contract_path).status_code == 200
+
+    user.groups.set([Group.objects.get_or_create(name="administrator")[0]])
+    html = client.get(workspace).content.decode()
+    assert "Alex Muster" in html
+    assert "member-contracts" not in html and "Familienvertrag" not in html
+    assert contract_path not in html
+    assert client.get(contract_path).status_code == 403
+    assert client.post(contract_path, {"action": "leave"}).status_code == 403
+    assert ContractMember.objects.filter(member=member, end=None).count() == 1
 
 
 def test_anonymous_member_paths_redirect_to_login(client: Client, member: Member) -> None:

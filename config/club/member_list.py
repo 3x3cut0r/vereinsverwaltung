@@ -16,7 +16,7 @@ from django.views.decorators.http import require_http_methods, require_safe
 
 from config.access import Role, allows, roles_for
 from config.club.history import disputed_deadline
-from config.club.models import Department, Member, MemberNote, Membership
+from config.club.models import Contract, Department, Member, MemberNote, Membership
 
 FILTER_PARAMS = ("status", "department", "date", "sort")
 LIST_PARAMS = ("search", *FILTER_PARAMS, "page")
@@ -182,6 +182,14 @@ def detail(request: HttpRequest, pk: int) -> HttpResponse:
     notes = MemberNote.objects.filter(member=member)
     if not (can_edit and "treasurer" in roles):
         notes = notes.filter(field__restricted=False)
+    contracts = Contract.objects.none()
+    if can_edit or "treasurer" in roles:
+        contracts = (
+            Contract.objects.filter(contractmember__member=member)
+            .select_related("department")
+            .distinct()
+            .order_by("-pk")
+        )
     return render(
         request,
         "members/detail.html",
@@ -190,6 +198,7 @@ def detail(request: HttpRequest, pk: int) -> HttpResponse:
             "suffix": query_suffix(request),
             "can_edit": can_edit,
             "periods": periods,
+            "contracts": contracts,
             "warnings": {period.pk for period in periods if disputed_deadline(period)},
             "notes": notes.order_by("field__label").values_list("field__label", "text"),
         },

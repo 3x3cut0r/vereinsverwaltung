@@ -58,7 +58,7 @@
     <ul>
       {% for member in page_obj %}
         <li>
-          <a href="{% url 'member-detail' member.pk %}{{ list_query_suffix }}">{{ member.person.last_name }}, {{ member.person.first_name }}</a><br>
+          <a id="member-{{ member.pk }}" href="{% url 'member-detail' member.pk %}{{ list_query_suffix }}">{{ member.person.last_name }}, {{ member.person.first_name }}</a><br>
           {{ member.number }} · {% if member.list_active %}{% translate "Aktiv" %}{% else %}{% translate "Nicht aktiv" %}{% endif %}
         </li>
       {% endfor %}
