@@ -441,7 +441,11 @@ def check_page(
     overview = nav.get_by_role("link", name="Meine Rollen", exact=True)
     tab_to(page, overview, "Meine Rollen", skip=members)
     tab_to(page, samples, "Beispieldaten", skip=members)
-    for label, path in (("Konten", "/accounts/"), ("Abteilungslisten", "/rosters/")):
+    for label, path in (
+        ("Konten", "/accounts/"),
+        ("Runde Geburtstage", "/reports/birthdays/"),
+        ("Abteilungslisten", "/rosters/"),
+    ):
         link = nav.get_by_role("link", name=label, exact=True)
         check_link_target(link, path)
         tab_to(page, link, label, skip=members)

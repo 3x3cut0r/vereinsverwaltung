@@ -96,6 +96,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.contracts_link = MagicMock(get_attribute=MagicMock(return_value="/contracts/"))
         self.overview_link = MagicMock()
         self.accounts_link = MagicMock(get_attribute=MagicMock(return_value="/accounts/"))
+        self.birthdays_link = MagicMock(get_attribute=MagicMock(return_value="/reports/birthdays/"))
         self.rosters_link = MagicMock(get_attribute=MagicMock(return_value="/rosters/"))
         self.register_link = MagicMock(get_attribute=MagicMock(return_value="/register/"))
         self.register_link.count.return_value = 0
@@ -146,6 +147,7 @@ class BrowserSmokeTests(unittest.TestCase):
             self.samples_link,
             self.accounts_link,
             self.members_link,
+            self.birthdays_link,
             self.rosters_link,
             self.logout,
         ]
@@ -171,6 +173,7 @@ class BrowserSmokeTests(unittest.TestCase):
             "Beispieldaten": self.samples_link,
             "Konten": self.accounts_link,
             "Mitglieder": self.members_link,
+            "Runde Geburtstage": self.birthdays_link,
             "Abteilungslisten": self.rosters_link,
         }[name]
         self.page.get_by_role.side_effect = lambda role, *, name=None, **_: {
@@ -793,8 +796,8 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_tabs_to_logout_and_activates_it_on_both_viewports(self) -> None:
         self.assertEqual(self.run_cli(ADDRESS)[0], 0)
         for width, expected in (
-            (390, ["Tab", "Tab", "Enter", *["Tab"] * 6, "Enter"]),
-            (1440, [*["Tab"] * 7, "Enter"]),
+            (390, ["Tab", "Tab", "Enter", *["Tab"] * 7, "Enter"]),
+            (1440, [*["Tab"] * 8, "Enter"]),
         ):
             self.assertEqual(
                 [key for w, url, key in self.keys if w == width and url == f"{ORIGIN}/samples/"][
@@ -824,6 +827,7 @@ class BrowserSmokeTests(unittest.TestCase):
         for label, link in (
             ("Verträge", self.contracts_link),
             ("Konten", self.accounts_link),
+            ("Runde Geburtstage", self.birthdays_link),
             ("Abteilungslisten", self.rosters_link),
             ("Registrieren", self.register_link),
         ):
@@ -831,6 +835,11 @@ class BrowserSmokeTests(unittest.TestCase):
                 self.login_button.evaluate.side_effect = ["plain", True, "outline"]
                 args = (self.enable_registration_fixture(),) if link is self.register_link else ()
                 self.assert_failure("wrong target", *args)
+
+    def test_rejects_birthdays_link_out_of_tab_order(self) -> None:
+        self.nav_order.remove(self.birthdays_link)
+        self.assert_failure("Tab did not reach Runde Geburtstage")
+        self.logout_route.fetch.assert_not_called()
 
     def test_rejects_logout_not_reachable_by_tab(self) -> None:
         self.logout.evaluate.side_effect = None

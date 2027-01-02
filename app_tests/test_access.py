@@ -80,7 +80,7 @@ def test_login_failure_is_generic(client: Client, account: User) -> None:
     ("name", "actions"),
     [
         ("administrator", {"manage_accounts", "view_samples"}),
-        ("membership", {"view_members", "edit_members"}),
+        ("membership", {"view_members", "edit_members", "view_birthdays", "export_birthdays"}),
         ("treasurer", {"view_fees"}),
         ("board", {"view_released_lists"}),
         ("department", {"view_assigned_roster"}),
@@ -100,6 +100,7 @@ def test_role_boundaries(client: Client, account: User, name: str, actions: set[
     assert client.get(f"/roles/{name}/").status_code == (200 if actions else 404)
     overview = client.get("/overview/")
     assert "no-store" in overview["Cache-Control"]
+    assert (b'href="/reports/birthdays/"' in overview.content) == ("view_birthdays" in actions)
     allowed = "view_samples" in actions
     assert (b'href="/samples/"' in overview.content) == allowed
     Sample.objects.create(code="private", label="Private sample")

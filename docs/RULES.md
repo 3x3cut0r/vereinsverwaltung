@@ -188,7 +188,7 @@ The club representative confirmed on 31.12.2026 a default cutoff of 31 January a
 
 ### Date-based lists (R03–R04, R07–R08)
 
-- Round birthdays: show qualifying members as of the selected date, with an Excel and/or PDF download matching the displayed selection. Confirm the milestone ages and whether to show the completed age or birthdays occurring within a period before fixing the filter.
+- **T06c.1 R03, user confirmation 01.01.2027:** The round-birthday list at `/reports/birthdays/` is for the membership management role only. Both viewing the list and downloading Excel are explicitly granted to that role only, not configured per account. Enforce two separate server-side checks: viewing requires the view grant, and downloading requires both the view and Excel download grants. Include only members with a known birth date and membership valid on the selected reference date, including its boundaries. Accept freely entered comma-separated ages, for example `30,40`, and match completed age on that date, not age in the calendar year. Show name, birth date and age; the Excel download must contain the same selection and fields. R03 does not include membership anniversaries.
 
 #### Membership anniversaries
 
