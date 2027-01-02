@@ -71,6 +71,39 @@ Local and GitHub Actions checks use the same Make targets for lint, type checks,
 
 These are acceptance criteria, not test results. See the [T00 reference analysis](DEMO.md) and [club rules](RULES.md). Unconfirmed rules block affected releases. Messaging tests use synthetic recipients and a fake transport only.
 
+### Reference gap acceptance
+
+These are proposed target acceptance cases, not claims of implemented behavior or completed tests. Use isolated synthetic data only. Apply A02 and A03 to protected actions: check direct requests, current permissions and denial without disclosure or side effects. Apply A05 to lists, searches, counts and exports: scope both records and fields, and check direct requests and rights changes. Read access alone does not grant download rights. Unconfirmed policies remain gated; these cases do not authorize external dispatch or expand the project exclusions.
+
+| ID | Proposed setup, action and expected result |
+|---|---|
+| RP01 | Give synthetic users different roles; open a member workspace. Links lead only to tabs available to each role; direct requests to other tabs are denied (A02). |
+| RP02 | Enter structured postal and greeting data for a synthetic member; save and reopen. Each value remains in its intended field; invalid input is rejected without partial changes. |
+| RP03 | Add repeated synthetic contact channels; edit one and reopen the member. Each channel retains its own type and value without changing the others. |
+| RP04 | Add an emergency contact; compare authorized and unauthorized users. Only authorized users can view or change it; direct requests disclose nothing (A02, A03). |
+| RP05 | Create synthetic members matching different attributes; combine filter groups with AND and OR. Results follow the selected grouping and contain only permitted records and fields (A05). |
+| RP06 | Save a list with selected fields in a folder; change the user's rights and rerun it. The list uses current record and field scope; forbidden data and counts are absent (A02, A05). |
+| RP07 | Print and download a synthetic list with permitted and denied roles. Outputs contain only authorized records and fields; direct download without export rights is denied (A02, A03, A05). |
+| RP08 | Set up dated contribution periods with a gap and an overlap; inspect the timeline and coverage. Dates and uncovered or conflicting periods are visible without assuming an unknown amount is zero. |
+| RP09 | Link a synthetic payer to multiple members; open the payer's reverse lookup. Only currently permitted linked members and fields appear, including after rights change (A02, A05). |
+| RP10 | With an approved policy, set a payment method and synthetic payer bank details; compare authorized and denied views. Details are masked as permitted and direct requests are protected; without policy, affected release is blocked (A02, A03). |
+| RP11 | Archive synthetic mandate evidence for its owner, then revoke the mandate. Authorized users can inspect the evidence and ownership; a revoked mandate cannot be reused, and unauthorized direct access is denied (A02, A03). |
+| RP12 | Change a synthetic member record containing sensitive data; inspect its audit timeline. Authorized history shows relevant changes without exposing secrets or unmasked bank details; direct access is restricted (A02, A03). |
+| RP13 | Add synthetic notes of different types to a member; filter and reopen them. Each note retains its type and content; unauthorized access is denied (A02). |
+| RP14 | Attach a synthetic document to a member; access and download it with allowed and denied roles. Only authorized requests succeed; denial reveals no document content (A02, A03). |
+| RP15 | Record a dated honour and a membership jubilee for a synthetic member; inspect both. The honour retains its date and remains distinct from the jubilee. |
+| RP16 | Record a synthetic official position with start and end dates; inspect the member's positions. The role and dates remain distinguishable, including after the position ends. |
+| RP17 | Create synthetic joins and exits across dates and departments; filter statistics. Counts match the selected period and permitted scope without leaking excluded records (A05). |
+| RP18 | Create synthetic members at age-band boundaries; request statistics for a reference date. Counts place each permitted member in the correct band without exposing excluded records (A05). |
+| RP19 | Prepare synthetic birthdays, anniversaries, events and tasks; open the dashboard. Relevant items appear for the appropriate user and date; restricted details remain hidden (A02, A05). |
+| RP20 | Add synthetic company, contact and private address entries; search the directory. Results distinguish entry types and expose only permitted records and fields (A02, A05). |
+| RP21 | Create synthetic personal appointments and group availability; compare users. Authorized availability is visible, while private appointment details and direct requests remain restricted (A02, A03). |
+| RP22 | Add a synthetic club calendar event; view it as users with different rights. Authorized users see the event; unauthorized changes and direct requests are denied (A02). |
+| RP23 | Create a synthetic task and assign it to a user; update its status. The assignment and status persist; unauthorized changes are denied without side effects (A02). |
+| RP24 | Create synthetic news and archive it; compare active and archived views. The item appears in the appropriate view and restricted content stays hidden (A02). |
+| RP25 | Select permitted synthetic recipients for a form letter and generate a PDF. The PDF contains only the selected authorized data; forbidden selections or downloads are denied, and no dispatch occurs (A02, A03, A05). |
+| RP26 | Save personal navigation shortcuts for one synthetic user; reopen navigation as that user and another. Shortcuts stay personal, and revoked destinations cannot be accessed directly (A02). |
+
 ### Pipeline checks
 
 - **CI01:** `PipelineTests` covers `make check`, failure propagation and teardown. `RunTestsTests` checks empty and incomplete suites. `app_tests/test_local.py::test_upgrade_from_previous_schema` checks migration upgrades. `tools/browser_smoke.py` uses Playwright with host Chrome stable against the disposable loopback gateway only. `BrowserSmokeTests` and `OriginTests` cover the 390/1440 px checks, error handling and blocked destinations.
