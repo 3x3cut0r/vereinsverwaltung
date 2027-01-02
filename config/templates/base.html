@@ -29,13 +29,15 @@
       fieldset { min-width: 0; margin: 1.25rem 0; border: 1px solid #54766b; }
       .errorlist { color: #932a11; font-weight: 600; }
       .helptext { font-size: .95rem; }
-      button { cursor: pointer; color: white; background: #10624f; font-weight: 650; }
+      button { cursor: pointer; color: white; background: #10624f; font-weight: 650;
+        white-space: nowrap; flex-shrink: 0; }
       button:hover { background: #103f36; }
       :focus-visible { outline: 3px solid #a13200; outline-offset: 3px; }
       aside :focus-visible { outline-color: #ffda64; }
       .login { max-width: 24rem; }
       .login button { width: 100%; margin-top: 1.5rem; }
-      .search { display: flex; gap: .75rem; }
+      .search { display: flex; flex-wrap: wrap; gap: .75rem; }
+      .search input { flex: 1 1 10rem; }
       [role=alert] { color: #932a11; font-weight: 600; }
       nav a, summary { display: block; padding: .7rem 0; color: white; cursor: pointer; }
       nav button { margin-top: 1.5rem; border-color: #a0e3c9; }
@@ -88,8 +90,7 @@
       <header><strong>DEV</strong> &middot; {% translate "Nur Testdaten" %}
         {% if environment == "dev" %}&middot; <code>{{ dev_revision }}</code>{% endif %}
       </header>
-    {% endif %}
-    {% if club_branding.is_demo %}
+    {% elif club_branding.is_demo %}
       <div class="demo-banner"><strong>{% translate "Demo-Daten" %}</strong></div>
     {% endif %}
     <div class="layout">

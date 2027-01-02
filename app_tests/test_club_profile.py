@@ -394,7 +394,15 @@ def test_database_rejects_invalid_demo_provenance(
         )
 
 
-def test_demo_banner_depends_on_provenance_not_profile_name(client: Client) -> None:
+@pytest.mark.parametrize("environment", ["local", "dev", "ci", "prod"])
+def test_demo_banner_without_environment_header(client: Client, environment: str) -> None:
+    from django.test import override_settings
+
+    with override_settings(ENVIRONMENT=environment):
+        check_demo_banner(client, environment)
+
+
+def check_demo_banner(client: Client, environment: str) -> None:
     banner = b"Demo-Daten"
     assert banner not in client.get("/").content
     ClubProfile.objects.update_or_create(
@@ -405,9 +413,10 @@ def test_demo_banner_depends_on_provenance_not_profile_name(client: Client) -> N
     ClubProfile.objects.filter(pk=1).update(
         demo_key="example", demo_version="1", demo_inventory={"members": [1]}
     )
-    assert banner in client.get("/").content
+    assert (banner in client.get("/").content) == (environment == "prod")
 
     ClubProfile.objects.filter(pk=1).update(name="Another Club", short_name="AC")
     login = client.get("/")
     assert b"Another Club" in login.content
-    assert banner in login.content
+    assert (banner in login.content) == (environment == "prod")
+    assert login.content.count(b"Nur Testdaten") == (environment != "prod")

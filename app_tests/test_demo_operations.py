@@ -4,6 +4,8 @@ from collections import Counter
 from collections.abc import Callable, Iterator
 from datetime import date
 from decimal import Decimal
+from io import BytesIO
+from pathlib import Path
 from secrets import token_urlsafe
 from typing import Any
 from unittest.mock import patch
@@ -17,6 +19,7 @@ from django.core.management import call_command
 from django.core.management.base import CommandError
 from django.db import IntegrityError, connection
 from django.test import override_settings
+from PIL import Image
 
 from config.access import ROLES
 from config.club.models import (
@@ -47,6 +50,13 @@ PASSWORD_READER = "sandbox.management.commands.import_demo.read_password"
 GETPASS = "sandbox.management.commands.demo_accounts.getpass"
 DEVELOPER_EMAIL = "developer@example.invalid"
 PACKAGE = reference_package("1")
+CREST_PATH = Path(__file__).resolve().parents[1] / "config/club/profiles/reference_crest.png"
+
+
+def assert_reference_crest() -> None:
+    logo = bytes(ClubProfile.objects.get().logo_png)
+    assert logo.startswith(b"\x89PNG\r\n\x1a\n")
+    assert logo == CREST_PATH.read_bytes()
 
 
 @pytest.fixture
@@ -65,6 +75,7 @@ def test_extended_local_demo(local_demo_db: None) -> None:
     password = token_urlsafe(24)
     with patch(PASSWORD_READER, side_effect=[password, password]):
         call_command("import_demo", "1", "--local-accounts", "--extended")
+    assert_reference_crest()
     people = list(Person.objects.all())
     assert len(people) == len({(p.first_name, p.last_name) for p in people}) == 100
     assert all(
@@ -109,7 +120,9 @@ def test_extended_demo_can_be_reimported_after_reset(local_demo_db: None) -> Non
             patch("builtins.input", return_value="club_local"),
         ):
             call_command("reset_local")
+        assert not ClubProfile.objects.get().logo_png
         call_command("import_demo", "1", "--local-accounts", "--extended")
+    assert_reference_crest()
     assert Member.objects.count() == 100
     assert TariffVersion.objects.count() == 6
 
@@ -201,6 +214,7 @@ def test_import_demo_installs_full_reference_package(imported_demo: str) -> None
     assert settings.ENVIRONMENT in {"ci", "local"}
     assert connection.settings_dict["NAME"] == f"test_club_{settings.ENVIRONMENT}"
     assert_reference_rows()
+    assert_reference_crest()
     assert User.objects.count() == len(PACKAGE.accounts)
     for account in PACKAGE.accounts:
         user = User.objects.get(username=account.email, email=account.email)
@@ -232,6 +246,7 @@ def test_import_demo_local_accounts_installs_nine_shared_password_logins(
     imported_local_demo: str,
 ) -> None:
     assert_reference_rows()
+    assert_reference_crest()
     expected = {
         account.email: ({account.role}, {account.head_of} if account.head_of else set())
         for account in PACKAGE.accounts
@@ -309,6 +324,18 @@ def test_import_demo_refuses_duplicate(imported_demo: str) -> None:
     with patch(PASSWORD_READER) as prompt, pytest.raises(CommandError):
         call_command("import_demo", "1")
     prompt.assert_not_called()
+    assert_unchanged(before)
+
+
+def test_import_demo_refuses_missing_crest_without_changes() -> None:
+    before = demo_state()
+    password = token_urlsafe(24)
+    with (
+        patch(PASSWORD_READER, side_effect=[password, password]),
+        patch("sandbox.demo_operations.reference_crest_png", side_effect=FileNotFoundError),
+        pytest.raises(CommandError, match="Demo-Wappen"),
+    ):
+        call_command("import_demo", "1")
     assert_unchanged(before)
 
 
@@ -665,13 +692,25 @@ def test_reset_demo_refuses_changed_local_demo_accounts(change: str) -> None:
 
 
 @pytest.mark.usefixtures("local_demo_db", "imported_demo")
-def test_reset_demo_restores_edits_in_place_without_changing_passwords() -> None:
+@pytest.mark.parametrize("logo_state", ["bundled", "empty", "custom"])
+def test_reset_demo_restores_edits_in_place_without_changing_passwords_or_logo(
+    logo_state: str,
+) -> None:
     profile = ClubProfile.objects.get()
+    logo = bytes(profile.logo_png)
+    if logo_state == "empty":
+        logo = b""
+    elif logo_state == "custom":
+        image = BytesIO()
+        Image.new("RGB", (1, 1), "blue").save(image, format="PNG")
+        logo = image.getvalue()
     member = Member.objects.get(number="001")
     person = member.person
     period = Membership.objects.get(member=member)
     affiliation = Affiliation.objects.get(membership=period, department__name="Tischtennis")
-    ClubProfile.objects.filter(pk=profile.pk).update(name="Edited club", short_name="Edited")
+    ClubProfile.objects.filter(pk=profile.pk).update(
+        name="Edited club", short_name="Edited", logo_png=logo
+    )
     Person.objects.filter(pk=person.pk).update(first_name="Edited", last_name="Member")
     Membership.objects.filter(pk=period.pk).update(start=date(2023, 2, 1))
     Affiliation.objects.filter(pk=affiliation.pk).update(start=date(2025, 7, 1))
@@ -690,6 +729,7 @@ def test_reset_demo_restores_edits_in_place_without_changing_passwords() -> None
     assert member.person == person
     assert period.member == member
     assert affiliation.membership == period
+    assert bytes(profile.logo_png) == logo
     assert_reference_rows()
     if dict(User.objects.values_list("pk", "password")) != passwords:
         pytest.fail("Reset changed demo account identities or password hashes")

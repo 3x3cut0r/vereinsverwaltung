@@ -1,13 +1,15 @@
 """Reference club identity and its immutable synthetic demo snapshot."""
 
 from datetime import date
+from pathlib import Path
 
 from sandbox.demo_types import Account, Affiliation, DemoPackage, Department, Member, Membership
 
-__all__ = ["CLUB_IDENTIFIER", "PACKAGE", "RESOURCE_PREFIX"]
+__all__ = ["CLUB_IDENTIFIER", "CREST_PATH", "PACKAGE", "RESOURCE_PREFIX"]
 
 CLUB_IDENTIFIER = "Aschach"
 RESOURCE_PREFIX = "tsv"
+CREST_PATH = Path(__file__).with_name("reference_crest.png")
 
 
 PACKAGE = DemoPackage(

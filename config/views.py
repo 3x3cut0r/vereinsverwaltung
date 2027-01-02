@@ -52,7 +52,6 @@ def environment(request: HttpRequest) -> dict[str, object]:
     def navigation() -> dict[str, bool]:
         roles = roles_for(request.user)
         return {
-            "samples": allows(roles, "view_samples"),
             "accounts": allows(roles, "manage_accounts"),
             "profile_admin": "administrator" in roles and bool(branding),
             "members": can_view_members(roles),

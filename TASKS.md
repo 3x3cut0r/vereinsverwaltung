@@ -1,5 +1,7 @@
 # Arbeitsplan
 
+- [x] Demo presentation: four focused pytest failures before menu and banner changes; reproduced wrapped roster button in Chrome. `make check` passed including crest import and browser smoke at 390 and 1440 px. Next: visual acceptance on DEV.
+
 - [x] Extended local demo and confirmed reset: 83 focused pytest cases passed, including import → reset → reimport. After including the tariff fixture in Docker, `make check` passed on the isolated demo changes (1,116 application tests and browser checks). Manual acceptance: try the interactive reset and import on a disposable LOCAL installation.
 
 - [x] Local role logins: regression tests failed before implementation; `make -n dev-demo` and `make check` passed for the import. After reset compatibility changes 59 focused tests passed. Pending manual acceptance: fresh local import and browser login.

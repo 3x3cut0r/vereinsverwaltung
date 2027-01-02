@@ -33,7 +33,7 @@ from config.club.models import (
     VoucherProgram,
     installation_state,
 )
-from sandbox.demo_package import DemoPackage, reference_package
+from sandbox.demo_package import DemoPackage, reference_crest_png, reference_package
 from sandbox.extended_demo import create_roster
 
 DEVELOPER_EMAIL = "developer@example.invalid"
@@ -210,6 +210,10 @@ def import_demo(
     _check_note_fields()
     if expires_at is not None and expires_at <= now():
         raise DemoError("Die Freigabe ist abgelaufen.")
+    try:
+        crest = reference_crest_png()
+    except OSError as error:
+        raise DemoError("Das Demo-Wappen konnte nicht geladen werden.") from error
     departments = {
         item.name: Department.objects.create(
             name=item.name, released_to_board=item.released_to_board
@@ -240,6 +244,7 @@ def import_demo(
     else:
         _create_members(package, departments)
     profile.name, profile.short_name = package.name, package.short_name
+    profile.logo_png = crest
     profile.fresh_marker = False
     profile.demo_key, profile.demo_version = package.key, package.version
     profile.demo_inventory = _inventory()

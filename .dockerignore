@@ -4,6 +4,7 @@
 !pyproject.toml
 !uv.lock
 !config/**/*.py
+!config/club/profiles/reference_crest.png
 !config/templates/**/*.html
 !sandbox/**/*.py
 !sandbox/demo_tariffs.csv

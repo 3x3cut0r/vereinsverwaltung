@@ -54,7 +54,7 @@ The LOCAL-only extended roster contains 100 synthetic members, including a forme
 
 For `make dev-demo`, enter a unique local test password twice. All nine logins share it. `developer@example.invalid` has all eight application roles and all demo departments, without Django staff or superuser privileges. The single-role logins use `@example.invalid` with `administrator`, `membership`, `treasurer`, `board`, `department`, `preview`, `importer` or `exporter`.
 
-The wizard and `import_demo 1` without the flag still set only the administrator password. The other seven accounts have unusable passwords until an administrator sets them through `/accounts/`. Import is atomic and displays the `Demo-Daten` banner. Neither `make dev-reset` nor `make dev-password` is for G11 imports.
+The wizard and `import_demo 1` without the flag still set only the administrator password. The other seven accounts have unusable passwords until an administrator sets them through `/accounts/`. Import is atomic and sets the reference crest as the club profile logo. The DEV header already identifies test data, so no additional banner appears. Neither `make dev-reset` nor `make dev-password` is for G11 imports.
 
 To start over with the running LOCAL stack, run `make reset` and type `club_local` at the prompt. **This permanently clears all local application data, including non-demo records, settings and accounts.** Run `make dev-demo` again to import a new roster and choose a new password. The import itself still refuses a populated installation.
 
@@ -95,7 +95,7 @@ Where the legacy accounts already exist, sign in at `/` with one of these synthe
 | `importer@example.invalid` | `importer` |
 | `exporter@example.invalid` | `exporter` |
 
-Legacy account setup also created the synthetic department `Demo Volleyball`, its roster person `Alex Example`, and assigned the department account as its head. The department is released to the board. These are read-only roster projections, not T03 membership records. Only `administrator` grants access to `/samples/`; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
+Legacy account setup also created the synthetic department `Demo Volleyball`, its roster person `Alex Example`, and assigned the department account as its head. The department is released to the board. These are read-only roster projections, not T03 membership records. Only `administrator` grants access to `/samples/`, which has no navigation menu entry; see the [role boundaries](ARCHITECTURE.md#t02-access-boundaries).
 
 Legacy account setup is local only and leaves unrelated accounts unaffected. Partial or conflicting demo logins, or an already occupied demo department name on initial setup, stop it rather than overwrite existing data. Inspect and resolve the conflict before retrying.
 

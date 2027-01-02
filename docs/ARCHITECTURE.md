@@ -37,13 +37,13 @@ G10 provides `sandbox.demo_package.reference_package("1")`, a read-only snapshot
 
 `config/club/profiles/reference.py` holds the demo snapshot, name and prefix. The loader imports the profile only when a package is requested. The key stays stable for existing installations.
 
-The snapshot contains the reference club names, the [seven departments](RULES.md), eight single-role account descriptions using the [reserved addresses](DEVELOPMENT.md#local-synthetic-account) and four fictional T03 members. Only Volleyball is released to the board and assigned to the department account in this example. Member `001` has two concurrent affiliations, `002` exits the club, `003` rejoins after a gap and `004` changes departments without leaving the club. Accounts are separate from members. No passwords, registration domain, fee rules or legacy mappings are included.
+The snapshot contains the reference club names and crest, the [seven departments](RULES.md), eight single-role account descriptions using the [reserved addresses](DEVELOPMENT.md#local-synthetic-account) and four fictional T03 members. Import sets the crest as the profile logo. Only Volleyball is released to the board and assigned to the department account in this example. Member `001` has two concurrent affiliations, `002` exits the club, `003` rejoins after a gap and `004` changes departments without leaving the club. Accounts are separate from members. No passwords, registration domain, fee rules or legacy mappings are included.
 
 Reading the package neither provisions a database nor sends mail. It does not change the local seed or make these examples defaults. G11 provides the separate import and reset safeguards; G12 defines startup behavior above.
 
 ## T02 access boundaries
 
-T02 adds session authentication to the sandbox foundation, not a membership application. Active users receive roles through Django groups. `/overview/` lists and filters only their own recognised roles; direct requests for unassigned or unknown role details return 404. The non-production `/samples/` view requires `view_samples`, granted only by `administrator`.
+T02 adds session authentication to the sandbox foundation, not a membership application. Active users receive roles through Django groups. `/overview/` lists and filters only their own recognised roles; direct requests for unassigned or unknown role details return 404. The non-production `/samples/` view has no navigation menu entry and requires `view_samples`, granted only by `administrator`.
 
 `config/access.py` defines these role/action pairs: `administrator` (`manage_accounts`, `view_samples`), `membership` (`view_members`, `edit_members`), `treasurer` (`view_fees`), `board` (`view_released_lists`), `department` (`view_assigned_roster`), `preview` (`preview_fees`), `importer` (`upload_import`) and `exporter` (`export`). These action names are not enforcement of future member, fee, import or export operations; each future operation must enforce its own access boundaries.
 
@@ -93,6 +93,8 @@ The `0011_vouchers` migration requires backup and rollback precautions; see [mig
 | Production (`club-prod`) | Run an explicitly released, tested `main` image on the club VPS, for example at `https://club.example.org`. | Only environment with live data. HTTPS reverse proxy, no debug or source mounts, independent backups and restricted operator access. |
 
 Remote project names in the table are defaults and URLs are reference examples. For DEV and production, use the [remote configuration](DEVELOPMENT.md#remote-configuration-and-storage): `<project-prefix>-dev` or `<project-prefix>-prod`, database and role `<db-prefix>_<env>`. Both prefixes default to `club`.
+
+LOCAL displays `DEV · Lokale Entwicklung · Nur Testdaten`; CI displays `DEV · Nur Testdaten`; remote DEV displays `DEV · Nur Testdaten` and the revision. A demo profile shows `Demo-Daten` only when there is no environment header.
 
 **G16 decision, 31.12.2026 (user confirmed):** Local and CI use fixed `club` identities. Remote project and database prefixes are independently configurable and default to `club`. There are no old-name aliases and no automatic data or volume migration or deletion. Operators must rename environment and secret references and verify the intended identities before use; see [operator guidance](DEVELOPMENT.md#remote-configuration-and-storage).
 

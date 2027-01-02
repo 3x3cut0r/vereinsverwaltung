@@ -205,6 +205,38 @@ def check_page_layout(page: Page, url: str, heading: str, width: int) -> None:
     check_layout(page, width)
 
 
+def check_roster_search_button(page: Page, width: int) -> None:
+    search = page.get_by_role("main").get_by_role("search")
+    button = search.get_by_role("button", name="Suchen", exact=True)
+    fits = button.is_visible() and button.evaluate(
+        """button => {
+            const range = document.createRange();
+            const walker = document.createTreeWalker(button, NodeFilter.SHOW_TEXT);
+            const text = [];
+            while (walker.nextNode()) {
+                range.selectNodeContents(walker.currentNode);
+                text.push(...Array.from(range.getClientRects()).filter(rect => rect.width > 0));
+            }
+            const box = button.getBoundingClientRect();
+            const form = button.form.getBoundingClientRect();
+            const style = getComputedStyle(button);
+            const left = box.left + parseFloat(style.borderLeftWidth) + parseFloat(style.paddingLeft);
+            const right = box.right - parseFloat(style.borderRightWidth) - parseFloat(style.paddingRight);
+            const viewport = document.documentElement.clientWidth;
+            const tolerance = 1;
+            return text.length > 0
+                && Math.max(...text.map(rect => rect.top)) < Math.min(...text.map(rect => rect.bottom))
+                && text.every(rect => rect.left >= left - tolerance
+                    && rect.right <= right + tolerance
+                    && rect.top >= box.top - tolerance && rect.bottom <= box.bottom + tolerance)
+                && box.left >= Math.max(0, form.left) - tolerance
+                && box.right <= Math.min(viewport, form.right) + tolerance;
+        }"""
+    )
+    if fits is not True:
+        raise SmokeFailure(f"Roster search button 'Suchen' must fit on one line at {width} px.")
+
+
 def check_invalid_registration(page: Page, url: str) -> None:
     page.locator("#id_email").fill("example@outside.invalid")
     submit = page.get_by_role("button", name="Code anfordern", exact=True)
@@ -409,23 +441,25 @@ def check_page(
     for path, heading in (
         ("/accounts/", "Konten"),
         ("/accounts/new/", "Konto anlegen"),
-        ("/rosters/", "Abteilungslisten"),
     ):
         check_page_layout(page, f"{origin}{path}", heading, width)
+    check_page_layout(page, f"{origin}/rosters/", "Abteilungslisten", width)
+    check_roster_search_button(page, width)
     load_page(page, f"{origin}/overview/")
     check_overview(page, origin, width)
 
     menu = page.locator("summary").filter(has_text=re.compile(r"^\s*Menü\s*$"))
     nav = page.get_by_role("navigation")
-    samples = nav.get_by_role("link", name="Beispieldaten", exact=True)
+    accounts = nav.get_by_role("link", name="Konten", exact=True)
     if width == 390:
-        if not menu.is_visible() or samples.is_visible():
+        if not menu.is_visible() or accounts.is_visible():
             raise SmokeFailure("The mobile navigation is not collapsed behind Menü.")
         menu.press("Enter")
         check_layout(page, width)
     elif page.locator("summary:visible").count():
         raise SmokeFailure("A collapsible menu is visible at desktop width.")
-    follow_link(page, samples, origin, "/samples/")
+    follow_link(page, accounts, origin, "/accounts/")
+    load_page(page, f"{origin}/samples/")
     check_samples(page)
     check_layout(page, width)
 
@@ -440,7 +474,6 @@ def check_page(
     members = nav.get_by_role("link", name="Mitglieder", exact=True)
     overview = nav.get_by_role("link", name="Meine Rollen", exact=True)
     tab_to(page, overview, "Meine Rollen", skip=members)
-    tab_to(page, samples, "Beispieldaten", skip=members)
     for label, path in (
         ("Konten", "/accounts/"),
         ("Runde Geburtstage", "/reports/birthdays/"),
