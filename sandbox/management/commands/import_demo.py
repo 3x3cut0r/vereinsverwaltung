@@ -43,6 +43,11 @@ class Command(BaseCommand):
     def add_arguments(self, parser: ArgumentParser) -> None:
         parser.add_argument("version", help="Version des Demopakets.")
         parser.add_argument(
+            "--extended",
+            action="store_true",
+            help="Lokaler Bestand mit 100 Mitgliedern und Tarifen.",
+        )
+        parser.add_argument(
             "--local-accounts",
             action="store_true",
             help="Vergibt nur in LOCAL ein gemeinsames Passwort für alle neun Demo-Konten.",
@@ -51,13 +56,20 @@ class Command(BaseCommand):
     def handle(self, *args: Any, **options: Any) -> None:
         version = options["version"]
         local_accounts = options["local_accounts"]
+        if options["extended"] and not local_accounts:
+            raise CommandError("--extended erfordert --local-accounts.")
         try:
             if local_accounts:
                 require_local_accounts_target()
             package_for(version)
             require_fresh_target()
             if local_accounts:
-                import_demo(version, confirmed_password(local_accounts=True), local_accounts=True)
+                import_demo(
+                    version,
+                    confirmed_password(local_accounts=True),
+                    local_accounts=True,
+                    extended=options["extended"],
+                )
             else:
                 import_demo(version, confirmed_password())
         except DemoError as exc:

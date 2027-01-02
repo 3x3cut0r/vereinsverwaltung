@@ -47,20 +47,24 @@ make dev-demo
 This runs the following interactive command:
 
 ```bash
-bash tools/local_compose.sh exec web python manage.py import_demo 1 --local-accounts
+bash tools/local_compose.sh exec web python manage.py import_demo 1 --local-accounts --extended
 ```
+
+The LOCAL-only extended roster contains 100 synthetic members, including a former member, and six tariffs. Its names were generated offline with [Faker 37.12.0](https://pypi.org/project/Faker/37.12.0/); Faker is not required at runtime.
 
 For `make dev-demo`, enter a unique local test password twice. All nine logins share it. `developer@example.invalid` has all eight application roles and all demo departments, without Django staff or superuser privileges. The single-role logins use `@example.invalid` with `administrator`, `membership`, `treasurer`, `board`, `department`, `preview`, `importer` or `exporter`.
 
 The wizard and `import_demo 1` without the flag still set only the administrator password. The other seven accounts have unusable passwords until an administrator sets them through `/accounts/`. Import is atomic and displays the `Demo-Daten` banner. Neither `make dev-reset` nor `make dev-password` is for G11 imports.
 
-Only a LOCAL operator may restore package member and department data and names in place:
+To start over with the running LOCAL stack, run `make reset` and type `club_local` at the prompt. **This permanently clears all local application data, including non-demo records, settings and accounts.** Run `make dev-demo` again to import a new roster and choose a new password. The import itself still refuses a populated installation.
+
+For the standard package without contracts or tariffs only, a LOCAL operator may instead restore package member and department data and names in place:
 
 ```bash
 python manage.py reset_demo --confirm club_local
 ```
 
-Reset does not change passwords, accounts, permissions, logo or registration, and refuses uncertain provenance, extra, missing or replaced rows, and changed assignments. There is no web reset and reset does not reopen setup.
+`reset_demo` does not change passwords, accounts, permissions, logo or registration, and refuses uncertain provenance, extra, missing or replaced rows, and changed assignments. There is no web reset and `reset_demo` does not reopen setup.
 
 Verify the target and a recoverable backup before migration. Reversing `0007_demo_provenance` discards demo drafts before removing their identifying fields. It preserves ordinary drafts and imported records but removes the demo marker and inventory. Applying the migration again cannot reconstruct them.
 

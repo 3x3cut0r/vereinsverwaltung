@@ -25,12 +25,15 @@ from config.club.models import (
     ClubProfile,
     CollectionSchedule,
     Contract,
+    ContractMember,
     ContractPolicy,
     Department,
+    FeeAssignment,
     InstallationState,
     Member,
     Membership,
     NoteField,
+    PayerAssignment,
     Person,
     TariffVersion,
     Voucher,
@@ -56,6 +59,65 @@ def local_demo_db(db: None, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:
     monkeypatch.setitem(connection.settings_dict, "NAME", "test_club_local")
     with override_settings(ENVIRONMENT="local"):
         yield
+
+
+def test_extended_local_demo(local_demo_db: None) -> None:
+    password = token_urlsafe(24)
+    with patch(PASSWORD_READER, side_effect=[password, password]):
+        call_command("import_demo", "1", "--local-accounts", "--extended")
+    people = list(Person.objects.all())
+    assert len(people) == len({(p.first_name, p.last_name) for p in people}) == 100
+    assert all(
+        name.casefold() not in {"beispiel", "mustermann", "muster", "test"}
+        for person in people
+        for name in (person.first_name, person.last_name)
+    )
+    assert not Person.objects.filter(birth_date=None).exists()
+    year = TariffVersion.objects.get(name="Aktiv").year
+    ages = Counter(year - p.birth_date.year for p in people if p.birth_date)
+    assert set(range(3, 95)) <= ages.keys()
+    assert ages[18] == ages[65] == 2
+    assert {p.gender for p in people} == {"m", "w", "d"}
+    assert Department.objects.count() == Affiliation.objects.values("department").distinct().count()
+    assert Member.objects.count() == 100
+    assert ContractMember.objects.values("member").distinct().count() == 99
+    assert PayerAssignment.objects.count() == Contract.objects.count()
+    counts = Counter(FeeAssignment.objects.values_list("tariff__name", flat=True))
+    assert set(counts) == {
+        "Kinder und Jugendliche",
+        "Aktiv",
+        "Passiv",
+        "Familie",
+        "Ab 65",
+        "Ehrenmitglied oder Ehrenvorstand",
+    }
+    assert min(counts.values()) >= 3
+    assert not mail.outbox
+
+
+def test_extended_demo_can_be_reimported_after_reset(local_demo_db: None) -> None:
+    with connection.cursor() as cursor:
+        cursor.execute("SELECT current_database()")
+        assert cursor.fetchone()[0] in {"test_club_ci", "test_club_local"}
+    with patch(PASSWORD_READER, return_value=token_urlsafe(24)):
+        call_command("import_demo", "1", "--local-accounts", "--extended")
+        with connection.cursor() as cursor:
+            cursor.execute("SET CONSTRAINTS ALL IMMEDIATE")
+        with (
+            patch("sandbox.management.commands.reset_local._validate_configuration"),
+            patch("sandbox.management.commands.reset_local._validate_connection"),
+            patch("builtins.input", return_value="club_local"),
+        ):
+            call_command("reset_local")
+        call_command("import_demo", "1", "--local-accounts", "--extended")
+    assert Member.objects.count() == 100
+    assert TariffVersion.objects.count() == 6
+
+
+def test_extended_requires_local_accounts() -> None:
+    with patch(PASSWORD_READER) as reader, pytest.raises(CommandError):
+        call_command("import_demo", "1", "--extended")
+    reader.assert_not_called()
 
 
 def demo_state() -> tuple[list[object], ...]:

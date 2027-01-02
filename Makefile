@@ -3,20 +3,23 @@ BIN := .venv-tools/bin
 LOCAL := bash tools/local_compose.sh
 .DEFAULT_GOAL := setup
 
-.PHONY: dev dev-demo dev-stop dev-reset dev-password test-app test-local-stack test-environments
+.PHONY: dev dev-demo dev-stop dev-reset reset dev-password test-app test-local-stack test-environments
 
 dev:
 	$(LOCAL) up --build --wait --wait-timeout 120
 	@printf 'Local DEV: http://127.0.0.1:%s/\n' "$${LOCAL_PORT:-8000}"
 
 dev-demo:
-	$(LOCAL) exec web python manage.py import_demo 1 --local-accounts
+	$(LOCAL) exec web python manage.py import_demo 1 --local-accounts --extended
 
 dev-stop:
 	$(LOCAL) down
 
 dev-reset:
 	$(LOCAL) exec -T web python manage.py seed_local --reset
+
+reset:
+	$(LOCAL) exec web python manage.py reset_local
 
 dev-password:
 	$(LOCAL) exec web python manage.py demo_accounts --reset-password
