@@ -181,7 +181,10 @@ Planning verified: `git diff --check` passed. `make check` passed on retry after
 
 ### Member records and lists
 
-- [ ] **REF01 · Member workspace** – After T03, group existing details, periods and authorized contract links in one record. Keep list position on return and hide inaccessible sections. No empty tabs for future work. RP01, M04, U01.
+- [x] **REF01 · Member workspace** – After T03, group existing details, periods and authorized contract links in one record. Keep list position on return and hide inaccessible sections. No empty tabs for future work. RP01, M04, U01.
+  - 02.01.2027: `make test-environments` reproduced four failures before implementation: incomplete identity, missing contract navigation for two role combinations and no result anchor. Next: connect the existing views and verify keyboard navigation.
+  - `PYTHONUNBUFFERED=1 make test-environments` passed (1,168 tests), as did `make docs`. Review added coverage for membership without administration. Next: run the full suite including keyboard return to the filtered result.
+  - `PYTHONUNBUFFERED=1 make check` and `git diff --check` passed: 137 repository tests, 1,168 application tests per run, strict docs and keyboard return in Chrome at 390/1440 px. No live DEV check; macOS fallback skipped on Linux. Next: review the PR and verify the workspace on protected DEV.
 - [ ] **REF02 · Postal address** – After REF01, add salutation, letter greeting and structured address. Confirm required fields and legacy migration before making fields mandatory. RP02, M02.
 - [ ] **REF03 · Contact channels** – After REF01, handle multiple labeled phone, mobile, fax, email and web entries. No delivery permission implied. RP03.
 - [ ] **REF04 · Emergency contact** – After REF03 and a decision on purpose, access and retention, separate emergency contact and phone from normal contact data and exports. RP04.
@@ -227,6 +230,7 @@ Pro Sitzung eine Zeile ergänzen. Fehlende Werkzeuge, spätere Entscheidungen un
 
 | Datum | Aufgabe | Ergebnis und Prüfbefehl | Offen | Weiter |
 |---|---|---|---|---|
+| 02.01.2027 | REF01 · Member workspace | [Role-aware contract navigation and list return](docs/MEMBERS.md#find-and-view-members); `make check` passed with synthetic data. | Protected DEV acceptance and outstanding T00 evidence. | Review the PR; REF02 separately, confirming required fields and migration first. |
 | 02.01.2027 | T00 · Authenticated review | Read-only demo and feature comparison; `make docs`, `make test`, `git diff --check` passed. | Administration, role and transition evidence; no live writes or downloads. | Request redacted evidence; select REF01 for the member workspace. |
 | 21.12.2026 | Vorbereitung | Demologin-Seite und Quellen geprüft | Innenansichten | T00 |
 | 21.12.2026 | T00 (partial) | `git status --short --branch` clean at entry; isolated Chrome `--headless --dump-dom` confirmed SV Beispiel 9.5.4 login only. Test references and `git diff --check` passed; no application tests. | No interactive browser tool for sign-in. Verify internal workflow and permissions; resolve collection dates, family/age transitions, surcharges, import keys/cutover and bank profile/corrections. | T01 allowed on separate request: clean startup and migration check (A01). Keep T00 live checks open. |

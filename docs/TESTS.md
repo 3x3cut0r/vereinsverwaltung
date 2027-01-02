@@ -140,7 +140,8 @@ The following links map existing test cases to acceptance areas; they do not est
 - **M01:** `app_tests/test_member_lists.py::test_paginates_650_members_in_stable_number_and_name_order`.
 - **M02:** `app_tests/test_member_edits.py::test_admission_allocates_numbers_and_preserves_imported_member`; `app_tests/test_member_numbers.py` covers number allocation and concurrent admission cases.
 - **M03, M05:** `app_tests/test_member_history.py::test_department_exit_notice_confirmation_and_reentry`; other cases in the same file address corrections, overlapping periods and cancellation.
-- **M04:** `app_tests/test_member_lists.py` contains filter, empty-state and return-navigation cases. The matrix also requires checking that URLs contain no bank data.
+- **M04:** `app_tests/test_member_lists.py` contains filter, empty-state and return-navigation cases. `test_detail_return_preserves_filters_sort_and_page` checks the result anchor on the second filtered page. The matrix also requires checking that URLs contain no bank data.
+- **REF01 (RP01, A02/A03, A05, U01):** `test_workspace_groups_identity_and_periods_without_empty_contracts` and `test_workspace_links_only_assigned_contracts_and_rechecks_access` in the same file cover identity, periods, contract scope, duplicate assignments and direct access after revocation. `app_tests/test_member_edits.py::test_direct_detail_access_and_note_visibility` checks restricted notes separately. `tools/browser_smoke.py` exercises keyboard return at 390 and 1440 px; contract authorization uses the Django client.
 - **M06:** `app_tests/test_member_numbers.py` contains imported-number and note-field cases; `app_tests/test_member_edits.py` includes free-text and history preservation cases.
 - **A02, A03:** `app_tests/test_member_lists.py`, `app_tests/test_member_edits.py` and `app_tests/test_member_history.py` contain role, direct-access, revocation and write-access cases.
 

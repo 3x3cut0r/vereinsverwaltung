@@ -3,17 +3,39 @@
 {% block title %}{{ member.person.first_name }} {{ member.person.last_name }}{% endblock %}
 {% block content %}
   <div class="member-record">
-    <h1>{{ member.person.first_name }} {{ member.person.last_name }}</h1>
+    <h1>{% if member.person.title %}{{ member.person.title }} {% endif %}{{ member.person.first_name }} {{ member.person.last_name }}{% if member.person.name_suffix %} {{ member.person.name_suffix }}{% endif %}</h1>
     <p>{% translate "Mitgliedsnummer" %}: {{ member.number }}</p>
+    {% if member.person.birth_date %}<p>{% translate "Geburtsdatum" %}: {{ member.person.birth_date|date:"d.m.Y" }}</p>{% endif %}
+    {% if member.person.gender %}<p>{% translate "Geschlecht" %}: {{ member.person.get_gender_display }}</p>{% endif %}
   </div>
-  {% if can_edit %}
-    <div class="member-actions">
+  <div class="member-actions">
+    <a href="{% url 'member-list' %}{{ suffix }}#member-{{ member.pk }}">{% translate "Zur Liste" %}</a>
+    {% if can_edit %}
       <a href="{% url 'member-edit' member.pk %}{{ suffix }}">{% translate "Bearbeiten" %}</a>
       <a href="{% url 'member-history' member.pk %}{{ suffix }}">{% translate "Verlauf ändern" %}</a>
-    </div>
-  {% endif %}
+    {% endif %}
+  </div>
+  <div class="member-actions" role="navigation" aria-label="{% translate 'Mitgliedsakte' %}">
+    <a href="#membership-periods-heading">{% translate "Zeiträume und Abteilungen" %}</a>
+    {% if contracts %}<a href="#member-contracts">{% translate "Verträge" %}</a>{% endif %}
+    <a href="#member-notes-title">{% translate "Notizen" %}</a>
+  </div>
 
   {% include "members/periods.html" %}
+
+  {% if contracts %}
+    <section class="member-section" aria-labelledby="member-contracts">
+      <h2 id="member-contracts">{% translate "Zugeordnete Verträge" %}</h2>
+      <ul>
+        {% for contract in contracts %}
+          <li>
+            <a href="{% url 'contract_detail' contract.pk %}">{% blocktranslate with kind=contract.get_kind_display number=contract.pk %}{{ kind }} Nr. {{ number }}{% endblocktranslate %}</a>
+            <p class="contract-meta">{% if contract.department %}{{ contract.department.name }}{% else %}{% translate "Gesamtverein" %}{% endif %}</p>
+          </li>
+        {% endfor %}
+      </ul>
+    </section>
+  {% endif %}
 
   <section class="member-section" aria-labelledby="member-notes-title">
     <h2 id="member-notes-title">{% translate "Notizen" %}</h2>
@@ -26,7 +48,4 @@
       <p>{% translate "Keine Notizen vorhanden." %}</p>
     {% endfor %}
   </section>
-  <div class="member-actions">
-    <a href="{% url 'member-list' %}{{ suffix }}">{% translate "Zur Liste" %}</a>
-  </div>
 {% endblock %}

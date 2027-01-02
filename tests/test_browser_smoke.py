@@ -15,6 +15,7 @@ MEMBER_LIST = "/members/"
 MEMBER_NEW = "/members/new/"
 MEMBER_DETAIL = "/members/1/"
 MEMBER_EDIT = "/members/1/edit/"
+MEMBER_ANCHOR = "#member-1"
 ROSTER_LIST = "/rosters/"
 NEW_PAGES = {
     "/accounts/": "Konten",
@@ -256,7 +257,15 @@ class BrowserSmokeTests(unittest.TestCase):
         self.admit_link = self.member_link(MEMBER_NEW)
         self.edit_link = self.member_link(MEMBER_EDIT)
         self.cancel_link = self.member_link(MEMBER_DETAIL)
-        self.member_back_link = self.member_link(MEMBER_LIST)
+        self.member_back_link = self.member_link(f"{MEMBER_LIST}{MEMBER_ANCHOR}")
+        self.member_result_link = self.member_link(MEMBER_DETAIL)
+        self.member_result_focused = True
+        self.member_result_in_view = True
+        self.member_result_link.evaluate.side_effect = lambda script: (
+            self.member_result_in_view
+            if "getBoundingClientRect" in script
+            else self.evaluate_focus(self.member_result_link, script)
+        )
         self.admission_route = self.auth_route(MEMBER_NEW, MEMBER_DETAIL)
         self.member_search_route = self.auth_route(MEMBER_LIST, "")
         self.member_save = MagicMock()
@@ -283,6 +292,9 @@ class BrowserSmokeTests(unittest.TestCase):
             self.member_search, script
         )
         self.member_main = MagicMock()
+        self.member_main.locator.side_effect = {
+            "a#member-1[href]": self.member_result_link
+        }.__getitem__
         roster_search = MagicMock()
         roster_search.get_by_role.side_effect = lambda role, *, name, exact: {
             ("button", "Suchen", True): self.roster_search_button,
@@ -309,7 +321,7 @@ class BrowserSmokeTests(unittest.TestCase):
 
         def is_visible() -> bool:
             last_name = self.saved_member.get(self.member_fields["Nachname"], "")
-            term = self.member_search_terms.get(self.page.url.removeprefix(ORIGIN), "")
+            term = self.member_inputs[self.member_query]
             text = last_name if term in last_name else "Keine Treffer"
             return pattern.search(text) is not None
 
@@ -318,7 +330,7 @@ class BrowserSmokeTests(unittest.TestCase):
 
     def navigate_member_get(self, path: str) -> None:
         self.navigate(path)
-        self.record_navigation_response(MagicMock(url=self.page.url, method="GET"))
+        self.record_navigation_response(MagicMock(url=self.page.url.split("#")[0], method="GET"))
 
     def record_navigation_response(self, request: MagicMock, status: int = 200) -> None:
         request.is_navigation_request.return_value = True
@@ -377,11 +389,27 @@ class BrowserSmokeTests(unittest.TestCase):
         elif path == MEMBER_EDIT:
             self.tab_order = [*self.member_fields.values(), self.member_save, self.cancel_link]
             self.member_inputs.update(self.saved_member)
-        elif path == MEMBER_DETAIL:
+        elif path.partition("?")[0] == MEMBER_DETAIL:
             self.tab_order = [self.edit_link, self.member_back_link]
-        elif path.partition("?")[0] == MEMBER_LIST:
-            self.tab_order = [self.member_query, self.member_search, self.admit_link]
+            query = path.partition("?")[2]
+            filters, _, search = query.rpartition("&")
+            suffix = f"?{search}&{filters}" if filters else f"?{query}" if query else ""
+            self.member_back_link.get_attribute.return_value = (
+                f"{MEMBER_LIST}{suffix}{MEMBER_ANCHOR}"
+            )
+        elif path.partition("#")[0].partition("?")[0] == MEMBER_LIST:
+            self.tab_order = [
+                self.member_query,
+                self.member_search,
+                self.admit_link,
+                self.member_result_link,
+            ]
+            query = path.partition("#")[0].partition("?")[2]
+            suffix = f"?{query}" if query else ""
+            self.member_result_link.get_attribute.return_value = f"{MEMBER_DETAIL}{suffix}"
             self.member_inputs[self.member_query] = self.member_search_terms.get(path, "")
+            if path.endswith(MEMBER_ANCHOR) and self.member_result_focused:
+                self.focus = self.member_result_link
 
     def press_key(self, key: str) -> None:
         width = self.page.set_viewport_size.call_args.args[0]["width"]
@@ -413,6 +441,14 @@ class BrowserSmokeTests(unittest.TestCase):
             route.fetch.return_value.headers = {"location": target}
             self.handle(route)
             self.record_navigation_response(route.request)
+        elif key == "Enter" and self.focus is self.member_back_link:
+            query = self.page.url.partition("?")[2]
+            self.navigate_member_get(self.member_back_link.get_attribute.return_value)
+            self.member_inputs[self.member_query] = self.member_search_terms.get(
+                f"{MEMBER_LIST}?{query}", ""
+            )
+        elif key == "Enter" and self.focus is self.member_result_link:
+            self.navigate_member_get(self.member_result_link.get_attribute.return_value)
 
     def record_layout(self, _: str) -> object:
         width = self.page.set_viewport_size.call_args.args[0]["width"]
@@ -813,6 +849,30 @@ class BrowserSmokeTests(unittest.TestCase):
         self.query.input_value.return_value = ""
         self.assert_failure("restore the role filter")
         self.logout_route.fetch.assert_not_called()
+
+    def test_returns_to_member_list_by_keyboard_after_admission_and_search(self) -> None:
+        self.assertEqual(self.run_cli(ADDRESS)[0], 0)
+        matches = list(self.member_search_terms)[::2]
+        for width, match in zip((390, 1440), matches, strict=True):
+            detail = f"{ORIGIN}{MEMBER_DETAIL}?{match.partition('?')[2]}"
+            for url in (f"{ORIGIN}{MEMBER_DETAIL}", detail):
+                self.assertEqual(
+                    [key for w, source, key in self.keys if w == width and source == url][-2:],
+                    ["Tab", "Enter"],
+                )
+        self.member_back_link.press.assert_not_called()
+
+    def test_rejects_member_return_without_result_focus(self) -> None:
+        self.member_result_focused = False
+        self.assert_failure("did not focus the member result")
+
+    def test_rejects_member_return_that_drops_the_search_query(self) -> None:
+        self.member_back_link.get_attribute.side_effect = lambda _: f"{MEMBER_LIST}{MEMBER_ANCHOR}"
+        self.assert_failure("did not preserve the list target and member anchor")
+
+    def test_rejects_member_return_with_result_outside_viewport(self) -> None:
+        self.member_result_in_view = False
+        self.assert_failure("outside the viewport")
 
     def test_tabs_to_logout_and_activates_it_on_both_viewports(self) -> None:
         self.assertEqual(self.run_cli(ADDRESS)[0], 0)
