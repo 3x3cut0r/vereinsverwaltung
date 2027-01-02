@@ -1,6 +1,7 @@
 """Shared Conventional Commits policy for commit-msg and GitHub Actions."""
 
 import argparse
+import hashlib
 import json
 import os
 import re
@@ -16,6 +17,8 @@ HEADER = re.compile(
 # Support both SHA-1 (40 hex) and SHA-256 (64 hex) repository object formats.
 SHA = re.compile(r"[a-f0-9]{40}|[a-f0-9]{64}")
 ZERO_SHAS = frozenset({"0" * 40, "0" * 64})
+WORKBOOK = "examples/blsv-export.xls"
+WORKBOOK_SHA256 = "f9ab2565f4c8a179f01ad6405542e36bc17cda960a730e7dd386a9d444aba67a"
 ALLOWED_EXAMPLES = frozenset(
     {"blsv-export.csv", "member-export-20261022-1042.csv", "youth-membership-application"}
 )
@@ -32,6 +35,15 @@ def is_private_path(name: str) -> bool:
     if PRIVATE_PATH.search(name):
         return True
     return name.startswith("examples/") and Path(name).name not in ALLOWED_EXAMPLES
+
+
+def validate_private_path(name: str, revision: str = "") -> None:
+    """Check the actual Git blob in the index or historical commit, not the working copy."""
+    if name == WORKBOOK:
+        blob = subprocess.check_output(["git", "cat-file", "blob", f"{revision}:{WORKBOOK}"])
+        if hashlib.sha256(blob).hexdigest() == WORKBOOK_SHA256:
+            return
+    raise ValueError(f"Blocked private path or unreviewed example: {name!r}")
 
 
 def validate_message(message: str) -> None:
@@ -81,17 +93,7 @@ def check_range(base: str, head: str) -> None:
     if not commits:
         raise ValueError("No commits to validate.")
     for sha in commits:
-        # Only added or copied paths: a rename must not flag its deleted old name.
-        names = git(
-            "diff-tree", "--no-commit-id", "--name-only", "-r", "--diff-filter=AC", sha, "--"
-        ).splitlines()
-        for name in names:
-            if is_private_path(name):
-                raise ValueError(f"Commit {sha[:12]} adds a private path: {name}")
-        try:
-            validate_commit_message(sha)
-        except ValueError as error:
-            raise ValueError(f"Commit {sha[:12]}: {error}") from error
+        check_commit(sha)
 
 
 def check_checkout() -> None:
@@ -99,6 +101,10 @@ def check_checkout() -> None:
     sha = git("rev-parse", "--verify", "HEAD^{commit}").strip()
     if not SHA.fullmatch(sha) or sha in ZERO_SHAS:
         raise ValueError("Expected a full checked-out commit ID.")
+    check_commit(sha)
+
+
+def check_commit(sha: str) -> None:
     names = git(
         "diff-tree",
         "--root",
@@ -108,14 +114,15 @@ def check_checkout() -> None:
         "--name-only",
         "-r",
         "-z",
-        "--diff-filter=AC",
+        "--no-renames",
+        "--diff-filter=ACMT",
         sha,
         "--",
     ).split("\0")
-    for name in names:
-        if is_private_path(name):
-            raise ValueError(f"Commit {sha[:12]} adds a private path: {name!r}")
     try:
+        for name in names:
+            if is_private_path(name):
+                validate_private_path(name, sha)
         validate_commit_message(sha)
     except ValueError as error:
         raise ValueError(f"Commit {sha[:12]}: {error}") from error
@@ -172,10 +179,14 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     source = parser.add_mutually_exclusive_group(required=True)
     source.add_argument("--event", type=Path)
+    source.add_argument("--private-paths", nargs="+")
     source.add_argument("message", nargs="?", type=Path)
     args = parser.parse_args()
     try:
-        if args.event:
+        if args.private_paths:
+            for name in args.private_paths:
+                validate_private_path(name)
+        elif args.event:
             validate_event(
                 json.loads(args.event.read_text(encoding="utf-8")),
                 event_name=os.environ.get("GITHUB_EVENT_NAME"),

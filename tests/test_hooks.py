@@ -52,3 +52,18 @@ class HookTests(unittest.TestCase):
         (self.repo / "examples/unreviewed.txt").write_text("synthetic\n")
         self.run_tool("git", "add", "--", "examples/unreviewed.txt")
         self.run_tool("git", "hook", "run", "pre-commit", expected=1)
+
+    def test_only_reviewed_workbook_bytes_at_the_reviewed_path_pass(self) -> None:
+        path = Path("examples/blsv-export.xls")
+        (self.repo / path.parent).mkdir()
+        workbook = self.repo / path
+        shutil.copy(ROOT / path, workbook)
+        self.run_tool("git", "add", "--", str(path))
+        self.run_tool("git", "hook", "run", "pre-commit")
+        workbook.write_bytes(workbook.read_bytes() + b"\x00")
+        self.run_tool("git", "add", "--", str(path))
+        self.run_tool("git", "hook", "run", "pre-commit", expected=1)
+        shutil.copy(ROOT / path, workbook)
+        shutil.copy(workbook, workbook.with_name("other.xls"))
+        self.run_tool("git", "add", "--", "examples")
+        self.run_tool("git", "hook", "run", "pre-commit", expected=1)

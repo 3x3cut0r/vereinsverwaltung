@@ -289,7 +289,7 @@ class DispatchTests(unittest.TestCase):
         self.git("commit", "--quiet", "-m", TITLE)
         result = self.dispatch()
         self.assertEqual(result.returncode, 1, result.stderr)
-        self.assertIn("adds a private path", result.stderr)
+        self.assertIn("Blocked private path", result.stderr)
 
     def test_rejects_dispatch_payload_without_dispatch_event_name(self) -> None:
         self.git("commit", "--quiet", "--allow-empty", "-m", TITLE)
@@ -340,15 +340,14 @@ class RangeTests(unittest.TestCase):
             check_commits.check_range(SHA256_BASE, SHA256_HEAD)
 
     def test_rejects_private_paths_added_in_history(self) -> None:
-        responses = [f"{HEAD_SHA}\n", "backups/club-dump.sqlite3\n"]
+        responses = [f"{HEAD_SHA}\n", "backups/club-dump.sqlite3\0"]
         with (
             patch.object(check_commits, "git", side_effect=responses) as git,
             self.assertRaisesRegex(ValueError, "private path"),
         ):
             check_commits.check_range(BASE_SHA, HEAD_SHA)
-        git.assert_called_with(
-            "diff-tree", "--no-commit-id", "--name-only", "-r", "--diff-filter=AC", HEAD_SHA, "--"
-        )
+        self.assertIn("--diff-filter=ACMT", git.call_args.args)
+        self.assertIn("-z", git.call_args.args)
 
     def test_known_example_references_are_allowed(self) -> None:
         for name in (

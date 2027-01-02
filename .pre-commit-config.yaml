@@ -24,8 +24,7 @@ repos:
       - id: private-paths
         name: Reject local credentials and generated club data
         language: system
-        entry: .venv-tools/bin/python -c 'raise SystemExit("Keep private files and unreviewed examples outside Git.")'
-        pass_filenames: false
+        entry: .venv-tools/bin/python tools/check_commits.py --private-paths
         files: '(?i)(^|/)(\.env($|\.(?!example$|sample$))|[^/]*\.(key|pem|p12|pfx|sqlite3|dump)$)|^(examples|backups|imports|exports|media|pgdata)/'
       - id: detect-private-key
         name: Detect private keys
