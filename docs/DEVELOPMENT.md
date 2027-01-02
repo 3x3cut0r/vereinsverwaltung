@@ -147,6 +147,8 @@ make setup PYTHON=python3.14
 
 `make setup` installs the tools from `requirements-dev.txt` into `.venv-tools` and installs Git hooks. Use synthetic data only.
 
+The reviewed blank `examples/blsv-export.xls` is allowed only at that exact path and with a pinned SHA-256 digest of its contents. Any approved replacement must be reviewed before updating the digest. This exception grants no other allowances.
+
 ## Checks
 
 Run the following from the repository root:
