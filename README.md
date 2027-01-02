@@ -10,7 +10,7 @@ Each installation can store one club name and short name. Titles and login use t
 
 Run `make dev` with Docker Engine 28+ and Compose 2.33+ to start the [local sandbox](http://127.0.0.1:8000/) noninteractively, without automatic data. Existing data is preserved. On a fresh installation, use `/setup/` for normal setup or approved demo import, or run `make dev-demo` to import the demo directly in the terminal. See [local setup and checks](docs/DEVELOPMENT.md#local-setup).
 
-`make dev-demo` imports an extended LOCAL demo with 100 synthetic members, including a former member, and six tariffs. It creates nine local logins with one shared test password. Use `developer@example.invalid` for all application roles or [test each role separately](docs/DEVELOPMENT.md#demo-provisioning-g11).
+`make dev-demo` imports an extended LOCAL demo with the reference club's crest, 100 synthetic members (including a former member) and six tariffs. It creates nine local logins with one shared test password. Use `developer@example.invalid` for all application roles or [test each role separately](docs/DEVELOPMENT.md#demo-provisioning-g11).
 
 To start over, run `make reset` and confirm with `club_local`, then run `make dev-demo` again. **This permanently deletes all local application data, including accounts and your own changes.**
 

@@ -102,7 +102,7 @@ def test_role_boundaries(client: Client, account: User, name: str, actions: set[
     assert "no-store" in overview["Cache-Control"]
     assert (b'href="/reports/birthdays/"' in overview.content) == ("view_birthdays" in actions)
     allowed = "view_samples" in actions
-    assert (b'href="/samples/"' in overview.content) == allowed
+    assert b'href="/samples/"' not in overview.content
     Sample.objects.create(code="private", label="Private sample")
     response = client.get("/samples/")
     assert response.status_code == (200 if allowed else 403)

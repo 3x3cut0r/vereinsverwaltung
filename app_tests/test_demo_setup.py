@@ -75,6 +75,7 @@ def assert_no_demo_rows() -> None:
 def assert_fresh_unchanged() -> None:
     profile = ClubProfile.objects.get()
     assert (profile.name, profile.short_name, profile.fresh_marker) == ("", "", True)
+    assert not profile.logo_png
     assert not User.objects.exists()
     assert_no_demo_rows()
 
@@ -136,6 +137,7 @@ def test_demo_setup_imports_package_and_preserves_banner_after_rename(client: Cl
         False,
     )
     assert profile.registration_domain == ""
+    assert bytes(profile.logo_png).startswith(b"\x89PNG\r\n\x1a\n")
     assert_package_records()
 
     accounts = {user.username: user for user in User.objects.all()}
@@ -152,11 +154,11 @@ def test_demo_setup_imports_package_and_preserves_banner_after_rename(client: Cl
             assert not user.has_usable_password()
 
     anonymous = Client()
-    assert BANNER in anonymous.get("/").content
+    assert BANNER not in anonymous.get("/").content
     ClubProfile.objects.filter(pk=profile.pk).update(**EXISTING_PROFILE)
     login = anonymous.get("/")
     assert login.status_code == 200
-    assert BANNER in login.content
+    assert BANNER not in login.content
     assert EXISTING_PROFILE["name"].encode() in login.content
     response = anonymous.post(
         "/", {"username": "administrator@example.invalid", "password": data["password1"]}
@@ -164,7 +166,8 @@ def test_demo_setup_imports_package_and_preserves_banner_after_rename(client: Cl
     assert response.status_code == 302
     overview = anonymous.get("/overview/")
     assert overview.status_code == 200
-    assert BANNER in overview.content
+    assert BANNER not in overview.content
+    assert overview.content.count(b"Nur Testdaten") == 1
     assert EXISTING_PROFILE["short_name"].encode() in overview.content
 
 

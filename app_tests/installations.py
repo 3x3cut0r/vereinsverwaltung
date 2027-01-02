@@ -129,7 +129,9 @@ def check_installations() -> None:
     page = demo.get("/overview/")
     require(
         page.status_code == 200
-        and b"Demo-Daten" in page.content
+        and b"Demo-Daten" not in page.content
+        and page.content.count(b"Nur Testdaten") == 1
+        and b'class="club-logo"' in page.content
         and PACKAGE.short_name.encode() in page.content,
         "Expected a branded demo overview",
     )

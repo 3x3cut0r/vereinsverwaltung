@@ -15,10 +15,11 @@ MEMBER_LIST = "/members/"
 MEMBER_NEW = "/members/new/"
 MEMBER_DETAIL = "/members/1/"
 MEMBER_EDIT = "/members/1/edit/"
+ROSTER_LIST = "/rosters/"
 NEW_PAGES = {
     "/accounts/": "Konten",
     "/accounts/new/": "Konto anlegen",
-    "/rosters/": "Abteilungslisten",
+    ROSTER_LIST: "Abteilungslisten",
 }
 
 
@@ -92,7 +93,6 @@ class BrowserSmokeTests(unittest.TestCase):
         self.role.is_visible.side_effect = lambda: not self.page.url.endswith("?q=xyz")
         self.role.get_attribute.return_value = "/roles/administrator/?q=Admin"
         self.role.press.side_effect = lambda _: self.navigate(self.role.get_attribute.return_value)
-        self.samples_link = MagicMock()
         self.contracts_link = MagicMock(get_attribute=MagicMock(return_value="/contracts/"))
         self.overview_link = MagicMock()
         self.accounts_link = MagicMock(get_attribute=MagicMock(return_value="/accounts/"))
@@ -128,14 +128,13 @@ class BrowserSmokeTests(unittest.TestCase):
         heading.filter.side_effect = filter_heading
         self.menu = MagicMock()
         self.menu.filter.return_value = self.menu
-        self.menu.press.side_effect = lambda _: self.samples_link.is_visible.configure_mock(
+        self.menu.press.side_effect = lambda _: self.accounts_link.is_visible.configure_mock(
             return_value=True
         )
         self.page.set_viewport_size.side_effect = lambda viewport: (
-            self.samples_link.is_visible.configure_mock(return_value=viewport["width"] != 390)
+            self.accounts_link.is_visible.configure_mock(return_value=viewport["width"] != 390)
         )
-        self.samples_link.get_attribute.return_value = "/samples/"
-        self.samples_link.press.side_effect = lambda _: self.navigate("/samples/")
+        self.accounts_link.press.side_effect = lambda _: self.navigate("/accounts/")
         self.login_button = MagicMock()
         self.login_button.evaluate.side_effect = ["plain", True, "outline"] * 2
         self.login_button.press.side_effect = lambda _: self.handle(self.login_route)
@@ -144,7 +143,6 @@ class BrowserSmokeTests(unittest.TestCase):
         self.members_link = self.member_link(MEMBER_LIST)
         self.nav_order = [
             self.overview_link,
-            self.samples_link,
             self.accounts_link,
             self.members_link,
             self.birthdays_link,
@@ -170,7 +168,6 @@ class BrowserSmokeTests(unittest.TestCase):
         nav = MagicMock()
         nav.get_by_role.side_effect = lambda _, *, name, **__: {
             "Meine Rollen": self.overview_link,
-            "Beispieldaten": self.samples_link,
             "Konten": self.accounts_link,
             "Mitglieder": self.members_link,
             "Runde Geburtstage": self.birthdays_link,
@@ -196,6 +193,11 @@ class BrowserSmokeTests(unittest.TestCase):
         self.layout.evaluate.return_value = True
         self.layouts: list[tuple[int, str]] = []
         self.layout.evaluate.side_effect = self.record_layout
+        self.roster_search_button = MagicMock()
+        self.roster_search_button.is_visible.return_value = True
+        self.roster_search_button.evaluate.return_value = True
+        self.roster_search_layouts: list[tuple[int, str]] = []
+        self.roster_search_button.evaluate.side_effect = self.record_roster_search_layout
         self.rows = MagicMock()
         self.rows.count.return_value = 3
         self.samples = []
@@ -281,7 +283,12 @@ class BrowserSmokeTests(unittest.TestCase):
             self.member_search, script
         )
         self.member_main = MagicMock()
-        self.member_main.get_by_role.side_effect = lambda role, *, name, **_: {
+        roster_search = MagicMock()
+        roster_search.get_by_role.side_effect = lambda role, *, name, exact: {
+            ("button", "Suchen", True): self.roster_search_button,
+        }[role, name, exact]
+        self.member_main.get_by_role.side_effect = lambda role, *, name=None, **_: {
+            ("search", None): roster_search,
             ("link", "Mitglied aufnehmen"): self.admit_link,
             ("link", "Bearbeiten"): self.edit_link,
             ("link", "Abbrechen"): self.cancel_link,
@@ -360,7 +367,7 @@ class BrowserSmokeTests(unittest.TestCase):
         elif path == "/samples/":
             if self.page.set_viewport_size.call_args.args[0]["width"] == 390:
                 self.tab_order = [self.contracts_link, self.menu]
-                self.samples_link.is_visible.return_value = False
+                self.accounts_link.is_visible.return_value = False
             else:
                 self.tab_order = [self.contracts_link, *self.nav_order]
         elif path == MEMBER_NEW:
@@ -384,7 +391,7 @@ class BrowserSmokeTests(unittest.TestCase):
             if self.page.url.startswith(f"{ORIGIN}{MEMBER_LIST}"):
                 self.tab_order.append(self.focus)
         elif key == "Enter" and self.focus is self.menu:
-            self.samples_link.is_visible.return_value = True
+            self.accounts_link.is_visible.return_value = True
             self.tab_order = self.nav_order.copy()
         elif key == "Enter" and self.focus is self.logout:
             self.handle(self.logout_route)
@@ -411,6 +418,11 @@ class BrowserSmokeTests(unittest.TestCase):
         width = self.page.set_viewport_size.call_args.args[0]["width"]
         self.layouts.append((width, self.page.url))
         return self.layout.evaluate.return_value
+
+    def record_roster_search_layout(self, _: str) -> object:
+        width = self.page.set_viewport_size.call_args.args[0]["width"]
+        self.roster_search_layouts.append((width, self.page.url))
+        return self.roster_search_button.evaluate.return_value
 
     def goto(self, url: str, **kwargs: object) -> object:
         self.navigate(url.removeprefix(ORIGIN))
@@ -480,6 +492,7 @@ class BrowserSmokeTests(unittest.TestCase):
             "/accounts/new/",
             "/rosters/",
             "/overview/",
+            "/samples/",
             MEMBER_DETAIL,
         )
         after_search = (
@@ -491,6 +504,9 @@ class BrowserSmokeTests(unittest.TestCase):
         for match, no_match in zip(searches[::2], searches[1::2], strict=True):
             expected_paths.extend((*before_search, match, no_match, match, *after_search))
         self.assertEqual(len(searches), 4)
+        self.assertEqual(
+            self.roster_search_layouts, [(width, f"{ORIGIN}{ROSTER_LIST}") for width in (390, 1440)]
+        )
         self.assertEqual(
             self.page.goto.call_args_list,
             [call(f"{ORIGIN}{path}", wait_until="load") for path in expected_paths],
@@ -506,7 +522,7 @@ class BrowserSmokeTests(unittest.TestCase):
         self.assertEqual(self.query.fill.call_args_list, [call("xyz"), call("Admin")] * 2)
         self.assertEqual(self.page.go_back.call_count, 2)
         self.menu.press.assert_called_once_with("Enter")
-        self.assertEqual(self.samples_link.press.call_args_list, [call("Enter")] * 2)
+        self.assertEqual(self.accounts_link.press.call_args_list, [call("Enter")] * 2)
         self.assertGreater(self.layout.evaluate.call_count, 2)
         self.browser.close.assert_called_once_with()
         self.context.close.assert_called_once_with()
@@ -601,6 +617,11 @@ class BrowserSmokeTests(unittest.TestCase):
             self.page.set_viewport_size.call_args.args[0]["width"] == 390
         )
         self.assert_failure("overflow at 1440 px")
+
+    def test_rejects_roster_search_button_that_does_not_fit(self) -> None:
+        self.roster_search_button.evaluate.return_value = False
+        self.assert_failure("Roster search button 'Suchen' must fit on one line at 390 px")
+        self.assertEqual(self.roster_search_layouts, [(390, f"{ORIGIN}{ROSTER_LIST}")])
 
     def test_aborts_off_origin_requests_and_fails_even_if_page_loads(self) -> None:
         for url in (
@@ -796,8 +817,8 @@ class BrowserSmokeTests(unittest.TestCase):
     def test_tabs_to_logout_and_activates_it_on_both_viewports(self) -> None:
         self.assertEqual(self.run_cli(ADDRESS)[0], 0)
         for width, expected in (
-            (390, ["Tab", "Tab", "Enter", *["Tab"] * 7, "Enter"]),
-            (1440, [*["Tab"] * 8, "Enter"]),
+            (390, ["Tab", "Tab", "Enter", *["Tab"] * 6, "Enter"]),
+            (1440, [*["Tab"] * 7, "Enter"]),
         ):
             self.assertEqual(
                 [key for w, url, key in self.keys if w == width and url == f"{ORIGIN}/samples/"][

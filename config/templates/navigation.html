@@ -1,9 +1,6 @@
 {% load i18n %}
 <nav aria-label="{% translate 'Hauptmenü' %}">
   <a href="{% url 'overview' %}">{% translate "Meine Rollen" %}</a>
-  {% if navigation.samples and environment != "prod" %}
-    <a href="{% url 'samples' %}">{% translate "Beispieldaten" %}</a>
-  {% endif %}
   {% if navigation.accounts %}
     <a href="{% url 'accounts' %}">{% translate "Konten" %}</a>
   {% endif %}

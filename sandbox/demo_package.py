@@ -9,6 +9,7 @@ __all__ = [
     "Department",
     "Member",
     "Membership",
+    "reference_crest_png",
     "reference_package",
 ]
 
@@ -19,3 +20,9 @@ def reference_package(version: str) -> DemoPackage:
     if version != PACKAGE.version:
         raise ValueError("Unsupported demo package version")
     return PACKAGE
+
+
+def reference_crest_png() -> bytes:
+    from config.club.profiles.reference import CREST_PATH
+
+    return CREST_PATH.read_bytes()
